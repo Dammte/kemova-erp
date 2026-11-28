@@ -1,5 +1,9 @@
 import { UserRole } from '../users/entities/user.entity';
-import { ServiceStatus } from './entities/service-order.entity';
+import {
+  LOCATION_LABEL,
+  OrderLocation,
+  ServiceStatus,
+} from './entities/service-order.entity';
 
 const CLOSED: ServiceStatus[] = [
   ServiceStatus.ENTREGADO,
@@ -44,4 +48,25 @@ export function bulkProblem(
   if (from === ServiceStatus.FINALIZADO && to !== ServiceStatus.EN_PROGRESO)
     return 'Está finalizada: solo puede volver a «En progreso»';
   return null;
+}
+
+/** Where a store's device is out of the store's hands: on its way or at the workshop. */
+const AWAY: OrderLocation[] = [
+  OrderLocation.TO_WORKSHOP,
+  OrderLocation.AT_WORKSHOP,
+  OrderLocation.TO_STORE,
+];
+
+/**
+ * Why `role` cannot finish an order whose device is at `location`, or null.
+ * Whoever has the device finishes it: a store waits while it is away, and the
+ * workshop's own orders (no location) are not affected.
+ */
+export function finishProblem(
+  location: OrderLocation | null | undefined,
+  role: UserRole,
+): string | null {
+  if (role === UserRole.SUPER_ADMIN || !location || !AWAY.includes(location))
+    return null;
+  return `El equipo no está en la tienda (${LOCATION_LABEL[location]}): la finaliza el taller`;
 }

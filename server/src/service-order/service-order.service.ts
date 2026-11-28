@@ -47,7 +47,11 @@ import { CREDIT, OrderPayment } from './entities/order-payment.entity';
 import { OrderPaymentsService } from './order-payments.service';
 import { commissionFor, NO_COMMISSION } from './commission';
 import { derivePayment } from './payment-status';
-import { bulkProblem, transitionProblem } from './status-transitions';
+import {
+  bulkProblem,
+  finishProblem,
+  transitionProblem,
+} from './status-transitions';
 import type { BulkStatusDto } from './dto/bulk-status.dto';
 import {
   describeDeviceEdits,
@@ -962,6 +966,12 @@ export class ServiceOrderService {
         actor.role,
       );
       if (problem) throw new BadRequestException(problem);
+      const finishing =
+        updateData.status === ServiceStatus.FINALIZADO &&
+        previousStatus !== ServiceStatus.FINALIZADO;
+      const away =
+        finishing && finishProblem(serviceOrder.location, actor.role);
+      if (away) throw new BadRequestException(away);
     }
 
     Object.assign(serviceOrder, updateData);

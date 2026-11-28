@@ -26,6 +26,8 @@ import { Toast } from "@/components/feedback/Toast";
 import OrderPanel from "./OrderPanel";
 import { QUICK_STATUSES, StatusMenu } from "./StatusMenu";
 import { FinishDialog } from "./FinishDialog";
+import { finishBlocked } from "./orderDetail";
+import { useAuth } from "@/components/auth/AuthProvider";
 import { shipmentFromOrders } from "@/components/shipments/shipments";
 import styles from "./OrderList.module.css";
 
@@ -225,6 +227,7 @@ export default function OrderList() {
   };
 
   const [finishing, setFinishing] = useState<OrderRow | null>(null);
+  const { user } = useAuth();
   const rows = data?.rows ?? [];
 
   // Design R3 B4: orders picked in this page, for one action on all of them.
@@ -393,6 +396,7 @@ export default function OrderList() {
                   onOpen={() => openOrder(row.id)}
                   onStatus={(from, to) => void changeStatus(row, from, to)}
                   onFinish={() => setFinishing(row)}
+                  finishBlocked={finishBlocked(row.location, user?.role)}
                   picked={picked.has(row.id)}
                   onPick={() => togglePick(row.id)}
                 />
@@ -476,6 +480,7 @@ function Row({
   onOpen,
   onStatus,
   onFinish,
+  finishBlocked: blocked,
   picked,
   onPick,
 }: {
@@ -491,6 +496,8 @@ function Row({
   onStatus: (from: OrderStatus, to: OrderStatus) => void;
   /** «Finalizar…» in the status menu: its dialog opens over the list. */
   onFinish: () => void;
+  /** Why «Finalizar…» is not offered to this user, if so. */
+  finishBlocked: string | null;
 }) {
   const faults = row.faults.map((f) => FAULT_LABEL[f] ?? f).join(", ");
   // Design R3: the services go after the fault, counted when there are several.
@@ -539,6 +546,7 @@ function Row({
           status={row.status}
           onChange={(to) => onStatus(row.status, to)}
           onFinish={onFinish}
+          finishBlocked={blocked}
           onOpen={onOpen}
         />
       </td>

@@ -1,6 +1,9 @@
 import { UserRole } from '../users/entities/user.entity';
-import { ServiceStatus as S } from './entities/service-order.entity';
-import { transitionProblem } from './status-transitions';
+import {
+  OrderLocation as L,
+  ServiceStatus as S,
+} from './entities/service-order.entity';
+import { finishProblem, transitionProblem } from './status-transitions';
 
 const SUPER = UserRole.SUPER_ADMIN;
 const STORE = UserRole.STORE_ADMIN;
@@ -38,5 +41,19 @@ describe('transitionProblem', () => {
 
   it('keeping the same status is never a problem', () => {
     expect(transitionProblem(S.ENTREGADO, S.ENTREGADO, STORE)).toBeNull();
+  });
+});
+
+describe('finishProblem', () => {
+  it('a store finishes only while it has the device', () => {
+    for (const away of [L.TO_WORKSHOP, L.AT_WORKSHOP, L.TO_STORE])
+      expect(finishProblem(away, STORE)).toMatch(/la finaliza el taller/);
+    for (const here of [L.AT_STORE, L.READY_AT_STORE, null])
+      expect(finishProblem(here, STORE)).toBeNull();
+  });
+
+  it('the workshop finishes wherever the device is', () => {
+    expect(finishProblem(L.AT_WORKSHOP, SUPER)).toBeNull();
+    expect(finishProblem(L.TO_STORE, SUPER)).toBeNull();
   });
 });

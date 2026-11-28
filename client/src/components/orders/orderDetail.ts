@@ -22,6 +22,16 @@ export function awayReason(order: Pick<OrderDetail, "location">): string | null 
   return `El equipo aún no ha vuelto a la tienda (${LOCATION_LABEL[where]})`;
 }
 
+/**
+ * Why `role` cannot finish an order whose device is at `location`, or null
+ * (server `finishProblem`): a store waits while its device is away, the
+ * workshop finishes wherever it is.
+ */
+export function finishBlocked(location: OrderLocation | null | undefined, role: string | undefined): string | null {
+  if (role === "SUPER_ADMIN" || !location || location === "at_store" || location === "ready_at_store") return null;
+  return `El equipo no está en la tienda (${LOCATION_LABEL[location]}): la finaliza el taller`;
+}
+
 /** GET /api/service-orders/:id, the fields the order panel reads. */
 export interface OrderDetail {
   id: string;
