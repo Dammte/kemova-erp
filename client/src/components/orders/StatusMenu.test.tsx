@@ -32,6 +32,22 @@ describe("StatusMenu", () => {
     expect(screen.queryByText("Cambiar estado de MP-0142")).toBeNull();
   });
 
+  it("says why «Finalizar…» is not offered when the device is away", () => {
+    render(
+      <StatusMenu
+        code="VC-0001"
+        status="en_progreso"
+        onChange={vi.fn()}
+        onFinish={onFinish}
+        onOpen={onOpen}
+        finishBlocked="El equipo no está en la tienda (En el taller): la finaliza el taller"
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { expanded: false }));
+    expect(screen.queryByRole("button", { name: /Finalizar…/ })).toBeNull();
+    screen.getByText("El equipo no está en la tienda (En el taller): la finaliza el taller");
+  });
+
   it("picking the current status changes nothing", () => {
     const onChange = vi.fn();
     menu("pendiente_cliente", onChange);

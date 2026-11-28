@@ -1,4 +1,5 @@
 import { STATUS_LABEL, type OrderStatus } from "@/components/ui";
+import type { OrderLocation } from "./orderDetail";
 
 /** GET /api/service-orders/list (design 1.4). */
 export type OrderTab = "open" | "all" | OrderStatus;
@@ -24,6 +25,8 @@ export interface OrderRow {
   warrantyOf?: string | null;
   /** When the client was last sent a notice about this order. */
   lastNoticeAt?: string | null;
+  /** Where a partner store's device is; null for the workshop's own orders. */
+  location?: OrderLocation | null;
 }
 
 /** Quick views of the list (design R3 3.1). */

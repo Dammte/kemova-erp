@@ -7,7 +7,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import { DeliverForm } from "./DeliverForm";
 import { CancelForm } from "./CancelForm";
-import { awayReason, type OrderDetail, type OrderPayment } from "./orderDetail";
+import { awayReason, finishBlocked, type OrderDetail, type OrderPayment } from "./orderDetail";
 import { FinishForm } from "./FinishForm";
 import { PartOrderForm, PartOrderList, usePartOrders } from "./PartOrderSection";
 import styles from "./OrderPanel.module.css";
@@ -102,7 +102,13 @@ export function OrderActions({
   } else if (status === "pendiente_piezas") {
     body = resume("Pieza recibida", <PackageCheck size={16} aria-hidden />, "La orden vuelve a «En progreso».");
   } else if (status === "en_progreso") {
-    body =
+    // A partner store's device away at the workshop is finished there.
+    const blocked = finishBlocked(order.location, user?.role);
+    body = blocked ? (
+      <Button variant="primary" icon={<Check size={16} aria-hidden />} disabledReason={blocked}>
+        Finalizar…
+      </Button>
+    ) :
       step === "finish" ? (
         <FinishForm
           initialWork={order.workDone ?? ""}

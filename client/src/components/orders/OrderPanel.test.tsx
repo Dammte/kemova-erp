@@ -220,6 +220,17 @@ describe("OrderPanel", () => {
     expect(screen.getByRole("button", { name: "Entregar…" }).hasAttribute("disabled")).toBe(false);
   });
 
+  it("a store does not finish an order while its device is at the workshop; the workshop does", async () => {
+    await open({ status: "en_progreso", location: "at_workshop" });
+    expect(screen.getByRole("button", { name: "Finalizar…" }).hasAttribute("disabled")).toBe(true);
+    screen.getByText("El equipo no está en la tienda (En el taller): la finaliza el taller");
+    cleanup();
+
+    role = "SUPER_ADMIN";
+    await open({ status: "en_progreso", location: "at_workshop" });
+    expect(screen.getByRole("button", { name: "Finalizar…" }).hasAttribute("disabled")).toBe(false);
+  });
+
   it("says a delivered order is read only and still offers printing", async () => {
     await open({ status: "entregado", balance: "0.00" });
     screen.getByText("Entregada · solo lectura");

@@ -106,4 +106,42 @@ describe('Bulk status (POST /api/service-orders/bulk-status)', () => {
     }
     expect(await statusOf(o.id)).toBe('en_progreso');
   });
+
+  it('a store does not finish an order while its device is away, the workshop does', async () => {
+    const o = await newOrder('en_progreso');
+    const place = (where: string) =>
+      t.db.query(`UPDATE service_orders SET location = $1 WHERE id = $2`, [
+        where,
+        o.id,
+      ]);
+    await place('at_workshop');
+    const one = await send('patch', `/api/service-orders/${o.id}`, {
+      status: 'finalizado',
+    });
+    expect(one.status).toBe(400);
+    expect((one.body as { message: string }).message).toBe(
+      'El equipo no está en la tienda (En el taller): la finaliza el taller',
+    );
+    expect(await statusOf(o.id)).toBe('en_progreso');
+
+    const workshop = await t.login(t.superAdmin.email);
+    const done = await t
+      .http()
+      .patch(`/api/service-orders/${o.id}`)
+      .set('Cookie', workshop)
+      .set('Origin', ORIGIN)
+      .send({ status: 'finalizado' });
+    expect(done.status).toBe(200);
+
+    // Back at the store, the store finishes its own repairs again.
+    const mine = await newOrder('en_progreso');
+    await t.db.query(
+      `UPDATE service_orders SET location = 'at_store' WHERE id = $1`,
+      [mine.id],
+    );
+    const res = await send('patch', `/api/service-orders/${mine.id}`, {
+      status: 'finalizado',
+    });
+    expect(res.status).toBe(200);
+  });
 });

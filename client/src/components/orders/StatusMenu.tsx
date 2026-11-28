@@ -22,12 +22,14 @@ interface Props {
   onChange: (status: OrderStatus) => void;
   /** Opens the «Finalizar» dialog over the list. */
   onFinish: () => void;
+  /** Why this user cannot finish the order (its device is away), if so. */
+  finishBlocked?: string | null;
   /** Opens the order's panel, where cancelling and delivering happen. */
   onOpen: () => void;
 }
 
 /** Design 1.4: the status chip of a row is a menu to move the order on. */
-export function StatusMenu({ code, status, onChange, onFinish, onOpen }: Props) {
+export function StatusMenu({ code, status, onChange, onFinish, onOpen, finishBlocked }: Props) {
   const [open, setOpen] = useState(false);
   const menuId = useId();
   const wrap = useRef<HTMLDivElement>(null);
@@ -103,9 +105,15 @@ export function StatusMenu({ code, status, onChange, onFinish, onOpen }: Props) 
             </button>
           ) : (
             <>
-              <button type="button" className={styles.item} onClick={then(onFinish)}>
-                Finalizar…<span className={styles.hint}>trabajo y repuestos</span>
-              </button>
+              {finishBlocked ? (
+                <p className={`${styles.item} ${styles.static}`}>
+                  Finalizar…<span className={styles.hint}>{finishBlocked}</span>
+                </p>
+              ) : (
+                <button type="button" className={styles.item} onClick={then(onFinish)}>
+                  Finalizar…<span className={styles.hint}>trabajo y repuestos</span>
+                </button>
+              )}
               <button type="button" className={styles.item} onClick={then(onOpen)}>
                 Cancelar…<span className={styles.hint}>abre la orden</span>
               </button>

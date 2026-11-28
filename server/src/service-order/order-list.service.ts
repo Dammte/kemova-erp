@@ -66,6 +66,8 @@ export interface OrderRow {
   warrantyOf: string | null;
   /** When the client was last sent a notice about this order. */
   lastNoticeAt: string | null;
+  /** Where a partner store's device is; null for the workshop's own orders. */
+  location: string | null;
 }
 
 export interface OrderList {
@@ -97,6 +99,7 @@ interface RawRow {
   finishedAt: Date | null;
   warrantyOf: string | null;
   lastNoticeAt: Date | null;
+  location: string | null;
 }
 
 /** Design 1.4: the order list with its tabs, search, filters and pages. */
@@ -183,6 +186,7 @@ export class OrderListService {
         'o."createdAt" AS "createdAt"',
         'o."finishedAt" AS "finishedAt"',
         'w.code AS "warrantyOf"',
+        'o.location AS location',
         `(SELECT max(n."sentAt") FROM order_notices n WHERE n."serviceOrderId" = o.id) AS "lastNoticeAt"`,
       ])
       .offset((page - 1) * PAGE_SIZE)
@@ -284,5 +288,6 @@ function toRow(r: RawRow, services: string[], now: number): OrderRow {
     lastNoticeAt: r.lastNoticeAt
       ? new Date(r.lastNoticeAt).toISOString()
       : null,
+    location: r.location ?? null,
   };
 }
