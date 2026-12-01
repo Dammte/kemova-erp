@@ -54,10 +54,10 @@ describe('One-screen intake (POST /service-orders/intake)', () => {
     expect(Number(res.body.balance)).toBe(100);
     // The PIN is stored encrypted and never returned.
     expect(JSON.stringify(res.body)).not.toContain('4321');
-    const reveal = await post(
-      `/api/devices/${res.body.device.id}/unlock-secret/reveal`,
-      {},
-    );
+    const reveal = await t
+      .http()
+      .get(`/api/devices/${res.body.device.id}/unlock-secret`)
+      .set('Cookie', cookie);
     expect(reveal.body).toMatchObject({ type: 'CODE', value: '4321' });
   });
 
@@ -125,10 +125,10 @@ describe('One-screen intake (POST /service-orders/intake)', () => {
     });
     expect(res.status).toBe(201);
     expect(JSON.stringify(res.body)).not.toContain('1-5-9-6');
-    const reveal = await post(
-      `/api/devices/${res.body.device.id}/unlock-secret/reveal`,
-      {},
-    );
+    const reveal = await t
+      .http()
+      .get(`/api/devices/${res.body.device.id}/unlock-secret`)
+      .set('Cookie', cookie);
     expect(reveal.body).toMatchObject({ type: 'PATTERN', value: '1-5-9-6' });
   });
 

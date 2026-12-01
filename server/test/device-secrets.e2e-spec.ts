@@ -9,6 +9,7 @@ describe('Device unlock codes and patterns', () => {
 
   const post = (url: string, body: object) =>
     t.http().post(url).set('Cookie', cookie).set('Origin', ORIGIN).send(body);
+  const get = (url: string) => t.http().get(url).set('Cookie', cookie);
 
   beforeAll(async () => {
     t = await createTestApp();
@@ -70,24 +71,21 @@ describe('Device unlock codes and patterns', () => {
     }
   });
 
-  it('reveals the value to an authenticated user and audits who did it', async () => {
-    const res = await post(`/api/devices/${deviceId}/unlock-secret/reveal`, {});
+  it('gives the value to a signed-in user without recording the view', async () => {
+    const res = await get(`/api/devices/${deviceId}/unlock-secret`);
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ type: 'CODE', value: '482913-PIN' });
 
+    // Daniel, 2026-12-01: seeing the code is part of the job, not an event.
     const events = await t.db.query(
-      `SELECT "actorUserId", ip FROM audit_events WHERE action = 'DEVICE_SECRET_REVEALED' AND "entityId" = $1`,
+      `SELECT 1 FROM audit_events WHERE action = 'DEVICE_SECRET_REVEALED' AND "entityId" = $1`,
       [deviceId],
     );
-    expect(events).toHaveLength(1);
-    expect(events[0].actorUserId).toBe(t.storeAdmin.id);
+    expect(events).toHaveLength(0);
   });
 
-  it('requires a session to reveal', async () => {
-    const res = await t
-      .http()
-      .post(`/api/devices/${deviceId}/unlock-secret/reveal`)
-      .set('Origin', ORIGIN);
+  it('requires a session to read it', async () => {
+    const res = await t.http().get(`/api/devices/${deviceId}/unlock-secret`);
     expect(res.status).toBe(401);
   });
 
@@ -108,8 +106,7 @@ describe('Device unlock codes and patterns', () => {
       });
     expect(keep.status).toBe(200);
     expect(
-      (await post(`/api/devices/${deviceId}/unlock-secret/reveal`, {})).body
-        .value,
+      (await get(`/api/devices/${deviceId}/unlock-secret`)).body.value,
     ).toBe('482913-PIN');
 
     const replace = await t
@@ -120,9 +117,10 @@ describe('Device unlock codes and patterns', () => {
       .send({ pattern: '1-5-9-8' });
     expect(replace.status).toBe(200);
     expect(replace.body.unlockSecretType).toBe('PATTERN');
-    expect(
-      (await post(`/api/devices/${deviceId}/unlock-secret/reveal`, {})).body,
-    ).toEqual({ type: 'PATTERN', value: '1-5-9-8' });
+    expect((await get(`/api/devices/${deviceId}/unlock-secret`)).body).toEqual({
+      type: 'PATTERN',
+      value: '1-5-9-8',
+    });
   });
 
   it('validates patterns and refuses code and pattern together', async () => {
@@ -154,10 +152,7 @@ describe('Device unlock codes and patterns', () => {
       `UPDATE devices SET "unlockSecretCiphertext" = (SELECT "unlockSecretCiphertext" FROM devices WHERE id = $1) WHERE id = $2`,
       [deviceId, other.body.id],
     );
-    const res = await post(
-      `/api/devices/${other.body.id}/unlock-secret/reveal`,
-      {},
-    );
+    const res = await get(`/api/devices/${other.body.id}/unlock-secret`);
     expect(res.status).toBe(400);
     expect(JSON.stringify(res.body)).not.toContain('1-5-9-8');
   });
@@ -177,8 +172,7 @@ describe('Device unlock codes and patterns', () => {
       .set('Origin', ORIGIN);
     expect(del.status).toBe(204);
     expect(
-      (await post(`/api/devices/${other.body.id}/unlock-secret/reveal`, {}))
-        .status,
+      (await get(`/api/devices/${other.body.id}/unlock-secret`)).status,
     ).toBe(404);
   });
 
@@ -201,23 +195,23 @@ describe('Device unlock codes and patterns', () => {
       [o.body.id],
     );
     await purge.purgeExpired();
-    expect(
-      (await post(`/api/devices/${d.body.id}/unlock-secret/reveal`, {})).status,
-    ).toBe(200); // still within 7 days
+    expect((await get(`/api/devices/${d.body.id}/unlock-secret`)).status).toBe(
+      200,
+    ); // still within 7 days
 
     await t.db.query(
       `UPDATE service_orders SET "updatedAt" = now() - interval '8 days' WHERE id = $1`,
       [o.body.id],
     );
     expect(await purge.purgeExpired()).toBeGreaterThanOrEqual(1);
-    expect(
-      (await post(`/api/devices/${d.body.id}/unlock-secret/reveal`, {})).status,
-    ).toBe(404);
+    expect((await get(`/api/devices/${d.body.id}/unlock-secret`)).status).toBe(
+      404,
+    );
 
     // The first device still has an open order: it must be kept.
-    expect(
-      (await post(`/api/devices/${deviceId}/unlock-secret/reveal`, {})).status,
-    ).toBe(200);
+    expect((await get(`/api/devices/${deviceId}/unlock-secret`)).status).toBe(
+      200,
+    );
     const events = await t.db.query(
       `SELECT 1 FROM audit_events WHERE action = 'DEVICE_SECRET_PURGED' AND "entityId" = $1`,
       [d.body.id],

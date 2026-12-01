@@ -8,10 +8,8 @@ import {
   ParseUUIDPipe,
   Post,
   Put,
-  Req,
 } from '@nestjs/common';
-import { Throttle } from '@nestjs/throttler';
-import type { AuthenticatedRequest, AuthUser } from '../auth/auth.types';
+import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { DevicesService } from './devices.service';
 import { DeviceSecretService } from './device-secret.service';
@@ -60,16 +58,17 @@ export class DevicesController {
     return this.devicesService.update(id, dto, user);
   }
 
-  /** Returns the decrypted unlock code/pattern. Every call is audited. */
-  @Throttle({ default: { limit: 30, ttl: 60_000 } })
-  @Post(':id/unlock-secret/reveal')
-  @HttpCode(200)
-  async reveal(
+  /**
+   * The decrypted unlock code/pattern. Any signed-in user who can see the
+   * device may read it (Daniel, 2026-12-01); it stays encrypted at rest.
+   */
+  @Get(':id/unlock-secret')
+  async readSecret(
     @Param('id', ParseUUIDPipe) id: string,
-    @Req() req: AuthenticatedRequest,
+    @CurrentUser() user: AuthUser,
   ) {
-    await this.devicesService.assertVisible(id, req.user!);
-    return this.secrets.reveal(id, req.user!.id, req.ip ?? null);
+    await this.devicesService.assertVisible(id, user);
+    return this.secrets.read(id);
   }
 
   @Delete(':id/unlock-secret')
