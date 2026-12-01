@@ -48,6 +48,10 @@ describe('Bulk status (POST /api/service-orders/bulk-status)', () => {
   });
   afterAll(() => t.close());
 
+  it('a new order starts «En progreso» unless told otherwise', async () => {
+    expect(await statusOf((await newOrder()).id)).toBe('en_progreso');
+  });
+
   it('moves every order it can and says why the others did not move', async () => {
     const a = await newOrder('en_progreso');
     const b = await newOrder('pendiente_piezas');

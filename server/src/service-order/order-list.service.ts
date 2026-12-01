@@ -64,8 +64,6 @@ export interface OrderRow {
   uncollected: boolean;
   /** Code of the delivered order this one is a warranty claim of. */
   warrantyOf: string | null;
-  /** When the client was last sent a notice about this order. */
-  lastNoticeAt: string | null;
   /** Where a partner store's device is; null for the workshop's own orders. */
   location: string | null;
 }
@@ -98,7 +96,6 @@ interface RawRow {
   createdAt: Date;
   finishedAt: Date | null;
   warrantyOf: string | null;
-  lastNoticeAt: Date | null;
   location: string | null;
 }
 
@@ -187,7 +184,6 @@ export class OrderListService {
         'o."finishedAt" AS "finishedAt"',
         'w.code AS "warrantyOf"',
         'o.location AS location',
-        `(SELECT max(n."sentAt") FROM order_notices n WHERE n."serviceOrderId" = o.id) AS "lastNoticeAt"`,
       ])
       .offset((page - 1) * PAGE_SIZE)
       .limit(PAGE_SIZE)
@@ -285,9 +281,6 @@ function toRow(r: RawRow, services: string[], now: number): OrderRow {
     days,
     uncollected: finished,
     warrantyOf: r.warrantyOf ?? null,
-    lastNoticeAt: r.lastNoticeAt
-      ? new Date(r.lastNoticeAt).toISOString()
-      : null,
     location: r.location ?? null,
   };
 }

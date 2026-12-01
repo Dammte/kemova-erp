@@ -119,9 +119,8 @@ describe("OrderList", () => {
     row.getByText("Debe 90,00 €");
     row.getByLabelText("40 días en taller");
     row.getByText("01/10");
-    // Not finished: nobody needs telling yet.
-    row.getByText("—");
-    within(second).getByText("Sin avisar");
+    // The last notice is not a column any more (Daniel, 2026-12-01).
+    expect(screen.queryByRole("columnheader", { name: "Último aviso" })).toBeNull();
     within(second).getByText("sin recoger");
     within(second).getByText("Garantía de MP-0098");
     expect(row.queryByText(/Garantía de/)).toBeNull();
