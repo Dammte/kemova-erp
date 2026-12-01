@@ -18,17 +18,15 @@ const CLOSED: ServiceStatus[] = [
 export function transitionProblem(
   from: ServiceStatus,
   to: ServiceStatus,
-  role: UserRole,
 ): string | null {
   if (from === to) return null;
   // Delivering straight from the workshop stays possible (it sets both
   // dates): the screens offer «Entregar» only once finished.
-  // Delivered and cancelled orders are closed: only the partners reopen one.
-  if (CLOSED.includes(from) && role !== UserRole.SUPER_ADMIN) {
-    return from === ServiceStatus.ENTREGADO
-      ? 'La orden ya está entregada: solo un socio puede reabrirla'
-      : 'La orden está cancelada: solo un socio puede reabrirla';
-  }
+  // Daniel, 2026-12-01: a store reopens its own delivered or cancelled
+  // orders too (each account only reaches its own, see store-scope).
+  // A cancelled order is reopened back to work, never delivered as it is.
+  if (from === ServiceStatus.CANCELADO && to === ServiceStatus.ENTREGADO)
+    return 'La orden está cancelada: reábrela antes de entregarla';
   return null;
 }
 
