@@ -12,6 +12,7 @@ import { DevicePicker } from "./DevicePicker";
 import { ImeiWarning } from "./ImeiWarning";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { ServicePicker } from "./ServicePicker";
+import { useModelRates } from "./modelRates";
 import {
   ACCESSORY_CHIPS,
   CONDITION_CHIPS,
@@ -146,6 +147,8 @@ export function IntakeForm() {
   const formRef = useRef<HTMLFormElement>(null);
 
   const set = (patch: Partial<IntakeState>) => setS((prev) => ({ ...prev, ...patch }));
+  // The price list's rates for the device's model, offered in «Servicios y precio».
+  const rates = useModelRates(s.device?.brand ?? "", s.device?.model ?? "");
 
   // «Dar de alta» from the price list opens /ordenes/nueva?servicio=<id>: the rate comes in.
   useEffect(() => {
@@ -401,7 +404,13 @@ export function IntakeForm() {
           </Block>
 
           <Block n={4} title="Servicios y precio" done={done.services} hidden={step !== 3}>
-            <ServicePicker value={s} suggested={suggestedServices(s.faults)} onChange={set} />
+            <ServicePicker
+              value={s}
+              suggested={suggestedServices(s.faults)}
+              model={s.device?.model ?? ""}
+              rates={rates}
+              onChange={set}
+            />
             <label className={styles.check}>
               <input
                 type="checkbox"
