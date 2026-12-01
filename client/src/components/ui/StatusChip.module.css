@@ -1,12 +1,36 @@
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: var(--k-space-1);
-  height: 24px;
-  padding: 0 var(--k-space-2);
+  gap: 6px;
+  height: 28px;
+  padding: 0 var(--k-space-3) 0 10px;
+  border: 1px solid transparent;
   border-radius: var(--k-radius-full);
-  font: var(--k-text-xs);
+  font: 500 13px/18px var(--k-font-sans);
   white-space: nowrap;
+}
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--k-radius-full);
+  background: currentColor;
+  flex-shrink: 0;
+}
+.arrow {
+  margin-left: -2px;
+  opacity: 0.8;
+}
+/* Design R4 menu trigger: the border of its tone on hover and while open. */
+:where(button):hover > .chip,
+:where(button)[aria-expanded="true"] > .chip {
+  border-color: currentColor;
+}
+
+@media (max-width: 640px) {
+  /* Touch: 36 px high (design R4 d). */
+  :where(button) > .chip {
+    height: 36px;
+  }
 }
 
 .en_progreso {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { Check, ChevronDown } from "lucide-react";
+import { Check } from "lucide-react";
 import { STATUS_LABEL, StatusChip, type OrderStatus } from "@/components/ui";
 import styles from "./StatusMenu.module.css";
 
@@ -74,8 +74,7 @@ export function StatusMenu({ code, status, onChange, onFinish, onOpen, finishBlo
         aria-label={`${STATUS_LABEL[status]}: cambiar estado de ${code}`}
         onClick={() => setOpen((o) => !o)}
       >
-        <StatusChip status={status} />
-        <ChevronDown size={14} aria-hidden />
+        <StatusChip status={status} editable />
       </button>
 
       {open && (

@@ -1,12 +1,4 @@
-import {
-  CircleCheck,
-  CircleX,
-  Clock,
-  PackageCheck,
-  PackageSearch,
-  Wrench,
-  type LucideIcon,
-} from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import styles from "./StatusChip.module.css";
 
 /** The six order statuses of the server. */
@@ -27,25 +19,17 @@ export const STATUS_LABEL: Record<OrderStatus, string> = {
   cancelado: "Cancelado",
 };
 
-const STATUS_ICON: Record<OrderStatus, LucideIcon> = {
-  en_progreso: Wrench,
-  pendiente_cliente: Clock,
-  pendiente_piezas: PackageSearch,
-  finalizado: CircleCheck,
-  entregado: PackageCheck,
-  cancelado: CircleX,
-};
-
 /**
- * Design system 3.6: a filled pill with icon and text. The colour is never the
- * only cue, so the label is always shown.
+ * Design R4 (a): a soft pill with a dot of the status colour and its name.
+ * The name is always shown, so the colour is never the only cue. With
+ * `editable` it carries a small arrow: it is the trigger of the status menu.
  */
-export function StatusChip({ status }: { status: OrderStatus }) {
-  const Icon = STATUS_ICON[status];
+export function StatusChip({ status, editable = false }: { status: OrderStatus; editable?: boolean }) {
   return (
     <span className={`${styles.chip} ${styles[status]}`}>
-      <Icon size={14} aria-hidden />
+      <span className={styles.dot} aria-hidden />
       {STATUS_LABEL[status]}
+      {editable && <ChevronDown size={14} aria-hidden className={styles.arrow} />}
     </span>
   );
 }
