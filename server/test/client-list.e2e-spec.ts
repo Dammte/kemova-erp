@@ -146,9 +146,31 @@ describe('Lista de clientes (GET /api/clients/list)', () => {
     expect((await list(sa, '?q=645 908')).rows.map((r) => r.firstName)).toEqual(
       ['Iván'],
     );
+    // Also the same document stored as «12345678-z».
     expect(
-      (await list(sa, '?q=12345678Z')).rows.map((r) => r.firstName),
-    ).toEqual(['Iván']);
+      (await list(sa, '?q=12345678Z')).rows.map((r) => r.firstName).sort(),
+    ).toEqual(['Ivan', 'Iván']);
+  });
+
+  it('finds a client whatever the case, accents, punctuation, order or a typo', async () => {
+    const names = async (q: string) =>
+      (await list(sa, `?q=${encodeURIComponent(q)}`)).rows.map(
+        (r) => r.firstName,
+      );
+    for (const q of ['LUCIA FERNANDEZ', 'fernández lucía', 'Fernandez, Lucia.'])
+      expect(await names(q)).toEqual(['Lucía']);
+    // A document written with or without its dash and letter case.
+    expect((await names('12345678-z')).sort()).toEqual(['Ivan', 'Iván']);
+    // Nobody spelt like that: the closest names.
+    expect((await names('Lusia Fernandes'))[0]).toBe('Lucía');
+    expect(await names('ivn')).toContain('Iván');
+    expect(await names('Zacarías Wenceslao')).toEqual([]);
+    // The search Nueva orden uses behaves the same.
+    const search = await t
+      .http()
+      .get('/api/clients/search?q=fernandes%20lusia')
+      .set('Cookie', sa);
+    expect(search.body[0]?.firstName).toBe('Lucía');
   });
 
   it('keeps a store to its own clients, orders and duplicates', async () => {

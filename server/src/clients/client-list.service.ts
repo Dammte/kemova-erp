@@ -5,6 +5,12 @@ import type { AuthUser } from '../auth/auth.types';
 import { madridOfUtcNaive } from '../common/madrid-time';
 import { isClientVisible, scopedStoreId } from '../common/store-scope';
 import { dismissed } from './client-merge.service';
+import {
+  Bind,
+  clientFuzzySql,
+  clientWordsSql,
+  wordSimilarityFn,
+} from './client-match';
 import { ListClientsDto } from './dto/list-clients.dto';
 
 export const CLIENT_PAGE_SIZE = 50;
@@ -93,26 +99,11 @@ export class ClientListService {
       OR ${a}."storeId" = $1
       OR EXISTS (SELECT 1 FROM service_orders so WHERE so."clientId" = ${a}.id
                    AND so."storeId" = $1 AND so."deletedAt" IS NULL))`;
-    const params: unknown[] = [store, !dto.archived];
-    let search = '';
-    const q = dto.q?.trim();
-    if (q && q.length >= 2) {
-      params.push(`%${q.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`);
-      const term = `$${params.length}`;
-      const digits = q.replace(/\D/g, '');
-      let phone = '';
-      if (/^[+\d\s().-]+$/.test(q) && digits.length >= 3) {
-        params.push(`%${digits}%`);
-        phone = ` OR regexp_replace(coalesce(c."phoneNumber", ''), '\\D', '', 'g') LIKE $${params.length}`;
-      }
-      search = `AND (trim(c."firstName" || ' ' || coalesce(c."lastName", '')) ILIKE ${term}
-        OR c.email ILIKE ${term} OR c.dni ILIKE ${term} OR c."phoneNumber" ILIKE ${term}${phone})`;
-    }
-    params.push(CLIENT_PAGE_SIZE, (dto.page - 1) * CLIENT_PAGE_SIZE);
-    const [limit, offset] = [`$${params.length - 1}`, `$${params.length}`];
-
-    const rows = await this.db.query<(ClientRow & { total: string })[]>(
-      `SELECT c.id, c."firstName", c."lastName", c."phoneNumber", c."dniType", c.dni,
+    const query = (params: unknown[], search: string, order: string) => {
+      params.push(CLIENT_PAGE_SIZE, (dto.page - 1) * CLIENT_PAGE_SIZE);
+      const [limit, offset] = [`$${params.length - 1}`, `$${params.length}`];
+      return this.db.query<(ClientRow & { total: string })[]>(
+        `SELECT c.id, c."firstName", c."lastName", c."phoneNumber", c."dniType", c.dni,
               coalesce(o.orders, 0)::int AS orders, o."lastVisit",
               coalesce(o.balance, 0)::numeric(12,2)::text AS balance,
               EXISTS (
@@ -133,10 +124,39 @@ export class ClientListService {
               AND ($1::uuid IS NULL OR so."storeId" = $1)
          ) o ON true
         WHERE ${visible('c')} AND c."isActive" = $2 AND c."anonymizedAt" IS NULL ${search}
-        ORDER BY o."lastVisit" DESC NULLS LAST, c."createdAt" DESC, c.id
+        ORDER BY ${order}o."lastVisit" DESC NULLS LAST, c."createdAt" DESC, c.id
         LIMIT ${limit} OFFSET ${offset}`,
-      params,
-    );
+        params,
+      );
+    };
+    const binder =
+      (params: unknown[]): Bind =>
+      (value) => {
+        params.push(value);
+        return `$${params.length}`;
+      };
+
+    const q = dto.q?.trim() ?? '';
+    const params: unknown[] = [store, !dto.archived];
+    const words = q ? clientWordsSql('c', q, binder(params)) : null;
+    let rows = await query(params, words ? `AND ${words}` : '', '');
+    // Nobody with those words: a close spelling of the name, closest first.
+    if (words && rows.length === 0 && dto.page === 1) {
+      const again: unknown[] = [store, !dto.archived];
+      const fuzzy = clientFuzzySql(
+        'c',
+        q,
+        binder(again),
+        await wordSimilarityFn(this.db),
+      );
+      if (fuzzy) {
+        rows = await query(
+          again,
+          `AND ${fuzzy.where}`,
+          `${fuzzy.score} DESC, `,
+        );
+      }
+    }
     return {
       total: Number(rows[0]?.total ?? 0),
       page: dto.page,
