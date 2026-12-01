@@ -7,6 +7,7 @@ interface Row {
   lastVisit: string | null;
   balance: string;
   duplicate: boolean;
+  storeName: string | null;
 }
 interface Page {
   total: number;
@@ -167,6 +168,23 @@ describe('Lista de clientes (GET /api/clients/list)', () => {
     expect(
       (await list(sa)).rows.find((r) => r.id === own.clientId)?.duplicate,
     ).toBe(true);
+  });
+
+  it('tells the partner which store registered each client', async () => {
+    const own = await intake(vc, { firstName: 'Nerea' });
+    const workshops = await intake(sa, { firstName: 'Olga' });
+    const [main] = await t.db.query<{ name: string }[]>(
+      `SELECT name FROM stores WHERE "isMain"`,
+    );
+    const rows = (await list(sa)).rows;
+    expect(rows.find((r) => r.id === own.clientId)?.storeName).toBe(
+      'Villarcayo',
+    );
+    expect(rows.find((r) => r.id === workshops.clientId)?.storeName).toBe(
+      main.name,
+    );
+    // A store's list is all its own: it gets no store name.
+    expect((await list(vc)).rows.every((r) => r.storeName === null)).toBe(true);
   });
 
   it('lists archived clients apart and pages by 50', async () => {

@@ -22,6 +22,11 @@ export interface ClientRow {
   balance: string;
   /** Another client the actor sees has the same phone or document. */
   duplicate: boolean;
+  /**
+   * The store that registered the client; a client of the workshop shows the
+   * workshop's name. Only for the partner: a store's list is its own.
+   */
+  storeName: string | null;
 }
 
 /** Orders shown in a client's history; the total says how many there are. */
@@ -122,8 +127,11 @@ export class ClientListService {
                      OR (${docKey('d.dni')} = ${docKey('c.dni')}))
                    AND NOT ${dismissed('c', 'd')}
               ) AS duplicate,
+              CASE WHEN $1::uuid IS NULL THEN coalesce(s.name,
+                (SELECT m.name FROM stores m WHERE m."isMain" LIMIT 1)) END AS "storeName",
               count(*) OVER () AS total
          FROM client c
+         LEFT JOIN stores s ON s.id = c."storeId"
          LEFT JOIN LATERAL (
            SELECT count(*) AS orders,
                   to_char(${madridOfUtcNaive('max(so."createdAt")')}, 'YYYY-MM-DD') AS "lastVisit",
