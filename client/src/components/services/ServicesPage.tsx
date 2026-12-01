@@ -7,13 +7,15 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { Button } from "@/components/ui";
 import { API_URL, apiFetch } from "@/lib/api";
 import { formatEur } from "@/lib/format";
+import { RatesTabs } from "@/components/rates/RatesTabs";
 import { ServiceForm } from "./ServiceForm";
 import { categoryCounts, filterCatalog, modelLabel, type CatalogRow } from "./services";
 import styles from "./Services.module.css";
 
 /**
  * Design 3.5 «Servicios»: the catalog of what is charged, kept without leaving
- * the list. Rates live here too (D3). Partners only, like the menu entry.
+ * the list. Since 2026-12-01 it is the «Lista» view of Tarifas
+ * (/tarifas?vista=lista). Partners only.
  */
 export function ServicesPage() {
   const { user } = useAuth();
@@ -80,11 +82,12 @@ function Services() {
     <div className={`${styles.page} ${openId ? styles.withCard : ""}`}>
       <section className={styles.listPane} aria-label="Servicios">
         <header className={styles.top}>
-          <h1 className={styles.title}>Servicios</h1>
+          <h1 className={styles.title}>Tarifas</h1>
           <Button variant="primary" size="sm" onClick={() => go({ servicio: "nuevo" })}>
             + Nuevo servicio
           </Button>
         </header>
+        <RatesTabs current="lista" />
 
         <input
           type="search"

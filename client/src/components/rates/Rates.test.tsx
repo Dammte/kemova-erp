@@ -123,6 +123,17 @@ describe("RatesPage", () => {
     expect(within(matrix()).getAllByLabelText("No se hace").length).toBe(8);
   });
 
+  it("is one section with the list of services: «Matriz» and «Lista», only for partners", async () => {
+    await show();
+    const views = screen.getByRole("navigation", { name: "Vista de tarifas" });
+    expect(within(views).getByRole("link", { name: "Matriz" }).getAttribute("aria-current")).toBe("page");
+    expect(within(views).getByRole("link", { name: "Lista" }).getAttribute("href")).toBe("/tarifas?vista=lista");
+    cleanup();
+    role = "STORE_ADMIN";
+    await show();
+    expect(screen.queryByRole("navigation", { name: "Vista de tarifas" })).toBeNull();
+  });
+
   it("filters the models by name or brand and the repairs by their name, without accents", async () => {
     await show();
     filter("bateria a54");
