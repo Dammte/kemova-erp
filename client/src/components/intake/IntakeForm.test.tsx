@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { IntakeForm } from "./IntakeForm";
 import { SEARCH_DELAY_MS } from "./ClientPicker";
+import { RATES_DELAY_MS, ratesOfModel } from "./modelRates";
 
 const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
@@ -173,6 +174,47 @@ describe("IntakeForm", () => {
     expect(screen.getByRole("button", { name: "Reintentar" })).toBeTruthy();
     expect(push).not.toHaveBeenCalled();
     expect((screen.getByLabelText("Pantalla") as HTMLInputElement).checked).toBe(true);
+  });
+
+  it("offers the price list's rates of the chosen model, and a tap adds one with its price", async () => {
+    const rate = (id: string, name: string, model: string, price: string, quality: string | null = null) => ({
+      id,
+      name,
+      category: null,
+      price,
+      estimatedTime: null,
+      quality,
+      model: { id: `m-${model}`, name: model, brand: "Apple" },
+      stock: null,
+    });
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url.includes("/clients/search")) return json([LUCIA]);
+      if (url.includes("/devices/client/c1")) return json([IPHONE]);
+      if (url.includes("/services/rates?q=iPhone%2013"))
+        return json([
+          rate("r1", "Batería iPhone 13", "iPhone 13", "59.00", "compatible"),
+          rate("r2", "Pantalla iPhone 13 Pro", "iPhone 13 Pro", "199.00"),
+        ]);
+      return json({});
+    });
+    render(<IntakeForm />);
+    await search("lucía");
+    fireEvent.click(screen.getByRole("button", { name: /Lucía Fernández/ }));
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("button", { name: /Apple iPhone 13/ }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(RATES_DELAY_MS);
+    });
+    const rates = screen.getByRole("group", { name: "Tarifas de iPhone 13" });
+    // Only this model: «iPhone 13 Pro» is another one.
+    const chips = within(rates).getAllByRole("button");
+    expect(chips.map((c) => c.textContent)).toEqual([expect.stringMatching(/^Batería iPhone 13 · compatible59,00\s€$/)]);
+    fireEvent.click(chips[0]);
+    fireEvent.click(chips[0]);
+    const added = screen.getByRole("list", { name: "Servicios añadidos" });
+    expect(within(added).getAllByRole("listitem")).toHaveLength(1);
+    expect(added.textContent).toMatch(/Batería iPhone 13 \(compatible\)59,00\s€/);
+    expect(chips[0].getAttribute("aria-pressed")).toBe("true");
   });
 
   it("writes the services by hand or with a tap, takes a deposit and sends the money", async () => {
@@ -422,5 +464,23 @@ describe("IntakeForm", () => {
       quoteId: "q1",
     });
     window.history.replaceState(null, "", "/");
+  });
+});
+
+describe("ratesOfModel", () => {
+  const r = (name: string, model: string | null, brand: string | null = "Apple") => ({
+    id: name,
+    name,
+    category: null,
+    price: "10.00",
+    estimatedTime: null,
+    quality: null,
+    model: model ? { id: model, name: model, brand } : null,
+    stock: null,
+  });
+  it("keeps the same model, whatever the case or spaces, of the same brand", () => {
+    const rows = [r("a", "iPhone 13"), r("b", "iPhone 13 Pro"), r("c", "iphone13", null), r("d", "iPhone 13", "Xiaomi"), r("e", null)];
+    expect(ratesOfModel(rows, "apple", "IPHONE 13").map((x) => x.id)).toEqual(["a", "c"]);
+    expect(ratesOfModel(rows, "", "iPhone 13").map((x) => x.id)).toEqual(["a", "c", "d"]);
   });
 });

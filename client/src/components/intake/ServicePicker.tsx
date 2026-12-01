@@ -6,7 +6,10 @@ import { Button, MoneyInput, TextField } from "@/components/ui";
 import { formatEur } from "@/lib/format";
 import { METHODS } from "@/components/orders/ChargeForm";
 import { EMPTY_DRAFT, QUICK_SERVICES, draftReady, newLine, orderTotal, type IntakeState } from "./intake";
+import type { ModelRate } from "./modelRates";
 import styles from "./Intake.module.css";
+
+const QUALITY: Record<string, string> = { compatible: "compatible", original: "original" };
 
 type Money = Pick<IntakeState, "lines" | "draft" | "deposit" | "method">;
 
@@ -21,11 +24,17 @@ const focus = (name: string) =>
 export function ServicePicker({
   value,
   suggested = [],
+  model = "",
+  rates = [],
   onChange,
 }: {
   value: Money;
   /** Jobs the declared symptoms point to: shown first and marked. */
   suggested?: string[];
+  /** The device's model, to title its rates. */
+  model?: string;
+  /** The price list's rates for that model: a tap adds the line with its price. */
+  rates?: ModelRate[];
   onChange: (patch: Partial<Money>) => void;
 }) {
   const { lines, draft } = value;
@@ -49,6 +58,12 @@ export function ServicePicker({
   };
 
   const total = orderTotal(value);
+  // Compatible and original share a name: the line says which one was quoted.
+  const rateText = (r: ModelRate) => (r.quality ? `${r.name.trim()} (${QUALITY[r.quality]})` : r.name.trim());
+  const added = (r: ModelRate) => lines.some((l) => l.description === rateText(r));
+  const addRate = (r: ModelRate) => {
+    if (!added(r)) onChange({ lines: [...lines, newLine(rateText(r), Number(r.price))] });
+  };
 
   return (
     <>
@@ -78,6 +93,30 @@ export function ServicePicker({
           Añadir
         </Button>
       </div>
+
+      {rates.length > 0 && (
+        <div className={styles.group}>
+          <span className={styles.muted} id="model-rates">
+            Tarifas de {model.trim()}
+          </span>
+          <div className={styles.chips} role="group" aria-labelledby="model-rates">
+            {rates.map((r) => (
+              <button
+                key={r.id}
+                type="button"
+                className={`${styles.chip} ${styles.rateChip}`}
+                aria-pressed={added(r)}
+                title={added(r) ? "Ya está en la orden" : "Añadir con este precio"}
+                onClick={() => addRate(r)}
+              >
+                {r.name}
+                {r.quality && <span className={styles.muted}> · {QUALITY[r.quality]}</span>}
+                <strong>{formatEur(Number(r.price))}</strong>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className={styles.group}>
         <span className={styles.muted} id="service-suggestions">
