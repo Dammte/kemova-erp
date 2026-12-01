@@ -65,7 +65,11 @@ describe("IntakeForm", () => {
 
     const details = screen.getByText("Más detalles").closest("details")!;
     expect(details.open).toBe(false);
-    expect(details.textContent).toContain("estado físico y accesorios · prioridad media · observaciones");
+    expect(details.textContent).toContain("estado físico, accesorios y observaciones");
+    // Priority is out of «Más detalles», on the fault, and starts at «Media».
+    const priority = screen.getByRole("radiogroup", { name: "Prioridad" });
+    expect(details.contains(priority)).toBe(false);
+    expect(within(priority).getByLabelText("Media")).toHaveProperty("checked", true);
   });
 
   it("goes step by step on the phone, with what was chosen as chips (design R3 3.5)", () => {
@@ -208,10 +212,15 @@ describe("IntakeForm", () => {
     fireEvent.change(entry, { target: { value: "Protector de cristal" } });
     fireEvent.change(screen.getByLabelText("Importe"), { target: { value: "20" } });
     fireEvent.keyDown(entry, { key: "Enter" });
-    // A mistake is removed from the list with one tap.
+    // An amount that cannot be read is not added as 0; an empty one is 0 €.
     fireEvent.change(entry, { target: { value: "Funda" } });
-    fireEvent.change(screen.getByLabelText("Importe"), { target: { value: "10" } });
+    fireEvent.change(screen.getByLabelText("Importe"), { target: { value: "abc" } });
     fireEvent.click(screen.getByRole("button", { name: "Añadir" }));
+    expect(entry.value).toBe("Funda");
+    fireEvent.change(screen.getByLabelText("Importe"), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Añadir" }));
+    expect(screen.getByRole("list", { name: "Servicios añadidos" }).textContent).toMatch(/Funda0,00\s€/);
+    // A mistake is removed from the list with one tap.
     fireEvent.click(screen.getByRole("button", { name: "Quitar Funda" }));
     const added = screen.getByRole("list", { name: "Servicios añadidos" });
     expect(added.textContent).toContain("Cambio de pantalla");

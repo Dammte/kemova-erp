@@ -123,10 +123,9 @@ function detailsLine(s: IntakeState) {
   const filled = [
     s.physicalCondition.trim(),
     s.accessories.trim(),
-    s.priority !== "medium" ? `prioridad ${PRIORITIES.find(([p]) => p === s.priority)?.[1].toLowerCase()}` : "",
     s.observations.trim() ? "con observaciones" : "",
   ].filter(Boolean);
-  return filled.length ? filled.join(" · ") : "estado físico y accesorios · prioridad media · observaciones";
+  return filled.length ? filled.join(" · ") : "estado físico, accesorios y observaciones";
 }
 
 /**
@@ -384,6 +383,20 @@ export function IntakeForm() {
                 onChange={(e) => set({ faultNotes: e.target.value })}
               />
             </label>
+            {/* Daniel, 2026-12-01: used on every order, so out of «Más detalles»; Media unless changed. */}
+            <div className={styles.group}>
+              <span className={styles.label} id="intake-priority">
+                Prioridad
+              </span>
+              <div className={styles.chips} role="radiogroup" aria-labelledby="intake-priority">
+                {PRIORITIES.map(([p, label]) => (
+                  <label key={p} className={styles.chip}>
+                    <input type="radio" name="priority" checked={s.priority === p} onChange={() => set({ priority: p })} />
+                    {label}
+                  </label>
+                ))}
+              </div>
+            </div>
           </Block>
 
           <Block n={4} title="Servicios y precio" done={done.services} hidden={step !== 3}>
@@ -461,14 +474,6 @@ export function IntakeForm() {
                   onChange={(e) => set({ accessories: e.target.value })}
                 />
               </div>
-            </div>
-            <div className={styles.chips} role="radiogroup" aria-label="Prioridad">
-              {PRIORITIES.map(([p, label]) => (
-                <label key={p} className={styles.chip}>
-                  <input type="radio" name="priority" checked={s.priority === p} onChange={() => set({ priority: p })} />
-                  {label}
-                </label>
-              ))}
             </div>
             <label className={styles.group}>
               <span className={styles.label}>

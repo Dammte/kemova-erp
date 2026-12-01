@@ -85,7 +85,8 @@ export const newLine = (description: string, price: number): IntakeLine => ({
 });
 
 /** The draft can go on the list: it says what is done and what it costs. */
-export const draftReady = (d: ServiceDraft) => d.description.trim() !== "" && d.price !== null;
+/** A service can be added once it says what will be done; no amount means 0 € (Daniel, 2026-12-01). */
+export const draftReady = (d: ServiceDraft) => d.description.trim() !== "";
 
 /** Suggested jobs: a tap writes them in «Servicio», still editable. */
 export const QUICK_SERVICES = [

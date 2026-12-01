@@ -614,7 +614,12 @@ li[aria-selected="true"] > .result {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 130px auto;
   gap: var(--k-space-2);
-  align-items: end;
+  /* Lined up by the top, so a message under the amount moves nothing. */
+  align-items: start;
+}
+/* «Añadir» level with the inputs: below a label's line (13px/18px) and its gap. */
+.entryAdd {
+  margin-top: calc(18px + var(--k-space-1));
 }
 @media (max-width: 560px) {
   .entryRow {

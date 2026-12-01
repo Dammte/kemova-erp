@@ -140,9 +140,9 @@ describe("money", () => {
     expect(missing({ ...READY, lines: [PANTALLA], deposit: 200, method: "cash" }).map((m) => m.field)).toEqual(["deposit"]);
     expect(missing({ ...READY, lines: [PANTALLA], deposit: 50, method: null }).map((m) => m.field)).toEqual(["method"]);
   });
-  it("adds a service once it says what is done and what it costs", () => {
+  it("adds a service once it says what is done; no amount is 0 €", () => {
     expect(draftReady({ description: "Revisión", price: 0 })).toBe(true);
-    expect(draftReady({ description: "Revisión", price: null })).toBe(false);
+    expect(draftReady({ description: "Revisión", price: null })).toBe(true);
     expect(draftReady({ description: "  ", price: 20 })).toBe(false);
     expect(newLine("  Cambio de batería ", 50)).toMatchObject({ description: "Cambio de batería", price: 50 });
   });
