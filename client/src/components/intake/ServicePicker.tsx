@@ -32,8 +32,11 @@ export function ServicePicker({
   const ready = draftReady(draft);
 
   const add = () => {
-    if (!ready) return;
-    onChange({ lines: [...lines, newLine(draft.description, draft.price!)], draft: EMPTY_DRAFT });
+    if (!ready) return focus("service-entry");
+    // An amount that could not be read keeps its message instead of becoming 0.
+    if (draft.price === null && document.querySelector<HTMLInputElement>('[name="service-price"]')?.value.trim())
+      return focus("service-price");
+    onChange({ lines: [...lines, newLine(draft.description, draft.price ?? 0)], draft: EMPTY_DRAFT });
     focus("service-entry");
   };
   // Enter adds the service instead of sending the whole form.
@@ -64,17 +67,12 @@ export function ServicePicker({
         <MoneyInput
           name="service-price"
           label="Importe"
+          placeholder="0,00"
           value={draft.price}
           onChange={(price) => onChange({ draft: { ...draft, price } })}
         />
-        <Button
-          variant="secondary"
-          icon={<Plus size={16} aria-hidden />}
-          disabledReason={
-            ready ? undefined : draft.description.trim() ? "Escribe el importe" : "Escribe qué se va a hacer"
-          }
-          onClick={add}
-        >
+        {/* Always enabled: a reason under it would push it out of line with the fields. */}
+        <Button variant="secondary" className={styles.entryAdd} icon={<Plus size={16} aria-hidden />} onClick={add}>
           Añadir
         </Button>
       </div>
