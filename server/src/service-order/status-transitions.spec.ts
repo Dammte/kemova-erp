@@ -13,34 +13,27 @@ describe('transitionProblem', () => {
     const open = [S.EN_PROGRESO, S.PENDIENTE_CLIENTE, S.PENDIENTE_PIEZAS];
     for (const from of open)
       for (const to of [...open, S.FINALIZADO, S.CANCELADO])
-        expect(transitionProblem(from, to, STORE)).toBeNull();
+        expect(transitionProblem(from, to)).toBeNull();
   });
 
   it('delivers a finished order, or straight from the workshop', () => {
-    expect(transitionProblem(S.FINALIZADO, S.ENTREGADO, STORE)).toBeNull();
-    expect(transitionProblem(S.EN_PROGRESO, S.ENTREGADO, STORE)).toBeNull();
-    expect(transitionProblem(S.CANCELADO, S.ENTREGADO, STORE)).toMatch(
-      /cancelada/,
-    );
+    expect(transitionProblem(S.FINALIZADO, S.ENTREGADO)).toBeNull();
+    expect(transitionProblem(S.EN_PROGRESO, S.ENTREGADO)).toBeNull();
+    expect(transitionProblem(S.CANCELADO, S.ENTREGADO)).toMatch(/cancelada/);
   });
 
   it('lets a finished order go back to work', () => {
-    expect(transitionProblem(S.FINALIZADO, S.EN_PROGRESO, STORE)).toBeNull();
+    expect(transitionProblem(S.FINALIZADO, S.EN_PROGRESO)).toBeNull();
   });
 
-  it('only the partners reopen a delivered or cancelled order', () => {
-    expect(transitionProblem(S.CANCELADO, S.EN_PROGRESO, STORE)).toMatch(
-      /cancelada/,
-    );
-    expect(transitionProblem(S.ENTREGADO, S.FINALIZADO, STORE)).toMatch(
-      /entregada/,
-    );
-    expect(transitionProblem(S.CANCELADO, S.EN_PROGRESO, SUPER)).toBeNull();
-    expect(transitionProblem(S.ENTREGADO, S.FINALIZADO, SUPER)).toBeNull();
+  it('reopens a delivered or cancelled order, whoever asks', () => {
+    expect(transitionProblem(S.CANCELADO, S.EN_PROGRESO)).toBeNull();
+    expect(transitionProblem(S.ENTREGADO, S.EN_PROGRESO)).toBeNull();
+    expect(transitionProblem(S.ENTREGADO, S.FINALIZADO)).toBeNull();
   });
 
   it('keeping the same status is never a problem', () => {
-    expect(transitionProblem(S.ENTREGADO, S.ENTREGADO, STORE)).toBeNull();
+    expect(transitionProblem(S.ENTREGADO, S.ENTREGADO)).toBeNull();
   });
 });
 

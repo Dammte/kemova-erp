@@ -240,6 +240,18 @@ describe("OrderPanel", () => {
     expect(screen.queryByRole("button", { name: "Cancelar orden…" })).toBeNull();
   });
 
+  it("a store reopens its own delivered order after saying what it undoes", async () => {
+    await open({ status: "entregado", balance: "0.00" });
+    more();
+    fireEvent.click(screen.getByRole("button", { name: "Reabrir orden…" }));
+    screen.getByText(/se borran las fechas de finalizada y entregada y su comisión/);
+    expect(patches()).toEqual([]);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Reabrir orden" }));
+    });
+    expect(patches()).toEqual([["/api/service-orders/o1", { status: "en_progreso" }]]);
+  });
+
   it("right after creating it, points to printing the receipt", async () => {
     render(
       <OrderPanel id="o1" code="MP-0142" fullHref="/serviceOrders/o1" onClose={onClose} justCreated />,

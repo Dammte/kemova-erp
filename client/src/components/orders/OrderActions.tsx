@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Banknote, Check, MoreHorizontal, PackageCheck, PackageOpen, PackagePlus, PhoneIncoming, Send } from "lucide-react";
+import { Banknote, Check, MoreHorizontal, PackageCheck, PackageOpen, PackagePlus, PhoneIncoming, RotateCcw, Send } from "lucide-react";
 import { Button } from "@/components/ui";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
@@ -39,7 +39,7 @@ export function OrderActions({
   menu?: ReactNode;
 }) {
   const { user } = useAuth();
-  const [step, setStep] = useState<"idle" | "finish" | "deliver" | "cancel" | "part" | "reject">("idle");
+  const [step, setStep] = useState<"idle" | "finish" | "deliver" | "cancel" | "part" | "reject" | "reopen">("idle");
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   // Parts are ordered from the partners' stock (decision 5).
@@ -153,14 +153,48 @@ export function OrderActions({
         <p className={styles.readOnly}>
           {status === "entregado" ? "Entregada" : "Cancelada"} · solo lectura
         </p>
-        <div className={styles.actionRow}>
-          {onCharge && Number(order.balance) > 0 && status !== "cancelado" && (
-            <Button variant="primary" icon={<Banknote size={16} aria-hidden />} onClick={onCharge}>
-              Cobrar
+        {step === "reopen" ? (
+          // Daniel, 2026-12-01: the stores reopen their own closed orders too.
+          <div className={styles.actionRow}>
+            <p className={styles.hint}>
+              {status === "entregado"
+                ? "Vuelve a «En progreso»: se borran las fechas de finalizada y entregada y su comisión."
+                : "Vuelve a «En progreso» y se borra el motivo de cancelación."}
+            </p>
+            <Button
+              variant="primary"
+              icon={<RotateCcw size={16} aria-hidden />}
+              loading={saving}
+              onClick={async () => {
+                if (await patch({ status: "en_progreso" })) setStep("idle");
+              }}
+            >
+              Reabrir orden
             </Button>
-          )}
-          <MoreMenu>{menu}</MoreMenu>
-        </div>
+            <Button variant="ghost" onClick={() => setStep("idle")}>
+              No reabrir
+            </Button>
+          </div>
+        ) : (
+          <div className={styles.actionRow}>
+            {onCharge && Number(order.balance) > 0 && status !== "cancelado" && (
+              <Button variant="primary" icon={<Banknote size={16} aria-hidden />} onClick={onCharge}>
+                Cobrar
+              </Button>
+            )}
+            <MoreMenu>
+              {menu}
+              <button type="button" className={styles.menuItem} onClick={() => setStep("reopen")}>
+                Reabrir orden…
+              </button>
+            </MoreMenu>
+          </div>
+        )}
+        {problem && (
+          <p className={styles.error} role="alert">
+            {problem}
+          </p>
+        )}
       </section>
     );
   }

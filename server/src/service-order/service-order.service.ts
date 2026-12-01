@@ -962,11 +962,7 @@ export class ServiceOrderService {
     }
 
     if (updateData.status) {
-      const problem = transitionProblem(
-        previousStatus,
-        updateData.status,
-        actor.role,
-      );
+      const problem = transitionProblem(previousStatus, updateData.status);
       if (problem) throw new BadRequestException(problem);
       const finishing =
         updateData.status === ServiceStatus.FINALIZADO &&
