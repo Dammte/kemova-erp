@@ -1,0 +1,37 @@
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--k-radius-md);
+  background: none;
+  color: var(--k-text-muted);
+  cursor: pointer;
+}
+.trigger:hover,
+.trigger[aria-expanded="true"] {
+  background: var(--k-subtle);
+  color: var(--k-text);
+}
+.trigger:focus-visible {
+  outline: none;
+  box-shadow: var(--k-focus-ring);
+}
+
+.menu {
+  text-align: left;
+}
+/* Opens towards the table, from the last column; on a phone it is a sheet. */
+@media (min-width: 641px) {
+  .menu {
+    left: auto;
+    right: 0;
+  }
+}
+
+.item {
+  justify-content: flex-start;
+}
