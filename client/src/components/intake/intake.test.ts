@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   shortName,
+  splitName,
+  EMPTY_CLIENT,
   stepOf,
   EMPTY_DEVICE,
   EMPTY_DRAFT,
@@ -38,10 +40,10 @@ const IPHONE = { id: "d1", type: "movil", brand: "Apple", model: "iPhone 13", im
 
 describe("newClientFrom", () => {
   it("sends digits to the phone and the rest to the name", () => {
-    expect(newClientFrom("lucía 612 345 678")).toMatchObject({ firstName: "Lucía", phoneNumber: "612 345 678" });
+    expect(newClientFrom("lucía 612 345 678")).toMatchObject({ name: "Lucía", phoneNumber: "612 345 678" });
   });
   it("sends an @ to the email", () => {
-    expect(newClientFrom(" lucia@correo.es ")).toMatchObject({ email: "lucia@correo.es", firstName: "" });
+    expect(newClientFrom(" lucia@correo.es ")).toMatchObject({ email: "lucia@correo.es", name: "" });
   });
 });
 
@@ -95,16 +97,57 @@ describe("intakePayload", () => {
       },
     });
   });
+  it("splits «Nombre y apellidos» and sends the document and billing address", () => {
+    expect(splitName("  María  del Carmen Gutiérrez ")).toEqual({ firstName: "María", lastName: "del Carmen Gutiérrez" });
+    const p = intakePayload({
+      ...BASE,
+      client: {
+        ...EMPTY_CLIENT,
+        name: "Lucía Fernández Ortega",
+        dni: " 12345678z ",
+        address: "Calle Mayor 3",
+        postalCode: "09500",
+        city: "Medina de Pomar",
+      },
+      device: { type: "movil", brand: "Apple", model: "iPhone 13", imei: "", unlock: "none", code: "", pattern: "" },
+      faults: ["battery"],
+    });
+    expect("client" in p && p.client).toEqual({
+      firstName: "Lucía",
+      lastName: "Fernández Ortega",
+      phoneNumber: null,
+      email: null,
+      dniType: "NIF",
+      dni: "12345678z",
+      address: "Calle Mayor 3",
+      postalCode: "09500",
+      city: "Medina de Pomar",
+    });
+  });
+
+  it("lets a new client go without phone, but not with half a phone or a wrong NIF", () => {
+    const at = (client: Partial<typeof EMPTY_CLIENT>) =>
+      missing({ ...BASE, client: { ...EMPTY_CLIENT, name: "Ana", ...client } })
+        .map((m) => m.field)
+        .filter((f) => f.startsWith("client"));
+    expect(at({})).toEqual([]);
+    expect(at({ phoneNumber: "612 34" })).toEqual(["client-phone"]);
+    expect(at({ dni: "12345678A" })).toEqual(["client-dni"]);
+    expect(at({ dniType: "PASSPORT", dni: "AB123" })).toEqual([]);
+    expect(at({ name: " " })).toEqual(["client-name"]);
+  });
+
   it("sends a new client and device, cleaning the IMEI and leaving out an unused secret", () => {
     const p = intakePayload({
       ...BASE,
-      client: { firstName: " Ana ", lastName: "", phoneNumber: "612345678", email: "" },
+      client: { ...EMPTY_CLIENT, name: " Ana ", phoneNumber: "612345678" },
       device: { type: "tablet", brand: "Apple", model: "iPad", imei: "35 6789-10", unlock: "none", code: "1234", pattern: "" },
       faults: ["battery"],
       accessories: "Funda",
       observations: "Urge",
     });
     expect(p).toMatchObject({ client: { firstName: "Ana", lastName: null, phoneNumber: "612345678", email: null } });
+    expect("client" in p && p.client).not.toHaveProperty("dni");
     expect("device" in p && p.device).toEqual({ type: "tablet", brand: "Apple", model: "iPad", imei: "35678910" });
     expect(p.order).toMatchObject({ accessories: "Funda", observations: "Urge" });
   });
@@ -234,7 +277,7 @@ describe("fromQuote", () => {
 
   it("fills client, device and the quote's lines as written, and sends the quote id", () => {
     const s = fromQuote(EMPTY, QUOTE, null);
-    expect(s.client).toEqual({ firstName: "Aitor", lastName: "Etxeberria Uriarte", phoneNumber: "688 450 117", email: "" });
+    expect(s.client).toEqual({ ...EMPTY_CLIENT, name: "Aitor Etxeberria Uriarte", phoneNumber: "688 450 117" });
     expect(s.device).toMatchObject({ brand: "Apple", model: "MacBook Air M1", unlock: "none" });
     expect(s.lines.map((l) => [l.description, l.price])).toEqual([
       ["Placa base", 380],
@@ -267,5 +310,6 @@ describe("mobile steps", () => {
     expect(shortName({ firstName: "Lucía", lastName: "fernández" })).toBe("Lucía F.");
     expect(shortName({ firstName: "Lucía", lastName: null })).toBe("Lucía");
     expect(shortName({ firstName: " ", lastName: "", phoneNumber: "612345678" })).toBe("612345678");
+    expect(shortName({ ...EMPTY_CLIENT, name: "María del Carmen" })).toBe("María D.");
   });
 });

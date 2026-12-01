@@ -256,6 +256,25 @@
   margin: 0;
 }
 
+/* New client: the document type sits inside the number's box. */
+.docType {
+  height: 100%;
+  padding: 0 var(--k-space-2) 0 var(--k-space-3);
+  border: 0;
+  border-right: var(--k-border-w) solid var(--k-border);
+  background: transparent;
+  font: var(--k-text-base);
+  color: var(--k-text);
+  outline: none;
+}
+.billing > .moreSummary {
+  font: var(--k-text-sm);
+  color: var(--k-text-muted);
+}
+.billing[open] > .moreSummary {
+  margin-bottom: var(--k-space-3);
+}
+
 .chips {
   display: flex;
   flex-wrap: wrap;

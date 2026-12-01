@@ -146,7 +146,9 @@ describe("IntakeForm", () => {
     expect(screen.getByText("Ningún cliente coincide con «Ana 612 345 678».")).toBeTruthy();
     fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter" });
 
-    expect((screen.getByLabelText(/^Nombre/) as HTMLInputElement).value).toBe("Ana");
+    expect((screen.getByLabelText(/^Nombre y apellidos/) as HTMLInputElement).value).toBe("Ana");
+    expect(screen.queryByLabelText(/^Apellidos/)).toBeNull();
+    expect(screen.getByLabelText("Tipo de documento")).toBeTruthy();
     expect((screen.getByLabelText(/^Teléfono/) as HTMLInputElement).value).toBe("612 345 678");
     expect(screen.getByLabelText(/^Marca/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Equipo: marca" })).toBeTruthy();

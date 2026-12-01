@@ -74,7 +74,8 @@ export const initials = (c: { firstName: string; lastName: string | null }) =>
 
 /** «612 345 678» for a Spanish nine-digit phone; anything else as typed. */
 export function formatPhone(phone: string | null): string {
-  if (!phone) return "—";
+  // The phone is optional (Daniel, 2026-12-01): say so rather than a dash.
+  if (!phone) return "Sin teléfono";
   const digits = phone.replace(/\D/g, "");
   return digits.length === 9 ? `${digits.slice(0, 3)} ${digits.slice(3, 6)} ${digits.slice(6)}` : phone;
 }
