@@ -245,16 +245,6 @@ export function newClientFrom(search: string): NewClient {
 /** IMEIs come from a scanner or a paste: no spaces or dashes. */
 export const cleanImei = (s: string) => s.replace(/[\s-]/g, "");
 
-/** Adds a quick chip to a free-text field, or takes it out again. */
-export function toggleWord(text: string, word: string): string {
-  const parts = text
-    .split(",")
-    .map((p) => p.trim())
-    .filter(Boolean);
-  const next = parts.includes(word) ? parts.filter((p) => p !== word) : [...parts, word];
-  return next.join(", ");
-}
-
 const cents = (n: number | string) => Math.round(Number(n) * 100);
 
 /** The order total: the sum of the lines, in euros. */

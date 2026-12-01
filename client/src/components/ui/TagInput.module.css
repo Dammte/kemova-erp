@@ -1,0 +1,102 @@
+/* Design R4 «TagInput»: a 44 px field with 30 px tags; quick ones below. */
+.group {
+  display: grid;
+  gap: var(--k-space-2);
+  min-width: 0;
+}
+.label {
+  color: var(--k-text);
+  font: 500 13px/18px var(--k-font-sans);
+}
+.field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px var(--k-space-2);
+  border: 1px solid var(--k-border-strong);
+  border-radius: var(--k-radius-md);
+  background: var(--k-surface);
+  cursor: text;
+}
+.field:focus-within {
+  outline: 2px solid var(--k-accent);
+  outline-offset: 2px;
+}
+.tags {
+  display: contents;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 30px;
+  padding: 0 2px 0 var(--k-space-2);
+  border-radius: var(--k-radius-sm);
+  background: var(--k-accent-subtle);
+  color: var(--k-accent-hover);
+  font: 500 14px/20px var(--k-font-sans);
+}
+.remove {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--k-radius-sm);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.remove:hover {
+  background: var(--k-surface);
+}
+.remove:focus-visible {
+  outline: 2px solid var(--k-accent);
+}
+.input {
+  flex: 1 1 120px;
+  min-width: 0;
+  height: 30px;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--k-text);
+  font: 400 15px/20px var(--k-font-sans);
+}
+.quick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+  margin: 0;
+  font: var(--k-text-sm);
+}
+.muted {
+  color: var(--k-text-muted);
+}
+.quickButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 var(--k-space-3);
+  border: 1px dashed var(--k-border-strong);
+  border-radius: var(--k-radius-sm);
+  background: var(--k-surface);
+  color: var(--k-text);
+  font: inherit;
+  cursor: pointer;
+}
+.quickButton:hover {
+  background: var(--k-bg);
+}
+.quickButton:focus-visible {
+  outline: 2px solid var(--k-accent);
+  outline-offset: 2px;
+}

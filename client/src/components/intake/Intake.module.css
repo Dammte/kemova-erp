@@ -95,9 +95,17 @@
   flex-direction: column;
   gap: var(--k-space-3);
   padding: var(--k-space-4) var(--k-space-6);
-  border: var(--k-border-w) solid var(--k-border);
+  /* Design R4: dashed, so it reads as extra. */
+  border: var(--k-border-w) dashed var(--k-border-strong);
   border-radius: var(--k-radius-lg);
   background: var(--k-surface);
+}
+.optional {
+  padding: 0 var(--k-space-2);
+  border-radius: var(--k-radius-sm);
+  background: var(--k-subtle);
+  color: var(--k-text-muted);
+  font: var(--k-text-xs);
 }
 .more[open] > .moreSummary {
   margin-bottom: var(--k-space-3);

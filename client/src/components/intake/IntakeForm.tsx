@@ -16,7 +16,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { Button, SegmentedControl, SelectChips } from "@/components/ui";
+import { Button, SegmentedControl, SelectChips, TagInput } from "@/components/ui";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import { formatEur } from "@/lib/format";
 import { FAULT_LABEL } from "@/components/orders/orderList";
@@ -44,7 +44,6 @@ import {
   shortName,
   stepOf,
   suggestedServices,
-  toggleWord,
   type FoundClient,
   type IntakeState,
   type NewClient,
@@ -160,7 +159,7 @@ function summaryOf(s: IntakeState) {
 function detailsLine(s: IntakeState) {
   const filled = [
     s.physicalCondition.trim(),
-    s.accessories.trim(),
+    s.accessories.trim() && `deja ${s.accessories.trim().toLowerCase()}`,
     s.observations.trim() ? "con observaciones" : "",
   ].filter(Boolean);
   return filled.length ? filled.join(" · ") : "estado físico, accesorios y observaciones";
@@ -458,61 +457,24 @@ export function IntakeForm() {
           >
             <summary className={styles.moreSummary}>
               <span className={styles.blockTitle}>Más detalles</span>
+              <span className={styles.optional}>Opcional</span>
               <span className={styles.muted}>{detailsLine(s)}</span>
             </summary>
             <div className={styles.grid2}>
-              <div className={styles.group}>
-                <label className={styles.label} htmlFor="intake-condition">
-                  Estado físico
-                </label>
-                <div className={styles.chips}>
-                  {CONDITION_CHIPS.map((w) => (
-                    <button
-                      key={w}
-                      type="button"
-                      className={styles.chip}
-                      aria-pressed={s.physicalCondition.split(",").map((p) => p.trim()).includes(w)}
-                      onClick={() => set({ physicalCondition: toggleWord(s.physicalCondition, w) })}
-                    >
-                      {w}
-                    </button>
-                  ))}
-                </div>
-                <input
-                  id="intake-condition"
-                  className={styles.input}
-                  maxLength={500}
-                  placeholder="Sin marcas visibles"
-                  value={s.physicalCondition}
-                  onChange={(e) => set({ physicalCondition: e.target.value })}
-                />
-              </div>
-              <div className={styles.group}>
-                <label className={styles.label} htmlFor="intake-accessories">
-                  Accesorios que deja
-                </label>
-                <div className={styles.chips}>
-                  {ACCESSORY_CHIPS.map((w) => (
-                    <button
-                      key={w}
-                      type="button"
-                      className={styles.chip}
-                      aria-pressed={s.accessories.split(",").map((p) => p.trim()).includes(w)}
-                      onClick={() => set({ accessories: toggleWord(s.accessories, w) })}
-                    >
-                      {w}
-                    </button>
-                  ))}
-                </div>
-                <input
-                  id="intake-accessories"
-                  className={styles.input}
-                  maxLength={500}
-                  placeholder="Ninguno"
-                  value={s.accessories}
-                  onChange={(e) => set({ accessories: e.target.value })}
-                />
-              </div>
+              <TagInput
+                label="Estado físico"
+                quick={CONDITION_CHIPS}
+                placeholder="Sin marcas visibles"
+                value={s.physicalCondition}
+                onChange={(physicalCondition) => set({ physicalCondition })}
+              />
+              <TagInput
+                label="Accesorios que deja"
+                quick={ACCESSORY_CHIPS}
+                placeholder="Ninguno"
+                value={s.accessories}
+                onChange={(accessories) => set({ accessories })}
+              />
             </div>
             <label className={styles.group}>
               <span className={styles.label}>
