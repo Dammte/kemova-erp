@@ -80,6 +80,7 @@ describe("client helpers", () => {
   it("writes phones, documents and initials, and checks the NIF letter", () => {
     expect(formatPhone("612345678")).toBe("612 345 678");
     expect(formatPhone("+33 6 12")).toBe("+33 6 12");
+    expect(formatPhone(null)).toBe("Sin teléfono");
     expect(formatDoc({ dniType: "PASSPORT", dni: "AB123" })).toBe("Pasaporte AB123");
     expect(initials({ firstName: "lucía", lastName: "Fernández" })).toBe("LF");
     expect(documentProblem("NIF", "12345678Z")).toBeNull();

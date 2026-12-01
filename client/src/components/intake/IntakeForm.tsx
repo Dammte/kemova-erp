@@ -33,6 +33,7 @@ import {
   toggleWord,
   type FoundClient,
   type IntakeState,
+  type NewClient,
   type PricedService,
   type QuoteForIntake,
 } from "./intake";
@@ -107,8 +108,8 @@ function Block({
   );
 }
 
-const fullName = (c: { firstName: string; lastName: string | null }) =>
-  [c.firstName, c.lastName].filter(Boolean).join(" ").trim();
+const fullName = (c: FoundClient | NewClient) =>
+  "name" in c ? c.name.trim() : [c.firstName, c.lastName].filter(Boolean).join(" ").trim();
 
 /** One line per card of the summary, or «—» while it is still empty. */
 function summaryOf(s: IntakeState) {

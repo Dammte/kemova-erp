@@ -188,11 +188,13 @@ export function ClientCard({
       <p className={`${styles.strong} ${styles.clip}`} title={name}>
         {name}
       </p>
-      {client.phoneNumber && (
+      {client.phoneNumber ? (
         <p>
           {client.phoneNumber}
           <span className={styles.muted}> · {CONTACT_LABEL[client.preferredContact]}</span>
         </p>
+      ) : (
+        <p className={styles.muted}>Sin teléfono</p>
       )}
       {(client.email || client.dni) && (
         <p className={`${styles.muted} ${styles.clip}`}>

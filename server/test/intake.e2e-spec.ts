@@ -61,6 +61,36 @@ describe('One-screen intake (POST /service-orders/intake)', () => {
     expect(reveal.body).toMatchObject({ type: 'CODE', value: '4321' });
   });
 
+  it('registers a client without phone, with document and billing address', async () => {
+    const res = await intake({
+      client: {
+        firstName: 'María',
+        lastName: 'del Carmen Gutiérrez',
+        phoneNumber: null,
+        dniType: 'NIF',
+        dni: '12345678z',
+        address: 'Calle Mayor 3',
+        postalCode: '09500',
+        city: 'Medina de Pomar',
+      },
+      device: { ...newDevice, code: undefined },
+      order: { status: 'en_progreso', reportedFaults: ['battery'] },
+    });
+    expect(res.status).toBe(201);
+    const [row] = await t.db.query<Record<string, string | null>[]>(
+      `SELECT "phoneNumber", "dniType", dni, address, "postalCode", city FROM client WHERE id = $1`,
+      [res.body.client.id],
+    );
+    expect(row).toEqual({
+      phoneNumber: null,
+      dniType: 'NIF',
+      dni: '12345678Z',
+      address: 'Calle Mayor 3',
+      postalCode: '09500',
+      city: 'Medina de Pomar',
+    });
+  });
+
   it('takes lines written by hand and totals them', async () => {
     const res = await intake({
       client: { ...newClient, phoneNumber: '600111299' },
