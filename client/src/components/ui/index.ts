@@ -6,5 +6,5 @@ export { TextField } from "./TextField";
 export type { TextFieldProps } from "./TextField";
 export { MoneyInput } from "./MoneyInput";
 export type { MoneyInputProps } from "./MoneyInput";
-export { SegmentedControl, SelectCards, SelectTiles } from "./Choice";
+export { SegmentedControl, SelectCards, SelectChips, SelectTiles } from "./Choice";
 export type { ChoiceOption } from "./Choice";

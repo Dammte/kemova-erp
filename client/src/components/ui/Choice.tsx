@@ -109,3 +109,47 @@ export function SelectTiles<T extends string>(props: ChoiceProps<T> & { columns?
 export function SelectCards<T extends string>(props: ChoiceProps<T>) {
   return <Choice {...props} kind="cards" />;
 }
+
+/**
+ * Design R4: several choices as 48 px chips with an icon at the left and a ✓
+ * when ticked (symptoms). Real checkboxes: Tab goes chip by chip, Space ticks.
+ */
+export function SelectChips<T extends string>({
+  label,
+  labelNote,
+  options,
+  values,
+  onToggle,
+}: {
+  label: ReactNode;
+  labelNote?: ReactNode;
+  options: readonly ChoiceOption<T>[];
+  values: readonly T[];
+  onToggle: (value: T) => void;
+}) {
+  return (
+    <fieldset className={styles.group}>
+      <legend className={styles.legend}>
+        {label}
+        {labelNote && <span className={styles.note}> {labelNote}</span>}
+      </legend>
+      <div className={styles.chipGrid}>
+        {options.map((o) => (
+          <label key={o.value} className={styles.chip}>
+            <input
+              type="checkbox"
+              className={styles.input}
+              checked={values.includes(o.value)}
+              onChange={() => onToggle(o.value)}
+            />
+            {o.icon}
+            <span className={styles.text}>{o.label}</span>
+            <span className={styles.check} aria-hidden>
+              <Check size={11} strokeWidth={3} />
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
