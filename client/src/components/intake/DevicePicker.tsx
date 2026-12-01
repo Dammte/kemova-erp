@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useId, useMemo, useState } from "react";
-import { Button, TextField } from "@/components/ui";
+import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { CircleEllipsis, Grid3x3, Hash, Laptop, LockOpen, Plus, Smartphone, Tablet } from "lucide-react";
+import { SegmentedControl, SelectCards, SelectTiles, TextField, type ChoiceOption } from "@/components/ui";
 import { API_URL, apiFetch } from "@/lib/api";
 import { DEVICE_TYPE_LABEL } from "@/components/orders/orderDetail";
 import PatternLock from "@/components/serviceOrders/PatternLock";
@@ -9,8 +10,26 @@ import { DEVICE_TYPES, EMPTY_DEVICE, UNLOCKS, cleanImei, isKnown, type KnownDevi
 import { ModelMatch, type KnownBrand, type KnownModel } from "./modelMatch";
 import styles from "./Intake.module.css";
 
-/** Previous devices shown as one-tap chips; the newest first. */
+/** Previous devices shown as one-tap cards; the newest first. */
 const SHOWN = 4;
+
+/** The card that opens the form for a device not seen before. */
+const OTHER = "__other";
+
+const TYPE_ICON: Record<string, (size: number) => ReactNode> = {
+  movil: (size) => <Smartphone size={size} aria-hidden />,
+  tablet: (size) => <Tablet size={size} aria-hidden />,
+  computador: (size) => <Laptop size={size} aria-hidden />,
+  otro: (size) => <CircleEllipsis size={size} aria-hidden />,
+};
+const typeIcon = (type: string, size: number) => (TYPE_ICON[type] ?? TYPE_ICON.otro)(size);
+
+const TYPE_OPTIONS = DEVICE_TYPES.map(([value, label]) => ({ value, label, icon: typeIcon(value, 24) }));
+const UNLOCK_ICON = { none: LockOpen, code: Hash, pattern: Grid3x3 };
+const UNLOCK_OPTIONS = UNLOCKS.map(([value, label]) => {
+  const Icon = UNLOCK_ICON[value];
+  return { value, label, icon: <Icon size={16} aria-hidden /> };
+});
 
 /** "159" or "1 5 9" typed by hand become the stored "1-5-9". */
 export const dashDots = (s: string) => s.replace(/[^1-9]/g, "").split("").slice(0, 9).join("-");
@@ -71,37 +90,30 @@ export function DevicePicker({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clientId]);
 
+  const cardOptions: ChoiceOption<string>[] = [
+    ...devices.slice(0, SHOWN).map((d) => ({
+      value: d.id,
+      label: `${d.brand} ${d.model}`,
+      icon: typeIcon(d.type, 20),
+      sub: (
+        <>
+          {d.imei && <span className={styles.imei}>···{d.imei.slice(-6)}</span>}
+          <span>Registrado el {shortDate.format(new Date(d.createdAt))}</span>
+        </>
+      ),
+    })),
+    { value: OTHER, label: "Otro dispositivo", icon: <Plus size={20} aria-hidden />, sub: "Tipo, marca y modelo" },
+  ];
   const chips = devices.length > 0 && (
-    <div className={styles.chips}>
-      {devices.slice(0, SHOWN).map((d) => (
-        <button
-          key={d.id}
-          type="button"
-          className={styles.chip}
-          aria-pressed={isKnown<KnownDevice>(value) && value.id === d.id}
-          onClick={() => {
-            onChange(d);
-            // Interaction 2: the fault comes next.
-            document.querySelector<HTMLElement>('[data-field="faults"] input')?.focus();
-          }}
-        >
-          <strong>
-            {d.brand} {d.model}
-          </strong>
-          <span className={styles.muted}>
-            {[d.imei && `…${d.imei.slice(-6)}`, shortDate.format(new Date(d.createdAt))].filter(Boolean).join(" · ")}
-          </span>
-        </button>
-      ))}
-      <button
-        type="button"
-        className={styles.chip}
-        aria-pressed={value !== null && !isKnown(value)}
-        onClick={() => onChange(EMPTY_DEVICE)}
-      >
-        Otro dispositivo
-      </button>
-    </div>
+    <SelectCards
+      label="Equipos del cliente"
+      name="known-device"
+      options={cardOptions}
+      value={value === null ? null : isKnown<KnownDevice>(value) ? value.id : OTHER}
+      onChange={(id) => onChange(id === OTHER ? EMPTY_DEVICE : (devices.find((d) => d.id === id) ?? null))}
+      // Interaction 2: after a click on a known device, the fault comes next.
+      onPick={(id) => id !== OTHER && document.querySelector<HTMLElement>('[data-field="faults"] input')?.focus()}
+    />
   );
 
   if (!value || isKnown<KnownDevice>(value)) {
@@ -134,17 +146,7 @@ export function DevicePicker({
   return (
     <>
       {chips}
-      <fieldset className={styles.group}>
-        <legend className={styles.label}>Tipo</legend>
-        <div className={styles.chips}>
-          {DEVICE_TYPES.map(([type, label]) => (
-            <label key={type} className={styles.chip}>
-              <input type="radio" name="device-type" checked={value.type === type} onChange={() => set({ type })} />
-              {label}
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <SelectTiles label="Tipo" name="device-type" columns={4} options={TYPE_OPTIONS} value={value.type} onChange={(type) => set({ type })} />
       <div className={styles.grid2}>
         <div>
           <TextField
@@ -200,18 +202,15 @@ export function DevicePicker({
           onChange={(e) => set({ imei: cleanImei(e.target.value) })}
         />
       </div>
-      <fieldset className={styles.group}>
-        <legend className={styles.label}>
-          Desbloqueo <span className={styles.muted}>· se guarda cifrado</span>
-        </legend>
-        <div className={styles.chips}>
-          {UNLOCKS.map(([u, label]) => (
-            <label key={u} className={styles.chip}>
-              <input type="radio" name="device-unlock" checked={value.unlock === u} onChange={() => set({ unlock: u })} />
-              {label}
-            </label>
-          ))}
-        </div>
+      <div className={styles.group}>
+        <SegmentedControl
+          label="Desbloqueo"
+          labelNote="· se guarda cifrado"
+          name="device-unlock"
+          options={UNLOCK_OPTIONS}
+          value={value.unlock}
+          onChange={(unlock) => set({ unlock })}
+        />
         {value.unlock === "code" && (
           <TextField
             name="device-code"
@@ -236,14 +235,7 @@ export function DevicePicker({
             />
           </div>
         )}
-      </fieldset>
-      {devices.length > 0 && (
-        <p>
-          <Button size="sm" variant="ghost" onClick={() => onChange(null)}>
-            Elegir un dispositivo anterior
-          </Button>
-        </p>
-      )}
+      </div>
     </>
   );
 }

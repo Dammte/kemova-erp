@@ -275,6 +275,11 @@
   margin-bottom: var(--k-space-3);
 }
 
+/* The IMEI tail on a device card: digits line up. */
+.imei {
+  font-family: var(--k-font-mono);
+}
+
 .chips {
   display: flex;
   flex-wrap: wrap;
