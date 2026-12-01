@@ -103,6 +103,16 @@ describe("OrderList", () => {
     expect(screen.getByRole("button", { name: /Todas/ }).textContent).toBe("Todas3");
   });
 
+  it("the total and balance open the payment dialog over the list, not the order", async () => {
+    await show();
+    const first = within(screen.getAllByRole("row")[1]);
+    fireEvent.click(first.getByRole("button", { name: "Cobro de MP-0142" }));
+    const dialog = await screen.findByRole("dialog", { name: "Cobro de MP-0142" });
+    expect(dialog).toBeTruthy();
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("each row has a «⋯» menu to print or open that order, apart from its box", async () => {
     await show();
     const first = within(screen.getAllByRole("row")[1]);
@@ -116,6 +126,9 @@ describe("OrderList", () => {
     // Opening the menu neither opens the order nor ticks its box.
     expect(screen.queryByRole("dialog")).toBeNull();
     expect((first.getByRole("checkbox") as HTMLInputElement).checked).toBe(false);
+    // «Cobrar» opens the same payment dialog as the total.
+    fireEvent.click(first.getByRole("button", { name: "Cobrar" }));
+    await screen.findByRole("dialog", { name: "Cobro de MP-0142" });
   });
 
   it("shows on each row what the counter needs at a glance", async () => {

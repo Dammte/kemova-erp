@@ -25,6 +25,7 @@ import { Toast } from "@/components/feedback/Toast";
 import OrderPanel from "./OrderPanel";
 import { QUICK_STATUSES, StatusMenu } from "./StatusMenu";
 import { FinishDialog } from "./FinishDialog";
+import { PaymentDialog } from "./PaymentDialog";
 import { RowMenu } from "./RowMenu";
 import { finishBlocked } from "./orderDetail";
 import { useAuth } from "@/components/auth/AuthProvider";
@@ -227,6 +228,7 @@ export default function OrderList() {
   };
 
   const [finishing, setFinishing] = useState<OrderRow | null>(null);
+  const [paying, setPaying] = useState<OrderRow | null>(null);
   const { user } = useAuth();
   const rows = data?.rows ?? [];
 
@@ -396,6 +398,7 @@ export default function OrderList() {
                   onOpen={() => openOrder(row.id)}
                   onStatus={(from, to) => void changeStatus(row, from, to)}
                   onFinish={() => setFinishing(row)}
+                  onPay={() => setPaying(row)}
                   finishBlocked={finishBlocked(row.location, user?.role)}
                   picked={picked.has(row.id)}
                   onPick={() => togglePick(row.id)}
@@ -460,6 +463,8 @@ export default function OrderList() {
         />
       )}
 
+      {paying && <PaymentDialog row={paying} onClose={() => setPaying(null)} onChanged={retry} />}
+
       {toast && (
         <Toast
           key={toast.seq}
@@ -480,6 +485,7 @@ function Row({
   onOpen,
   onStatus,
   onFinish,
+  onPay,
   finishBlocked: blocked,
   picked,
   onPick,
@@ -498,6 +504,8 @@ function Row({
   onFinish: () => void;
   /** Why «Finalizar…» is not offered to this user, if so. */
   finishBlocked: string | null;
+  /** Total · saldo: the payment dialog opens over the list. */
+  onPay: () => void;
 }) {
   const faults = row.faults.map((f) => FAULT_LABEL[f] ?? f).join(", ");
   // Design R3: the services go after the fault, counted when there are several.
@@ -550,20 +558,22 @@ function Row({
           onOpen={onOpen}
         />
       </td>
-      <td className={`${styles.num} ${styles.payment}`}>
-        <span className={styles.total}>{formatEur(row.totalPrice)}</span>
-        {row.balance > 0 ? (
-          <span className={styles.debt}>Debe {formatEur(row.balance)}</span>
-        ) : (
-          row.paymentStatus === "paid" && row.totalPrice > 0 && <span className={styles.paid}>Pagado</span>
-        )}
+      <td className={`${styles.num} ${styles.payment}`} onClick={(e) => e.stopPropagation()}>
+        <button type="button" className={styles.payButton} aria-label={`Cobro de ${row.code}`} onClick={onPay}>
+          <span className={styles.total}>{formatEur(row.totalPrice)}</span>
+          {row.balance > 0 ? (
+            <span className={styles.debt}>Debe {formatEur(row.balance)}</span>
+          ) : (
+            row.paymentStatus === "paid" && row.totalPrice > 0 && <span className={styles.paid}>Pagado</span>
+          )}
+        </button>
       </td>
       <td className={`${styles.num} ${styles.daysCell}`}>
         <Days row={row} />
         <span className={styles.entry}>{entryDay(row.createdAt)}</span>
       </td>
       <td className={styles.rowActions}>
-        <RowMenu id={row.id} code={row.code} href={orderHref(row.id)} />
+        <RowMenu id={row.id} code={row.code} href={orderHref(row.id)} onPay={onPay} />
       </td>
     </tr>
   );
