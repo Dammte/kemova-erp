@@ -734,6 +734,8 @@ export class ServiceOrderService {
 
     const serviceOrder = m.getRepository(ServiceOrder).create({
       ...orderData,
+      // A new order is being worked on unless the caller says otherwise.
+      status: orderData.status ?? ServiceStatus.EN_PROGRESO,
       reportedFaults,
       storeId,
       ...(await this.takeNumber(m, storeId)),

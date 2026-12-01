@@ -63,7 +63,36 @@
   box-shadow: var(--k-focus-ring);
 }
 .item[aria-current="true"] {
+  background: var(--k-accent-subtle);
   font-weight: 600;
+}
+.check {
+  flex-shrink: 0;
+  color: var(--k-accent);
+}
+
+.label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--k-radius-full);
+  flex-shrink: 0;
+}
+.s_en_progreso {
+  background: var(--k-status-en-progreso);
+}
+.s_pendiente_cliente {
+  background: var(--k-status-pendiente-cliente);
+}
+.s_pendiente_piezas {
+  background: var(--k-status-pendiente-piezas);
+}
+.s_finalizado {
+  background: var(--k-status-finalizado);
 }
 
 .hint {
