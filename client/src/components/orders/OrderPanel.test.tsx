@@ -831,7 +831,7 @@ describe("order helpers", () => {
         if (url.endsWith("/notices") && init?.method === "POST") return new Response(JSON.stringify(NOTICE), { status: 201 });
         if (url.endsWith("/notices")) return new Response(JSON.stringify([NOTICE]));
         if (url.startsWith("/api/message-templates")) return new Response(JSON.stringify(TEMPLATES));
-        if (url === "/api/stores/st1") return new Response(JSON.stringify({ id: "st1", name: "Kenova Medina" }));
+        if (url === "/api/stores/st1") return new Response(JSON.stringify({ id: "st1", name: "Kemova Medina" }));
         return base(url, init);
       });
     };
@@ -847,7 +847,7 @@ describe("order helpers", () => {
       expect(fetchMock.mock.calls.map((c) => c[0])).toContain("/api/message-templates?storeId=st1");
       expect(screen.getByRole("radio", { name: /Listo para recoger · sugerida/ })).toHaveProperty("checked", true);
       const text = screen.getByLabelText("Texto que se envía") as HTMLTextAreaElement;
-      expect(text.value).toMatch(/^Hola Lucía, tu iPhone 13 \(MP-0142\) está listo\. Quedan 90,00\s€\. Kenova Medina$/);
+      expect(text.value).toMatch(/^Hola Lucía, tu iPhone 13 \(MP-0142\) está listo\. Quedan 90,00\s€\. Kemova Medina$/);
 
       await act(async () => {
         fireEvent.click(screen.getByRole("button", { name: "Abrir WhatsApp" }));

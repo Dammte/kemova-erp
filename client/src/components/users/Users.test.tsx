@@ -12,7 +12,7 @@ const user = (id: string, fullName: string, extra: Partial<UserRow> = {}): UserR
   id,
   username: fullName.split(" ")[0]!.toLowerCase(),
   fullName,
-  email: `${id}@kenova.es`,
+  email: `${id}@kemova.es`,
   role: "STORE_ADMIN",
   isActive: true,
   storeId: "s2",
@@ -138,7 +138,7 @@ describe("UsersPage", () => {
     const card = screen.getByRole("complementary", { name: "Nuevo usuario" });
     fireEvent.change(within(card).getByLabelText(/^Nombre/), { target: { value: "Marta Ibáñez" } });
     expect((within(card).getByLabelText(/^Usuario/) as HTMLInputElement).value).toBe("marta.ibanez");
-    fireEvent.change(within(card).getByLabelText(/^Email/), { target: { value: "Villarcayo@Kenova.es" } });
+    fireEvent.change(within(card).getByLabelText(/^Email/), { target: { value: "Villarcayo@Kemova.es" } });
     fireEvent.click(within(card).getByRole("button", { name: "Crear usuario" }));
     within(card).getByText("Elige la tienda de esta cuenta.");
     fireEvent.change(within(card).getByRole("combobox", { name: /^Tienda/ }), { target: { value: "s2" } });
@@ -149,12 +149,12 @@ describe("UsersPage", () => {
     expect(sent).toMatchObject({
       fullName: "Marta Ibáñez",
       username: "marta.ibanez",
-      email: "villarcayo@kenova.es",
+      email: "villarcayo@kemova.es",
       role: "STORE_ADMIN",
       storeId: "s2",
     });
     expect(String(sent.temporaryPassword).length).toBe(14);
-    within(screen.getByRole("status")).getByText(/entra con villarcayo@kenova.es/);
+    within(screen.getByRole("status")).getByText(/entra con villarcayo@kemova.es/);
   });
 
   it("keeps store accounts out", () => {

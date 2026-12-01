@@ -74,7 +74,7 @@ export async function createLegacyDatabase(seedSql?: string): Promise<string> {
   return name;
 }
 
-/** A brand-new, empty database: what a fresh deployment (e.g. Kenova) starts from. */
+/** A brand-new, empty database: what a fresh deployment (e.g. Kemova) starts from. */
 export async function createEmptyDatabase(): Promise<string> {
   const name = `e2e_${randomBytes(6).toString('hex')}`;
   await admin((c) => c.query(`CREATE DATABASE ${name}`));

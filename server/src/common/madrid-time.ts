@@ -1,4 +1,4 @@
-/** Kenova works on Spain's mainland time. */
+/** Kemova works on Spain's mainland time. */
 export const MADRID = 'Europe/Madrid';
 
 /**

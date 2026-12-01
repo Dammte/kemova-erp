@@ -46,7 +46,7 @@ export function ForgotPasswordForm() {
     >
       {sent ? (
         <p role="status" className={styles.success}>
-          Si ese email tiene cuenta en Kenova, recibirás un enlace en unos minutos. Caduca en 30
+          Si ese email tiene cuenta en Kemova, recibirás un enlace en unos minutos. Caduca en 30
           minutos. Mira también en correo no deseado.
         </p>
       ) : (

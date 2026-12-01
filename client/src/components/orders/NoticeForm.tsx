@@ -78,7 +78,7 @@ export function NoticeForm({
   const [problem, setProblem] = useState<string | null>(null);
 
   const template = templates?.find((t) => t.trigger === trigger);
-  const values = orderValues(order, storeName ?? "Kenova");
+  const values = orderValues(order, storeName ?? "Kemova");
   const body = text ?? (template ? renderTemplate(template.body, values) : "");
   const link = whatsappLink(phone, body);
 

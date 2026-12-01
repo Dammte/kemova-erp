@@ -30,12 +30,12 @@ export function isStale(status: BackupStatus, now = Date.now()): boolean {
   return days === null || days > STALE_DAYS;
 }
 
-/** «Kenova_copia_2026-11-01.xlsx», with the date in Madrid. */
+/** «Kemova_copia_2026-11-01.xlsx», with the date in Madrid. */
 export function backupFileName(exportedAt: string): string {
   const day = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Europe/Madrid",
   }).format(new Date(exportedAt));
-  return `Kenova_copia_${day}.xlsx`;
+  return `Kemova_copia_${day}.xlsx`;
 }
 
 /** Excel refuses longer text in one cell. */

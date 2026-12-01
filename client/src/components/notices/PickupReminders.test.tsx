@@ -8,7 +8,7 @@ const row = (over: Partial<PickupReminder>): PickupReminder => ({
   id: "o1",
   code: "MP-0097",
   storeId: "st1",
-  storeName: "Kenova Medina",
+  storeName: "Kemova Medina",
   firstName: "Alba",
   clientName: "Alba Moreno",
   phone: "634 112 908",
@@ -69,7 +69,7 @@ describe("PickupReminders", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Enviar recordatorio a Alba Moreno" }));
     });
-    const text = "Hola Alba, tu iPad 9 (MP-0097) lleva 30 días en Kenova Medina.";
+    const text = "Hola Alba, tu iPad 9 (MP-0097) lleva 30 días en Kemova Medina.";
     expect(openWindow).toHaveBeenCalledWith(
       `https://wa.me/34634112908?text=${encodeURIComponent(text)}`,
       "_blank",

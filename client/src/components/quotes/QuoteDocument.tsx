@@ -13,7 +13,7 @@ export function QuoteDocument({ quote, store }: { quote: QuoteDetail; store: Rec
   return (
     <article className={`${styles.receipt} ${styles.a4}`} aria-label={`Documento ${quote.code}`}>
       <header className={styles.head}>
-        <p className={styles.brand}>Kenova</p>
+        <p className={styles.brand}>Kemova</p>
         {store && <p className={styles.store}>{store.name}</p>}
         {storeLines(store, "a4").map((l) => (
           <p key={l} className={styles.small}>

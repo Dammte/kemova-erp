@@ -39,7 +39,7 @@ describe("rates helpers", () => {
   it("writes the WhatsApp text with the price asked for, and «hoy» only when the part is in stock", () => {
     const [battery, connector] = groupRates([COMPATIBLE, ORIGINAL, CONNECTOR]);
     expect(whatsappText(battery, "both")).toMatch(
-      /^Hola, te paso el precio para tu Galaxy A54: batería, 55,00\s€ con pieza compatible o 79,00\s€ con original\. Tiempo estimado: 1 h\. Tenemos la pieza: puede estar hoy\.\nPrecio válido 30 días\.\nKenova$/,
+      /^Hola, te paso el precio para tu Galaxy A54: batería, 55,00\s€ con pieza compatible o 79,00\s€ con original\. Tiempo estimado: 1 h\. Tenemos la pieza: puede estar hoy\.\nPrecio válido 30 días\.\nKemova$/,
     );
     expect(whatsappText(battery, "original")).not.toContain("puede estar hoy");
     expect(whatsappText(battery, "original")).toMatch(/79,00\s€ con pieza original/);

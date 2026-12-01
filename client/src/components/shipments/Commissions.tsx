@@ -96,12 +96,12 @@ export function exportRows(data: CommissionMonth): (string | number)[][] {
       "",
       money(data.commission),
     ],
-    ["Del mes para Kenova", "", "", "", money(data.toKenova)],
+    ["Del mes para Kemova", "", "", "", money(data.toKenova)],
   ];
   if (Number(data.carriedIn) !== 0) {
     rows.push(["Saldo de meses anteriores", "", "", "", money(data.carriedIn)]);
   }
-  rows.push(["A entregar a Kenova", "", "", "", money(data.due)]);
+  rows.push(["A entregar a Kemova", "", "", "", money(data.due)]);
   return rows;
 }
 
@@ -320,13 +320,13 @@ export function Commissions() {
             </div>
             {Number(data.carriedIn) === 0 ? (
               <div className={styles.totalMain}>
-                <dt>A entregar a Kenova</dt>
+                <dt>A entregar a Kemova</dt>
                 <dd>{formatEur(data.toKenova)}</dd>
               </div>
             ) : (
               <>
                 <div>
-                  <dt>Del mes para Kenova</dt>
+                  <dt>Del mes para Kemova</dt>
                   <dd>{formatEur(data.toKenova)}</dd>
                 </div>
                 <div>
@@ -334,7 +334,7 @@ export function Commissions() {
                   <dd>{formatEur(data.carriedIn)}</dd>
                 </div>
                 <div className={styles.totalMain}>
-                  <dt>A entregar a Kenova</dt>
+                  <dt>A entregar a Kemova</dt>
                   <dd>{formatEur(data.due)}</dd>
                 </div>
               </>

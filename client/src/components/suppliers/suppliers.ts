@@ -1,4 +1,4 @@
-/** «Configuración › Proveedores»: the companies Kenova buys parts from. */
+/** «Configuración › Proveedores»: the companies Kemova buys parts from. */
 import type { SupplierConnection } from "./connection";
 
 /** GET /api/suppliers. */

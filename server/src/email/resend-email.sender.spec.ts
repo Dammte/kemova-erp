@@ -13,14 +13,14 @@ describe('ResendEmailSender', () => {
     const fetchFn = jest
       .fn()
       .mockResolvedValue(new Response('{}', { status: 200 }));
-    await new ResendEmailSender('re_key', 'Kenova <a@k.test>', fetchFn).send(
+    await new ResendEmailSender('re_key', 'Kemova <a@k.test>', fetchFn).send(
       message,
     );
     const [url, init] = fetchFn.mock.calls[0];
     expect(url).toBe('https://api.resend.com/emails');
     expect(init.headers.Authorization).toBe('Bearer re_key');
     expect(JSON.parse(init.body)).toEqual({
-      from: 'Kenova <a@k.test>',
+      from: 'Kemova <a@k.test>',
       to: ['ana@kenova.test'],
       subject: 'S',
       text: 'T',

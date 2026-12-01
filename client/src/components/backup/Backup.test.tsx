@@ -37,7 +37,7 @@ vi.mock("xlsx", () => ({
 
 const SUPER: SessionUser = {
   id: "u1",
-  email: "ana@kenova.es",
+  email: "ana@kemova.es",
   fullName: "Ana Rojo",
   role: "SUPER_ADMIN",
   storeId: null,
@@ -106,13 +106,13 @@ describe("BackupPage", () => {
     await act(async () => {});
     expect(writeFile).toHaveBeenCalledTimes(1);
     const [book, name] = writeFile.mock.calls[0];
-    expect(name).toBe("Kenova_copia_2026-11-02.xlsx");
+    expect(name).toBe("Kemova_copia_2026-11-02.xlsx");
     expect(book.sheets.map((s: { name: string }) => s.name)).toEqual([
       "service_orders",
       "client",
     ]);
     expect(screen.getByRole("status").textContent).toBe(
-      "Descargado Kenova_copia_2026-11-02.xlsx: 2 tablas y 2 registros. Guárdalo fuera de este ordenador.",
+      "Descargado Kemova_copia_2026-11-02.xlsx: 2 tablas y 2 registros. Guárdalo fuera de este ordenador.",
     );
     expect(
       screen.getByRole("region", { name: "Última copia" }).textContent,
@@ -166,7 +166,7 @@ describe("backup", () => {
     ).toBe(true);
     expect(isStale({ lastExportAt: null, by: null }, now)).toBe(true);
     expect(backupFileName("2026-10-31T23:30:00Z")).toBe(
-      "Kenova_copia_2026-11-01.xlsx",
+      "Kemova_copia_2026-11-01.xlsx",
     );
   });
 });

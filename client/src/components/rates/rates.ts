@@ -88,7 +88,7 @@ export function whatsappText(g: RateGroup, choice: Choice, validDays = 30): stri
     g.estimatedTime ? `Tiempo estimado: ${g.estimatedTime}.` : "",
     inStock(quoted) ? "Tenemos la pieza: puede estar hoy." : "",
   ].filter(Boolean);
-  return `${lines.join(" ")}\nPrecio válido ${validDays} días.\nKenova`;
+  return `${lines.join(" ")}\nPrecio válido ${validDays} días.\nKemova`;
 }
 
 const RECENT_KEY = "kenova.ratesRecent";

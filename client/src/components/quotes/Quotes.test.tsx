@@ -94,7 +94,7 @@ describe("quote helpers", () => {
     const text = quoteWhatsappText(DETAIL);
     expect(text).toBe(
       "Hola Aitor, te enviamos el presupuesto MP-P0031 para tu MacBook Air M1: 435,00\u00a0€. " +
-        "Válido hasta el 27/11/2026. Responde «Acepto» para empezar la reparación.\nKenova",
+        "Válido hasta el 27/11/2026. Responde «Acepto» para empezar la reparación.\nKemova",
     );
     expect(whatsappLink("688 450 117", "hola")).toBe("https://wa.me/34688450117?text=hola");
     expect(whatsappLink("+351 912 345 678", "x")).toBe("https://wa.me/351912345678?text=x");
@@ -282,7 +282,7 @@ describe("QuotesPage", () => {
   it("prints the quote with its lines, validity and diagnostic, and no signature", () => {
     const store = {
       id: "st1",
-      name: "Kenova Medina",
+      name: "Kemova Medina",
       city: "Medina de Pomar",
       address: "C/ Mayor 1",
       phone: "947 000 000",

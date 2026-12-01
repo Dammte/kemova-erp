@@ -47,7 +47,7 @@ vi.mock("@/components/auth/AuthProvider", () => ({
 
 const SUPER: SessionUser = {
   id: "u1",
-  email: "ana@kenova.es",
+  email: "ana@kemova.es",
   fullName: "Ana Rojo",
   role: "SUPER_ADMIN",
   storeId: null,
@@ -366,7 +366,7 @@ describe("Liquidación", () => {
     expect(
       screen.queryByRole("button", { name: "Registrar liquidación" }),
     ).toBeNull();
-    screen.getByText("Pendiente de liquidar: 109,65 € a entregar a Kenova.", {
+    screen.getByText("Pendiente de liquidar: 109,65 € a entregar a Kemova.", {
       normalizer: (t) => t.replace(/\s/g, " "),
     });
   });
@@ -432,13 +432,13 @@ describe("Excel", () => {
     expect(rows.slice(4).map((r) => r[0])).toEqual([
       "Cobrado",
       "Comisión de Villarcayo",
-      "Del mes para Kenova",
-      "A entregar a Kenova",
+      "Del mes para Kemova",
+      "A entregar a Kemova",
     ]);
     const carried = exportRows(SETTLED);
     expect(carried.slice(-2)).toEqual([
       ["Saldo de meses anteriores", "", "", "", 20],
-      ["A entregar a Kenova", "", "", "", 129.65],
+      ["A entregar a Kemova", "", "", "", 129.65],
     ]);
     expect(
       exportFileName({ ...OCTOBER, store: { id: "s9", name: "Tienda 1/B" } }),

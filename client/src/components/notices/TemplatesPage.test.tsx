@@ -13,8 +13,8 @@ vi.mock("@/components/auth/AuthProvider", () => ({ useAuth: () => ({ user }) }))
 const fetchMock = vi.fn();
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const STORES = [
-  { id: "vc", name: "Kenova Villarcayo", isMain: false, isActive: true },
-  { id: "mp", name: "Kenova Medina de Pomar", isMain: true, isActive: true },
+  { id: "vc", name: "Kemova Villarcayo", isMain: false, isActive: true },
+  { id: "mp", name: "Kemova Medina de Pomar", isMain: true, isActive: true },
 ];
 const tpl = (over: Partial<MessageTemplate>): MessageTemplate => ({
   trigger: "ready",
@@ -56,7 +56,7 @@ describe("TemplatesPage", () => {
     expect(fetchMock.mock.calls.map((c) => c[0])).toContain("/api/message-templates?storeId=mp");
     expect(screen.getByRole("combobox")).toHaveProperty("value", "mp");
     expect(screen.getByLabelText("Vista previa").textContent).toBe(
-      "Hola Lucía, tu iPhone 13 está listo. Quedan 90,00 €.\nKenova Medina de Pomar",
+      "Hola Lucía, tu iPhone 13 está listo. Quedan 90,00 €.\nKemova Medina de Pomar",
     );
 
     const area = screen.getByLabelText("Texto del aviso");

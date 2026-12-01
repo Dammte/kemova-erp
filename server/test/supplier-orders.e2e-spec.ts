@@ -197,7 +197,7 @@ describe('Pedidos del proveedor', () => {
     ]);
   });
 
-  it('updates what the supplier changed, without touching Kenova’s state or lines', async () => {
+  it('updates what the supplier changed, without touching Kemova’s state or lines', async () => {
     rows = rows.map((r) => (r.id === '30' ? { ...r, status: 'Enviado' } : r));
     const res = await sync();
     expect(res.body).toMatchObject({ added: 0, updated: 1 });
@@ -275,7 +275,7 @@ describe('Pedidos del proveedor', () => {
     expect((await get(`/api/supplier-orders?state=PERDIDO`)).status).toBe(400);
   });
 
-  describe('Estado para Kenova', () => {
+  describe('Estado para Kemova', () => {
     let older: string;
     beforeAll(async () => {
       const list = await get(

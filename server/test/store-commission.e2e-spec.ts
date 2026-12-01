@@ -214,7 +214,7 @@ describe('Commission of each partner store', () => {
     ).toBe(404);
   });
 
-  it("adds up the month's delivered orders: collected, commission and what goes to Kenova", async () => {
+  it("adds up the month's delivered orders: collected, commission and what goes to Kemova", async () => {
     const res = await get(vc, `/api/stores/${vcId}/commissions`);
     expect(res.status).toBe(200);
     const month = res.body.month as string;
