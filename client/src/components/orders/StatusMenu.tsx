@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import { STATUS_LABEL, StatusChip, type OrderStatus } from "@/components/ui";
 import styles from "./StatusMenu.module.css";
 
@@ -83,8 +83,8 @@ export function StatusMenu({ code, status, onChange, onFinish, onOpen, finishBlo
           <p className={styles.head}>Cambiar estado de {code}</p>
           {finished && (
             <p className={`${styles.item} ${styles.static}`} aria-current="true">
-              {STATUS_LABEL.finalizado}
-              <span className={styles.hint}>actual</span>
+              <Label status="finalizado" />
+              <Check size={16} aria-hidden className={styles.check} />
             </p>
           )}
           {quick.map((s) => (
@@ -95,13 +95,13 @@ export function StatusMenu({ code, status, onChange, onFinish, onOpen, finishBlo
               aria-current={s === status ? "true" : undefined}
               onClick={() => pick(s)}
             >
-              {STATUS_LABEL[s]}
-              {s === status && <span className={styles.hint}>actual</span>}
+              <Label status={s} />
+              {s === status && <Check size={16} aria-hidden className={styles.check} />}
             </button>
           ))}
           {finished ? (
             <button type="button" className={styles.item} onClick={then(onOpen)}>
-              Entregar…<span className={styles.hint}>abre la orden</span>
+              Entregar…
             </button>
           ) : (
             <>
@@ -111,16 +111,26 @@ export function StatusMenu({ code, status, onChange, onFinish, onOpen, finishBlo
                 </p>
               ) : (
                 <button type="button" className={styles.item} onClick={then(onFinish)}>
-                  Finalizar…<span className={styles.hint}>trabajo y repuestos</span>
+                  Finalizar…
                 </button>
               )}
               <button type="button" className={styles.item} onClick={then(onOpen)}>
-                Cancelar…<span className={styles.hint}>abre la orden</span>
+                Cancelar…
               </button>
             </>
           )}
         </div>
       )}
     </div>
+  );
+}
+
+/** A status in the menu: its colour as a dot, so it reads at a glance, and its name. */
+function Label({ status }: { status: OrderStatus }) {
+  return (
+    <span className={styles.label}>
+      <span className={`${styles.dot} ${styles[`s_${status}`]}`} aria-hidden />
+      {STATUS_LABEL[status]}
+    </span>
   );
 }

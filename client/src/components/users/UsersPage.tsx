@@ -371,7 +371,7 @@ function NewUser({
           label="Email"
           required
           type="email"
-          placeholder="villarcayo@kenova.es"
+          placeholder="villarcayo@kemova.es"
           value={draft.email}
           error={errors.email}
           onChange={(e) => set("email", e.target.value)}

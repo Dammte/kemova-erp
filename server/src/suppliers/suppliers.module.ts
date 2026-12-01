@@ -11,7 +11,7 @@ import { SuppliersController } from './suppliers.controller';
 import { SuppliersService } from './suppliers.service';
 import { SupplierWebService } from './web/supplier-web.service';
 
-/** The companies Kenova buys parts from, and the orders read from their websites. */
+/** The companies Kemova buys parts from, and the orders read from their websites. */
 @Module({
   imports: [
     TypeOrmModule.forFeature([Supplier, SupplierOrder, SupplierOrderLine]),

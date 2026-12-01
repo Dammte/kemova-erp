@@ -297,7 +297,7 @@ describe('Orders, clients and data integrity', () => {
     );
 
     await as(store).patch(`/api/service-orders/${o.id}`, {
-      status: 'en_progreso',
+      status: 'pendiente_piezas',
     });
     const list = await as(store).get(`/api/service-history/order/${o.id}`);
     const change = list.body.find((e: any) => e.action === 'cambio_estado');

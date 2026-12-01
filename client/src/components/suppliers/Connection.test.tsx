@@ -198,10 +198,10 @@ describe("Credenciales de su web", () => {
   it("writes the login once and never shows it", async () => {
     render(<SupplierConnection supplier={supplier()} onSaved={onSaved} />);
     expect(screen.getByText("Sin credenciales.")).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Usuario"), { target: { value: " compras@kenova.es " } });
+    fireEvent.change(screen.getByLabelText("Usuario"), { target: { value: " compras@kemova.es " } });
     fireEvent.change(screen.getByLabelText("Contraseña"), { target: { value: "S3creta!" } });
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Guardar credenciales" })));
-    expect(sent("PUT")).toEqual(["/api/suppliers/p1/credentials", { username: "compras@kenova.es", password: "S3creta!" }]);
+    expect(sent("PUT")).toEqual(["/api/suppliers/p1/credentials", { username: "compras@kemova.es", password: "S3creta!" }]);
     expect(screen.getByLabelText("Contraseña").getAttribute("type")).toBe("password");
   });
 

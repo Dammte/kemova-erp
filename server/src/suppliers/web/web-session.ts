@@ -122,7 +122,7 @@ export class WebSession {
           redirect: 'manual',
           signal: AbortSignal.timeout(this.timeoutMs),
           headers: {
-            'User-Agent': 'Mozilla/5.0 (compatible; KenovaERP/1.0)',
+            'User-Agent': 'Mozilla/5.0 (compatible; KemovaERP/1.0)',
             Accept: 'text/html,application/xhtml+xml',
             'Accept-Language': 'es-ES,es;q=0.9',
             ...(this.cookies.size ? { Cookie: this.cookieHeader() } : {}),

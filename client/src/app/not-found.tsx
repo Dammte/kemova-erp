@@ -18,7 +18,7 @@ export default function NotFound() {
     <ErrorScreen
       eyebrow="Página no encontrada"
       title="Te llevamos al Panel…"
-      lead="Esta dirección no existe en Kenova."
+      lead="Esta dirección no existe en Kemova."
       actions={
         <Button variant="primary" onClick={() => router.replace("/panel")}>
           Ir al Panel

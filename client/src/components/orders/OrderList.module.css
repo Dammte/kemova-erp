@@ -333,11 +333,8 @@
   color: var(--k-danger);
 }
 
-/* Tablet: services and priority hide; the priority stays as the number's edge. */
+/* Tablet: tighter cells. */
 @media (max-width: 1100px) {
-  .wide {
-    display: none;
-  }
   .table td {
     padding: var(--k-space-3) var(--k-space-2);
   }
@@ -410,7 +407,6 @@
     padding: 0;
     border: 0;
   }
-  .row td.wide,
   .kbd,
   .pick {
     display: none;
@@ -571,10 +567,6 @@
   font: var(--k-text-xs);
   font-variant-numeric: tabular-nums;
 }
-.notice {
-  white-space: nowrap;
-}
-
 /* The «⋯» of each row: one order's actions, printing first. */
 .rowActions {
   width: 48px;

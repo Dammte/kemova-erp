@@ -18,7 +18,7 @@ vi.mock("@/components/auth/AuthProvider", () => ({
 
 const SUPER: SessionUser = {
   id: "u1",
-  email: "ana@kenova.es",
+  email: "ana@kemova.es",
   fullName: "Ana Rojo",
   role: "SUPER_ADMIN",
   storeId: null,

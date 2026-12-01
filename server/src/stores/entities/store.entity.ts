@@ -20,7 +20,7 @@ export enum CommissionType {
 export const MIN_WARRANTY_DAYS = 90;
 
 /**
- * A shop that takes devices in. The main store is Kenova's workshop, where
+ * A shop that takes devices in. The main store is Kemova's workshop, where
  * repairs happen; the others are partner reception points.
  */
 @Entity('stores')

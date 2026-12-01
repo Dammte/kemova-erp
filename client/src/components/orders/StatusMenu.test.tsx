@@ -48,6 +48,13 @@ describe("StatusMenu", () => {
     screen.getByText("El equipo no está en la tienda (En el taller): la finaliza el taller");
   });
 
+  it("marks the current status and shows no side notes", () => {
+    menu("en_progreso");
+    fireEvent.click(screen.getByRole("button", { expanded: false }));
+    expect(screen.getByRole("button", { name: "En progreso", current: true })).toBeTruthy();
+    expect(screen.queryByText(/actual|abre la orden|trabajo y repuestos/)).toBeNull();
+  });
+
   it("picking the current status changes nothing", () => {
     const onChange = vi.fn();
     menu("pendiente_cliente", onChange);

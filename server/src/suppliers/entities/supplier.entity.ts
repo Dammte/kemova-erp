@@ -8,7 +8,7 @@ import {
 import type { SupplierWebConfig } from '../web/web-config';
 
 /**
- * A company Kenova buys parts from. Never deleted: a supplier that is no
+ * A company Kemova buys parts from. Never deleted: a supplier that is no
  * longer used is deactivated, so past purchases keep their name.
  * The name is unique ignoring case (index UQ_suppliers_name on lower(name)).
  */
@@ -24,7 +24,7 @@ export class Supplier {
   @Column({ type: 'varchar', length: 20, nullable: true })
   taxId: string | null;
 
-  /** Kenova's customer number at the supplier. */
+  /** Kemova's customer number at the supplier. */
   @Column({ type: 'varchar', length: 40, nullable: true })
   customerNumber: string | null;
 

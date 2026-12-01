@@ -6,12 +6,12 @@ const READY =
 
 describe("notice templates", () => {
   it("fills the values and leaves out a [si saldo] block when nothing is owed", () => {
-    const values = sampleValues("Kenova Medina");
+    const values = sampleValues("Kemova Medina");
     expect(renderTemplate(READY, values)).toBe(
-      "Hola Lucía, tu iPhone 13 ya está listo. Orden MP-0142. Quedan 90,00 € por pagar.\nTe esperamos en Kenova Medina.",
+      "Hola Lucía, tu iPhone 13 ya está listo. Orden MP-0142. Quedan 90,00 € por pagar.\nTe esperamos en Kemova Medina.",
     );
     expect(renderTemplate(READY, { ...values, saldo: "0,00 €" })).toBe(
-      "Hola Lucía, tu iPhone 13 ya está listo. Orden MP-0142.\nTe esperamos en Kenova Medina.",
+      "Hola Lucía, tu iPhone 13 ya está listo. Orden MP-0142.\nTe esperamos en Kemova Medina.",
     );
   });
 

@@ -94,12 +94,12 @@ describe('Stores and the store of each user', () => {
     expect(first.code).toBe('MP-0001');
 
     const res = await patch(`/api/stores/${mainId}`, sa, {
-      name: 'Kenova',
+      name: 'Kemova',
       prefix: 'KN',
     });
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({
-      name: 'Kenova',
+      name: 'Kemova',
       prefix: 'KN',
       nextOrderNumber: 2,
     });

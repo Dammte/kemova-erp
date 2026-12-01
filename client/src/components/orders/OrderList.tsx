@@ -15,7 +15,6 @@ import {
   TABS,
   VIEWS,
   daysLevel,
-  noticeAgo,
   queryString,
   readQuery,
   type ListQuery,
@@ -382,9 +381,6 @@ export default function OrderList() {
                 <th scope="col" className={styles.num}>
                   Días · entrada
                 </th>
-                <th scope="col" className={styles.wide}>
-                  Último aviso
-                </th>
                 <th scope="col" className={styles.rowActions}>
                   <span className={styles.srOnly}>Acciones</span>
                 </th>
@@ -566,9 +562,6 @@ function Row({
         <Days row={row} />
         <span className={styles.entry}>{entryDay(row.createdAt)}</span>
       </td>
-      <td className={`${styles.wide} ${styles.notice}`}>
-        <LastNotice row={row} />
-      </td>
       <td className={styles.rowActions}>
         <RowMenu id={row.id} code={row.code} href={orderHref(row.id)} />
       </td>
@@ -584,13 +577,6 @@ const entryDay = (iso: string) => {
   const part = (type: string) => (parts.find((p) => p.type === type)?.value ?? "").padStart(2, "0");
   return `${part("day")}/${part("month")}`;
 };
-
-/** «Último aviso»: a finished order nobody has told the client about stands out. */
-function LastNotice({ row }: { row: OrderRow }) {
-  if (row.lastNoticeAt) return <span className={styles.muted}>{noticeAgo(row.lastNoticeAt)}</span>;
-  if (row.status === "finalizado") return <span className={styles.warning}>Sin avisar</span>;
-  return <span className={styles.muted}>—</span>;
-}
 
 function Days({ row }: { row: OrderRow }) {
   if (row.days === null) return <span className={styles.muted}>—</span>;

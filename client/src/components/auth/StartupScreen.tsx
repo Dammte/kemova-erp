@@ -27,7 +27,7 @@ export function StartupScreen({ unreachable, onRetry }: { unreachable: boolean; 
   return (
     <div className={styles.page}>
       <ErrorScreen
-        eyebrow="Kenova"
+        eyebrow="Kemova"
         title={unreachable ? "No hay conexión con el servidor" : "Conectando con el servidor…"}
         lead={
           unreachable

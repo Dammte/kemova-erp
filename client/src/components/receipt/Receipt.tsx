@@ -35,7 +35,7 @@ export function Receipt({
   return (
     <article className={`${styles.receipt} ${a4 ? styles.a4 : styles.ticket}`} aria-label="Resguardo">
       <header className={styles.head}>
-        <p className={styles.brand}>Kenova</p>
+        <p className={styles.brand}>Kemova</p>
         {store && <p className={styles.store}>{store.name}</p>}
         {storeLines(store, format).map((l) => (
           <p key={l} className={styles.small}>

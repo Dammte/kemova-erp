@@ -54,7 +54,7 @@ function emailProblems(env: NodeJS.ProcessEnv): string[] {
   if (!env.RESEND_API_KEY) problems.push('RESEND_API_KEY is not set');
   if (!env.EMAIL_FROM) {
     problems.push(
-      'EMAIL_FROM is not set (e.g. "Kenova <no-reply@your-domain.com>", on a domain verified in Resend)',
+      'EMAIL_FROM is not set (e.g. "Kemova <no-reply@your-domain.com>", on a domain verified in Resend)',
     );
   }
   if (!env.APP_URL || !/^https:\/\/[^/\s]+/.test(env.APP_URL)) {
