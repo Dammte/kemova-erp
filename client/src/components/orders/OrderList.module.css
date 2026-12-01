@@ -602,3 +602,65 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* Design R4 «Cobro»: the pending amount leads, with a bar of what is charged. */
+.pending {
+  display: grid;
+  gap: var(--k-space-1);
+}
+.pendingLabel {
+  color: var(--k-text-muted);
+  font: 500 13px/18px var(--k-font-sans);
+}
+.pendingAmount {
+  color: var(--k-text);
+  font: 600 40px/48px var(--k-font-sans);
+  font-variant-numeric: tabular-nums;
+}
+.paidBar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--k-radius-full);
+  background: var(--k-subtle);
+}
+.paidBar > span {
+  display: block;
+  height: 100%;
+  background: var(--k-success);
+}
+.pendingContext {
+  color: var(--k-text-muted);
+  font: 400 13px/18px var(--k-font-sans);
+  font-variant-numeric: tabular-nums;
+}
+/* After a charge: the same window says what was charged. */
+.charged {
+  display: grid;
+  justify-items: center;
+  gap: var(--k-space-2);
+  padding: var(--k-space-4) 0;
+  text-align: center;
+}
+.chargedIcon {
+  color: var(--k-success);
+}
+.chargedTitle {
+  margin: 0;
+  font: 600 22px/28px var(--k-font-sans);
+  font-variant-numeric: tabular-nums;
+}
+.chargedActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--k-space-4);
+  margin: var(--k-space-2) 0 0;
+}
+.textLink {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-1);
+  color: var(--k-accent);
+  font: 500 14px/20px var(--k-font-sans);
+}

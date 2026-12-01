@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, type FormEvent, type KeyboardEvent } from "react";
-import { Button, MoneyInput } from "@/components/ui";
+import { Banknote, CircleEllipsis, CreditCard, Landmark, Smartphone } from "lucide-react";
+import { Button, MoneyInput, SelectTiles } from "@/components/ui";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import { formatEur } from "@/lib/format";
 import styles from "./OrderPanel.module.css";
@@ -14,6 +15,19 @@ export const METHODS = [
   ["other", "Otro"],
 ] as const;
 export type Method = (typeof METHODS)[number][0];
+
+const METHOD_ICON = { cash: Banknote, card: CreditCard, bizum: Smartphone, transfer: Landmark, other: CircleEllipsis };
+/** Design R4: the methods as tiles with an icon. */
+const METHOD_TILES = METHODS.map(([value, label]) => {
+  const Icon = METHOD_ICON[value];
+  return { value, label, icon: <Icon size={20} aria-hidden /> };
+});
+
+/** What was charged, for the dialog's «done» view. */
+export interface Charged {
+  amount: number;
+  method: Method;
+}
 
 /** Half the pending amount, rounded down to the cent. */
 const half = (pending: number) => Math.floor(pending * 50) / 100;
@@ -30,7 +44,7 @@ export function ChargeForm({
 }: {
   orderId: string;
   pending: number;
-  onDone: () => void;
+  onDone: (charged: Charged) => void;
   onCancel: () => void;
 }) {
   // One id per charge: retrying after a lost connection records the same
@@ -65,7 +79,7 @@ export function ChargeForm({
         setProblem(await errorMessage(res, "No se ha registrado el cobro."));
         return;
       }
-      onDone();
+      onDone({ amount: amount!, method: method! });
     } catch {
       setProblem(
         "No se ha registrado el cobro: se ha perdido la conexión. No cobres otra vez en el datáfono; reintenta y se apuntará el mismo cobro.",
@@ -102,17 +116,14 @@ export function ChargeForm({
         )}
       </div>
 
-      <fieldset className={styles.group}>
-        <legend className={styles.label}>Forma de pago</legend>
-        <div className={styles.chips}>
-          {METHODS.map(([m, label]) => (
-            <label key={m} className={styles.chip}>
-              <input type="radio" name="method" checked={method === m} onChange={() => setMethod(m)} />
-              {label}
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <SelectTiles
+        label="Forma de pago"
+        name="method"
+        className={styles.methodTiles}
+        options={METHOD_TILES}
+        value={method}
+        onChange={setMethod}
+      />
 
       {method === "cash" && (
         <>
@@ -142,8 +153,9 @@ export function ChargeForm({
         </p>
       )}
       <p className={styles.actions}>
+        {/* Design R4: the button says the amount, or what is missing. */}
         <Button type="submit" variant="primary" loading={saving} loadingText="Registrando…" disabledReason={missing}>
-          {amount ? `Cobrar ${formatEur(amount)}` : "Cobrar"}
+          {amount ? `Cobrar ${formatEur(amount)}` : "Escribe un importe"}
         </Button>
         <Button variant="ghost" onClick={onCancel}>
           Cancelar

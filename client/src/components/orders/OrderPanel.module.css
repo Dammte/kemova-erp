@@ -866,3 +866,12 @@ button.chip:focus-visible {
   justify-content: space-between;
   font-variant-numeric: tabular-nums;
 }
+/* Design R4: the five methods in one row where they fit; two a row on the phone. */
+.charge .methodTiles {
+  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+}
+@media (max-width: 640px) {
+  .charge .methodTiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

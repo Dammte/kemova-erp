@@ -30,6 +30,8 @@ interface ChoiceProps<T extends string> {
    * which also fire click on a radio).
    */
   onPick?: (value: T) => void;
+  /** An extra class on the options' container, for a layout of its own. */
+  className?: string;
 }
 
 /**
@@ -49,6 +51,7 @@ function Choice<T extends string>({
   onChange,
   name,
   onPick,
+  className,
   kind,
   columns,
 }: ChoiceProps<T> & { kind: Kind; columns?: number }) {
@@ -61,7 +64,7 @@ function Choice<T extends string>({
         {labelNote && <span className={styles.note}> {labelNote}</span>}
       </legend>
       <div
-        className={TRACK[kind]}
+        className={`${TRACK[kind]} ${className ?? ""}`}
         style={columns ? { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` } : undefined}
       >
         {options.map((o) => (
