@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import OrderPanel, { REVEAL_MS } from "./OrderPanel";
+import OrderPanel from "./OrderPanel";
 import { canQuote, shopDays, whatsappHref, type OrderDetail, type OrderNote, type OrderPayment } from "./orderDetail";
 import { sortNotes } from "./OrderNotes";
 import { lastMethod } from "./CancelForm";
@@ -99,7 +99,7 @@ function serve(overrides: Record<string, Response> = {}) {
     if (overrides[url]) return overrides[url];
     if (url.endsWith("/payments")) return new Response(JSON.stringify(PAYMENTS));
     if (url.endsWith("/sticky-notes")) return new Response(JSON.stringify(NOTES));
-    if (url.endsWith("/reveal")) return new Response(JSON.stringify({ type: "CODE", value: "4321" }));
+    if (url.endsWith("/unlock-secret")) return new Response(JSON.stringify({ type: "CODE", value: "4321" }));
     if (url.endsWith("/inventory")) return new Response(JSON.stringify(INVENTORY));
     return new Response(JSON.stringify(ORDER));
   });
@@ -266,18 +266,12 @@ describe("OrderPanel", () => {
     );
   });
 
-  it("shows the unlock code on request and hides it after 30 s", async () => {
-    vi.useFakeTimers();
+  it("shows the unlock code straight away, with no button or warning", async () => {
     await open();
-    expect(screen.queryByText("4321")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Mostrar" }));
-    await act(async () => {});
-    expect(fetchMock).toHaveBeenCalledWith("/api/devices/d1/unlock-secret/reveal", expect.objectContaining({ method: "POST" }));
-    screen.getByText("4321");
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(REVEAL_MS);
-    });
-    expect(screen.queryByText("4321")).toBeNull();
+    await screen.findByText("4321");
+    expect(fetchMock.mock.calls.some(([url]) => url === "/api/devices/d1/unlock-secret")).toBe(true);
+    expect(screen.queryByRole("button", { name: "Mostrar" })).toBeNull();
+    expect(screen.queryByText(/Quedará registrado/)).toBeNull();
   });
 
   it("says when the order does not exist or is another store's", async () => {

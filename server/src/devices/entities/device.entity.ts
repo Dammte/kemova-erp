@@ -51,7 +51,7 @@ export class Device {
   /**
    * Unlock PIN/password or pattern, encrypted with AES-256-GCM (see
    * DeviceSecretService). Never selected by default and never returned by the
-   * API except through the audited reveal endpoint.
+   * API except through GET /devices/:id/unlock-secret.
    */
   @Column({ type: 'text', nullable: true, select: false })
   unlockSecretCiphertext?: string | null;
