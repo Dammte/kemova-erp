@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Banknote, Check, MoreHorizontal, PackageCheck, PackageOpen, PhoneIncoming, Send } from "lucide-react";
+import { Banknote, Check, MoreHorizontal, PackageCheck, PackageOpen, PackagePlus, PhoneIncoming, Send } from "lucide-react";
 import { Button } from "@/components/ui";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
@@ -198,6 +198,12 @@ export function OrderActions({
     const row = (
       <div className={styles.actionRow}>
         {body}
+        {/* Daniel, 2026-12-01: used on many orders, so a button rather than inside «⋯». */}
+        {canOrderPart && (
+          <Button icon={<PackagePlus size={16} aria-hidden />} onClick={() => setStep("part")}>
+            {ordered?.length ? "Pedir otra pieza…" : "Pedir pieza…"}
+          </Button>
+        )}
         {onCharge && owed && (
           <Button icon={<Banknote size={16} aria-hidden />} onClick={onCharge}>
             Cobrar
@@ -205,11 +211,6 @@ export function OrderActions({
         )}
         <MoreMenu>
           {menu}
-          {canOrderPart && (
-            <button type="button" className={styles.menuItem} onClick={() => setStep("part")}>
-              {ordered?.length ? "Pedir otra pieza…" : "Pedir pieza…"}
-            </button>
-          )}
           {/* Design R2 «Garantía no procede»: the claim is not covered, the work is charged as usual. */}
           {order.warrantyOfId &&
             (order.warrantyRejectedReason ? (
