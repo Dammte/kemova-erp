@@ -74,6 +74,7 @@ describe('Migrations on an empty database', () => {
       'SupplierWebPages1765400000000',
       'SupplierOrders1765500000000',
       'SupplierOrderReceived1765600000000',
+      'ClientSearchTrigram1765700000000',
     ]);
   });
 
