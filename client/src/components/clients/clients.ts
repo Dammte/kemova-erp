@@ -12,6 +12,8 @@ export interface ClientRow {
   lastVisit: string | null;
   balance: string;
   duplicate: boolean;
+  /** Who registered the client; only sent to the partner. */
+  storeName: string | null;
 }
 export interface ClientPage {
   total: number;

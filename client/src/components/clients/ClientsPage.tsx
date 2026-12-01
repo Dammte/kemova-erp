@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useAuth } from "@/components/auth/AuthProvider";
 import { Button } from "@/components/ui";
 import { API_URL, apiFetch } from "@/lib/api";
 import { formatEur } from "@/lib/format";
@@ -23,6 +24,8 @@ export function ClientsPage() {
   const q = params.get("q") ?? "";
   const page = Math.max(1, Number(params.get("pagina")) || 1);
   const openId = params.get("cliente");
+  // A store only lists its own clients; the partner sees who registered each.
+  const partner = useAuth().user?.role === "SUPER_ADMIN";
 
   const [draft, setDraft] = useState(q);
   const [data, setData] = useState<ClientPage | null>(null);
@@ -126,6 +129,7 @@ export function ClientsPage() {
               <thead>
                 <tr>
                   <th>Cliente</th>
+                  {partner && <th className={styles.wide}>Tienda</th>}
                   <th className={`${styles.num} ${styles.wide}`}>Órd.</th>
                   <th>Últ. visita</th>
                   <th className={styles.num}>Saldo</th>
@@ -155,6 +159,7 @@ export function ClientsPage() {
                         <span className={styles.wide}> · {formatDoc(c)}</span>
                       </span>
                     </td>
+                    {partner && <td className={`${styles.wide} ${styles.muted}`}>{c.storeName ?? "—"}</td>}
                     <td className={`${styles.num} ${styles.wide}`}>{c.orders}</td>
                     <td>{formatDay(c.lastVisit)}</td>
                     <td className={`${styles.num} ${Number(c.balance) > 0 ? styles.owed : ""}`}>
