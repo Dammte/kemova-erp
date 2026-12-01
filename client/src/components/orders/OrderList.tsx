@@ -522,7 +522,7 @@ function Row({
           href={href}
           replace
           scroll={false}
-          className={`${styles.codeLink} ${styles[`p_${row.priority}`]}`}
+          className={styles.codeLink}
           data-order-link={row.id}
           aria-current={open ? "true" : undefined}
           onClick={(e) => e.stopPropagation()}
@@ -532,8 +532,11 @@ function Row({
         {row.warrantyOf ? (
           <span className={styles.warranty}>Garantía de {row.warrantyOf}</span>
         ) : (
-          // Priority as the number's edge and in words, so it does not rely on colour.
-          <span className={`${styles.priority} ${styles[`p_${row.priority}`]}`}>{PRIORITY_LABEL[row.priority]}</span>
+          // Design R4: priority in words under the number, and only when it is not
+          // the default; the left edge of a row is the open order's.
+          row.priority !== "medium" && (
+            <span className={`${styles.priority} ${styles[`p_${row.priority}`]}`}>{PRIORITY_LABEL[row.priority]}</span>
+          )
         )}
       </td>
       <td className={styles.client}>
@@ -595,8 +598,9 @@ function Days({ row }: { row: OrderRow }) {
   return (
     <span className={`${styles.days} ${styles[level]}`}>
       {level !== "normal" && <Icon size={14} aria-hidden />}
-      <span aria-label={`${row.days} días${row.uncollected ? " sin recoger" : " en taller"}`}>
-        {row.days}
+      <span aria-label={`${row.days} ${row.days === 1 ? "día" : "días"}${row.uncollected ? " sin recoger" : " en taller"}`}>
+        {/* Design R4: «1 día», «4 días», «9 d sin recoger». */}
+        {row.uncollected ? `${row.days} d` : `${row.days} ${row.days === 1 ? "día" : "días"}`}
       </span>
       {row.uncollected && <span className={styles.uncollected}>sin recoger</span>}
     </span>
