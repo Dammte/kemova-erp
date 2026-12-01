@@ -78,10 +78,9 @@ export class DeviceSecretService implements OnModuleInit, OnModuleDestroy {
     );
   }
 
-  async reveal(
+  /** The stored secret in clear. Reading is not audited; setting and clearing are. */
+  async read(
     deviceId: string,
-    actorUserId: string,
-    ip: string | null,
   ): Promise<{ type: UnlockSecretType; value: string }> {
     const device = await this.devices
       .createQueryBuilder('d')
@@ -103,14 +102,6 @@ export class DeviceSecretService implements OnModuleInit, OnModuleDestroy {
       );
       throw new BadRequestException('No se pudo descifrar el código guardado');
     }
-    await this.audit.record({
-      action: 'DEVICE_SECRET_REVEALED',
-      actorUserId,
-      entityType: 'device',
-      entityId: deviceId,
-      ip,
-      metadata: { type: device.unlockSecretType },
-    });
     return { type: device.unlockSecretType, value };
   }
 

@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, EntityManager, In, IsNull, Not, Repository } from 'typeorm';
+import { EntityManager, In, IsNull, Not, Repository } from 'typeorm';
 import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/auth.types';
 import {
@@ -21,15 +21,16 @@ import {
   ServiceStatus,
 } from '../service-order/entities/service-order.entity';
 import { ANONYMIZED_CLIENT, Client, DniType } from './entities/client.entity';
+import {
+  Bind,
+  clientFuzzySql,
+  clientWordsSql,
+  wordSimilarityFn,
+} from './client-match';
 import { CreateClientDto } from './dto/create-client.dto';
 import { UpdateClientDto } from './dto/update-client.dto';
 
 const VALID_CITIES = ['Medina de Pomar', 'Villarcayo'];
-
-/** Escapes LIKE wildcards so user input is matched literally. */
-function escapeLike(term: string): string {
-  return term.replace(/[\\%_]/g, (c) => `\\${c}`);
-}
 
 /**
  * What a store gets of a client it does not see yet, found by exact phone or
@@ -153,20 +154,39 @@ export class ClientsService {
       return [];
     }
     const trimmed = searchTerm.trim().slice(0, 100);
-    const term = `%${escapeLike(trimmed)}%`;
-    const found = await this.visibleQuery(actor)
+    const params: Record<string, unknown> = {};
+    const bind: Bind = (value) => {
+      const key = `m${Object.keys(params).length}`;
+      params[key] = value;
+      return `:${key}`;
+    };
+    const words = clientWordsSql('c', trimmed, bind);
+    let found = await this.visibleQuery(actor)
       .andWhere('c."isActive"')
-      .andWhere(
-        new Brackets((w) =>
-          ['firstName', 'lastName', 'email', 'phoneNumber', 'dni'].forEach(
-            (f) => w.orWhere(`c."${f}" ILIKE :term`, { term }),
-          ),
-        ),
-      )
+      .andWhere(words ?? 'false')
+      .setParameters(params)
       .orderBy('c.firstName', 'ASC')
       .addOrderBy('c.lastName', 'ASC')
       .take(20)
       .getMany();
+    // Nobody with those words: a close spelling of the name.
+    const fuzzy =
+      found.length === 0 &&
+      clientFuzzySql(
+        'c',
+        trimmed,
+        bind,
+        await wordSimilarityFn(this.clientRepository.manager.connection),
+      );
+    if (fuzzy) {
+      found = await this.visibleQuery(actor)
+        .andWhere('c."isActive"')
+        .andWhere(fuzzy.where)
+        .setParameters(params)
+        .orderBy(fuzzy.score, 'DESC')
+        .take(10)
+        .getMany();
+    }
 
     const phone = phoneKey(trimmed);
     if (!phone || scopedStoreId(actor) === null) return found;

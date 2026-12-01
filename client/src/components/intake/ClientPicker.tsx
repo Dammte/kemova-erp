@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { UserPlus } from "lucide-react";
 import { Button, TextField } from "@/components/ui";
 import { API_URL, apiFetch } from "@/lib/api";
+import { DOC_LABEL, documentProblem } from "@/components/clients/clients";
+import field from "@/components/ui/Field.module.css";
 import { isKnown, newClientFrom, type FoundClient, type NewClient } from "./intake";
 import styles from "./Intake.module.css";
 
@@ -85,18 +87,47 @@ export function ClientPicker({
     const set = (patch: Partial<NewClient>) => onChange({ ...value, ...patch });
     return (
       <div className={styles.grid2}>
-        <TextField name="client-name" label="Nombre" required autoFocus value={value.firstName} onChange={(e) => set({ firstName: e.target.value })} />
-        <TextField label="Apellidos" value={value.lastName} onChange={(e) => set({ lastName: e.target.value })} />
+        <TextField
+          name="client-name"
+          className={styles.full}
+          label="Nombre y apellidos"
+          required
+          autoFocus
+          maxLength={150}
+          value={value.name}
+          onChange={(e) => set({ name: e.target.value })}
+        />
         <TextField
           name="client-phone"
-          label="Teléfono"
-          required
+          label="Teléfono · opcional"
           inputMode="tel"
           prefix="+34"
           value={value.phoneNumber}
           onChange={(e) => set({ phoneNumber: e.target.value })}
         />
         <TextField label="Email" type="email" value={value.email} onChange={(e) => set({ email: e.target.value })} />
+        <DocumentField value={value} onChange={set} />
+        <details className={`${styles.full} ${styles.billing}`}>
+          <summary className={styles.moreSummary}>Datos de facturación · opcional</summary>
+          <div className={styles.grid2}>
+            <TextField
+              className={styles.full}
+              label="Dirección"
+              autoComplete="street-address"
+              value={value.address}
+              onChange={(e) => set({ address: e.target.value })}
+            />
+            <TextField
+              label="Código postal"
+              inputMode="numeric"
+              maxLength={10}
+              autoComplete="postal-code"
+              value={value.postalCode}
+              onChange={(e) => set({ postalCode: e.target.value })}
+            />
+            <TextField label="Población" maxLength={50} value={value.city} onChange={(e) => set({ city: e.target.value })} />
+          </div>
+        </details>
         <p className={styles.full}>
           <Button size="sm" variant="ghost" onClick={() => onChange(null)}>
             Buscar un cliente existente
@@ -167,9 +198,51 @@ export function ClientPicker({
   );
 }
 
+/** Type and number of the document; a NIF or NIE with a wrong letter is flagged. */
+function DocumentField({ value, onChange }: { value: NewClient; onChange: (patch: Partial<NewClient>) => void }) {
+  const id = useId();
+  const problem = documentProblem(value.dniType, value.dni.trim() || null);
+  return (
+    <div className={field.field}>
+      <label className={field.label} htmlFor={id}>
+        Documento · opcional
+      </label>
+      <div className={field.control} data-invalid={problem ? "" : undefined}>
+        <select
+          aria-label="Tipo de documento"
+          className={styles.docType}
+          value={value.dniType}
+          onChange={(e) => onChange({ dniType: e.target.value })}
+        >
+          {Object.entries(DOC_LABEL).map(([k, label]) => (
+            <option key={k} value={k}>
+              {label}
+            </option>
+          ))}
+        </select>
+        <input
+          id={id}
+          name="client-dni"
+          className={field.input}
+          maxLength={20}
+          autoCapitalize="characters"
+          aria-invalid={problem ? true : undefined}
+          value={value.dni}
+          onChange={(e) => onChange({ dni: e.target.value })}
+        />
+      </div>
+      {problem && (
+        <p className={field.error} role="alert">
+          {problem}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function describeNew(c: NewClient): string {
   return [
-    c.firstName && `Nombre: ${c.firstName}`,
+    c.name && `Nombre: ${c.name}`,
     c.phoneNumber && `Teléfono: ${c.phoneNumber}`,
     c.email && `Email: ${c.email}`,
   ]

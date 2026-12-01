@@ -113,6 +113,24 @@ describe("OrderList", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("each row has a «⋯» menu to print or open that order, apart from its box", async () => {
+    await show();
+    const first = within(screen.getAllByRole("row")[1]);
+    fireEvent.click(first.getByRole("button", { name: "Acciones de MP-0142" }));
+    expect(first.getByRole("link", { name: "Imprimir resguardo" }).getAttribute("href")).toBe("/ordenes/o1/resguardo");
+    expect(first.getByRole("link", { name: "Imprimir etiqueta" }).getAttribute("href")).toBe(
+      "/ordenes/o1/resguardo?formato=etiqueta",
+    );
+    first.getByRole("link", { name: "Crear envío" });
+    expect(first.getByRole("link", { name: "Abrir la ficha" }).getAttribute("href")).toBe("/ordenes/o1");
+    // Opening the menu neither opens the order nor ticks its box.
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect((first.getByRole("checkbox") as HTMLInputElement).checked).toBe(false);
+    // «Cobrar» opens the same payment dialog as the total.
+    fireEvent.click(first.getByRole("button", { name: "Cobrar" }));
+    await screen.findByRole("dialog", { name: "Cobro de MP-0142" });
+  });
+
   it("shows on each row what the counter needs at a glance", async () => {
     await show();
     const [first, second] = screen.getAllByRole("row").slice(1);

@@ -26,6 +26,7 @@ import OrderPanel from "./OrderPanel";
 import { QUICK_STATUSES, StatusMenu } from "./StatusMenu";
 import { FinishDialog } from "./FinishDialog";
 import { PaymentDialog } from "./PaymentDialog";
+import { RowMenu } from "./RowMenu";
 import { finishBlocked } from "./orderDetail";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { shipmentFromOrders } from "@/components/shipments/shipments";
@@ -382,6 +383,9 @@ export default function OrderList() {
                 <th scope="col" className={styles.num}>
                   Días · entrada
                 </th>
+                <th scope="col" className={styles.rowActions}>
+                  <span className={styles.srOnly}>Acciones</span>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -567,6 +571,9 @@ function Row({
       <td className={`${styles.num} ${styles.daysCell}`}>
         <Days row={row} />
         <span className={styles.entry}>{entryDay(row.createdAt)}</span>
+      </td>
+      <td className={styles.rowActions}>
+        <RowMenu id={row.id} code={row.code} href={orderHref(row.id)} onPay={onPay} />
       </td>
     </tr>
   );

@@ -120,7 +120,7 @@ describe('Order edits: history and conflicts (design R3 B5)', () => {
       return { deviceId: device.id, orderId: order.id };
     };
     const reveal = (deviceId: string) =>
-      send('post', `/api/devices/${deviceId}/unlock-secret/reveal`, {});
+      send('get', `/api/devices/${deviceId}/unlock-secret`);
 
     it('changes what was sent and leaves it in the order history, never the secret', async () => {
       const { deviceId, orderId } = await withDevice({ code: '1234' });

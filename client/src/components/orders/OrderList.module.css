@@ -435,6 +435,10 @@
   .daysCell {
     grid-column: 2;
   }
+  .row td.rowActions {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
   .pager {
     border: 0;
     padding: var(--k-space-2) 0;
@@ -584,4 +588,17 @@
 .payButton:focus-visible {
   outline: none;
   box-shadow: var(--k-focus-ring);
+}
+/* The «⋯» of each row: one order's actions, printing first. */
+.rowActions {
+  width: 48px;
+  text-align: right;
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }

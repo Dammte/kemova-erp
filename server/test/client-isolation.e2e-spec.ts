@@ -152,8 +152,7 @@ describe('Each partner store only sees its own clients and devices', () => {
     const listed = (await get(vc, '/api/devices')).body as { id: string }[];
     expect(listed.map((d) => d.id)).not.toContain(anaDevice);
     expect(
-      (await send('post', vc, `/api/devices/${anaDevice}/unlock-secret/reveal`))
-        .status,
+      (await get(vc, `/api/devices/${anaDevice}/unlock-secret`)).status,
     ).toBe(404);
     expect(
       (await send('put', vc, `/api/devices/${anaDevice}`, { model: 'X' }))
@@ -171,13 +170,7 @@ describe('Each partner store only sees its own clients and devices', () => {
     ).toBe(404);
     expect((await get(main, `/api/devices/${anaDevice}`)).status).toBe(200);
     expect(
-      (
-        await send(
-          'post',
-          main,
-          `/api/devices/${anaDevice}/unlock-secret/reveal`,
-        )
-      ).body.value,
+      (await get(main, `/api/devices/${anaDevice}/unlock-secret`)).body.value,
     ).toBe('1234');
   });
 

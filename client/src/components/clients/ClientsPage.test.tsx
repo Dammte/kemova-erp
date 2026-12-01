@@ -32,6 +32,7 @@ const LUCIA = {
   lastVisit: "2026-10-28",
   balance: "59.00",
   duplicate: true,
+  storeName: "Tienda Medina",
 };
 const PAGE = { total: 1, page: 1, pageSize: 50, rows: [LUCIA] };
 const DATA = { ...LUCIA, email: null, address: null, postalCode: null, city: "Medina", isActive: true, createdAt: "2025-03-02T10:00:00Z" };
@@ -80,6 +81,7 @@ describe("client helpers", () => {
   it("writes phones, documents and initials, and checks the NIF letter", () => {
     expect(formatPhone("612345678")).toBe("612 345 678");
     expect(formatPhone("+33 6 12")).toBe("+33 6 12");
+    expect(formatPhone(null)).toBe("Sin teléfono");
     expect(formatDoc({ dniType: "PASSPORT", dni: "AB123" })).toBe("Pasaporte AB123");
     expect(initials({ firstName: "lucía", lastName: "Fernández" })).toBe("LF");
     expect(documentProblem("NIF", "12345678Z")).toBeNull();
@@ -99,6 +101,18 @@ describe("ClientsPage", () => {
     expect(row.textContent).toContain("612 345 678 · NIF 12345678Z");
     expect(within(row).getByText(/^59,00\s€$/)).toBeTruthy();
     screen.getByText("1 cliente activos");
+  });
+
+  it("shows the partner which store registered each client, and a store nothing", async () => {
+    render(<ClientsPage />);
+    await act(async () => {});
+    screen.getByRole("columnheader", { name: "Tienda" });
+    within(screen.getByRole("row", { name: /Lucía Fernández/ })).getByText("Tienda Medina");
+    cleanup();
+    role = "STORE_ADMIN";
+    render(<ClientsPage />);
+    await act(async () => {});
+    expect(screen.queryByRole("columnheader", { name: "Tienda" })).toBeNull();
   });
 
   it("searches once the user stops typing and keeps the search in the address", async () => {

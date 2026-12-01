@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
-import { AlertTriangle, Banknote, Eye, EyeOff, FileText, MapPin, MessageCircle, Phone, Printer, Send, Tag, Undo2 } from "lucide-react";
+import { AlertTriangle, Banknote, FileText, MapPin, MessageCircle, Phone, Printer, Send, Tag, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
@@ -32,9 +32,6 @@ import styles from "./OrderPanel.module.css";
  * The blocks of an order, shared by the side panel and the full page
  * (design R3: «panel y ficha comparten cabecera y acciones»).
  */
-
-/** How long a revealed unlock code stays on screen. */
-export const REVEAL_MS = 30_000;
 
 export interface LoadedOrder {
   order: OrderDetail;
@@ -188,11 +185,13 @@ export function ClientCard({
       <p className={`${styles.strong} ${styles.clip}`} title={name}>
         {name}
       </p>
-      {client.phoneNumber && (
+      {client.phoneNumber ? (
         <p>
           {client.phoneNumber}
           <span className={styles.muted}> · {CONTACT_LABEL[client.preferredContact]}</span>
         </p>
+      ) : (
+        <p className={styles.muted}>Sin teléfono</p>
       )}
       {(client.email || client.dni) && (
         <p className={`${styles.muted} ${styles.clip}`}>
@@ -572,51 +571,34 @@ export function HistoryList({ entries }: { entries: HistoryEntry[] }) {
   );
 }
 
-/** Shows the unlock code on request for 30 s; the server records who asked. */
+/**
+ * The unlock code or pattern, shown as soon as the order opens (Daniel,
+ * 2026-12-01: whoever is signed in may see it). It stays encrypted at rest.
+ */
 export function UnlockSecret({ deviceId }: { deviceId: string }) {
   const [value, setValue] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
   useEffect(() => {
-    if (value === null) return;
-    const timer = setTimeout(() => setValue(null), REVEAL_MS);
-    return () => clearTimeout(timer);
-  }, [value]);
-
-  const reveal = async () => {
-    setBusy(true);
+    let live = true;
+    setValue(null);
     setProblem(null);
-    try {
-      const res = await apiFetch(`${API_URL}/devices/${deviceId}/unlock-secret/reveal`, {
-        method: "POST",
-      });
-      if (!res.ok) setProblem(await errorMessage(res, "No se ha podido mostrar el código."));
-      else setValue(((await res.json()) as { value: string }).value);
-    } catch {
-      setProblem("Comprueba la conexión.");
-    } finally {
-      setBusy(false);
-    }
-  };
+    apiFetch(`${API_URL}/devices/${deviceId}/unlock-secret`)
+      .then(async (res) => {
+        if (!live) return;
+        if (!res.ok) setProblem(await errorMessage(res, "No se ha podido cargar el código."));
+        else setValue(((await res.json()) as { value: string }).value);
+      })
+      .catch(() => live && setProblem("Comprueba la conexión."));
+    return () => {
+      live = false;
+    };
+  }, [deviceId]);
 
   return (
     <span className={styles.secret}>
-      <span className={styles.mono} aria-live="polite">
-        {value ?? "••••••"}
-      </span>
-      {value === null ? (
-        <Button size="sm" variant="ghost" icon={<Eye size={14} aria-hidden />} loading={busy} onClick={reveal}>
-          Mostrar
-        </Button>
-      ) : (
-        <Button size="sm" variant="ghost" icon={<EyeOff size={14} aria-hidden />} onClick={() => setValue(null)}>
-          Ocultar
-        </Button>
-      )}
-      <span className={styles.hint}>
-        {problem ?? "Quedará registrado con tu nombre y la hora."}
-      </span>
+      <span className={styles.mono}>{value ?? (problem ? "—" : "…")}</span>
+      {problem && <span className={styles.hint}>{problem}</span>}
     </span>
   );
 }

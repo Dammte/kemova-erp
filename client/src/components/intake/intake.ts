@@ -1,3 +1,4 @@
+import { documentProblem } from "@/components/clients/clients";
 import type { Method } from "@/components/orders/ChargeForm";
 
 /** A client as GET /api/clients/search returns it. */
@@ -20,11 +21,21 @@ export interface KnownDevice {
   createdAt: string;
 }
 
+/**
+ * A client being registered at the counter. The name is one field, «Nombre y
+ * apellidos» (Daniel, 2026-12-01: two fields caused mistakes); it is split into
+ * first name and surnames when sent. The phone is optional; the document and
+ * the billing address are for invoices and identification.
+ */
 export interface NewClient {
-  firstName: string;
-  lastName: string;
+  name: string;
   phoneNumber: string;
   email: string;
+  dniType: string;
+  dni: string;
+  address: string;
+  postalCode: string;
+  city: string;
 }
 
 export interface NewDevice {
@@ -139,10 +150,9 @@ export interface QuoteForIntake {
  * exact phone, or a new one), the device and the quote's lines as written.
  */
 export function fromQuote(prev: IntakeState, q: QuoteForIntake, samePhone: FoundClient | null): IntakeState {
-  const [firstName = "", ...rest] = q.clientName.trim().split(/\s+/);
   return {
     ...prev,
-    client: samePhone ?? { ...EMPTY_CLIENT, firstName, lastName: rest.join(" "), phoneNumber: q.clientPhone },
+    client: samePhone ?? { ...EMPTY_CLIENT, name: q.clientName.trim(), phoneNumber: q.clientPhone },
     device: { ...EMPTY_DEVICE, brand: q.brand ?? "", model: q.model },
     faultNotes: q.fault ?? "",
     lines: q.lines.map((l) => newLine(l.description, Number(l.unitPrice))),
@@ -150,7 +160,22 @@ export function fromQuote(prev: IntakeState, q: QuoteForIntake, samePhone: Found
   };
 }
 
-export const EMPTY_CLIENT: NewClient = { firstName: "", lastName: "", phoneNumber: "", email: "" };
+export const EMPTY_CLIENT: NewClient = {
+  name: "",
+  phoneNumber: "",
+  email: "",
+  dniType: "NIF",
+  dni: "",
+  address: "",
+  postalCode: "",
+  city: "",
+};
+
+/** «María del Carmen Gutiérrez» → first name «María», surnames «del Carmen Gutiérrez». */
+export function splitName(full: string): { firstName: string; lastName: string } {
+  const [firstName = "", ...rest] = full.trim().split(/\s+/);
+  return { firstName, lastName: rest.join(" ") };
+}
 export const EMPTY_DEVICE: NewDevice = { type: "movil", brand: "", model: "", imei: "", unlock: "none", code: "", pattern: "" };
 
 export const DEVICE_TYPES = [
@@ -213,7 +238,7 @@ export function newClientFrom(search: string): NewClient {
   if (text.includes("@")) return { ...EMPTY_CLIENT, email: text };
   const phone = text.match(/[\d\s]{3,}/)?.[0].trim() ?? "";
   const name = text.replace(phone, "").replace(/\s+/g, " ").trim();
-  return { ...EMPTY_CLIENT, phoneNumber: phone, firstName: name ? name[0].toUpperCase() + name.slice(1) : "" };
+  return { ...EMPTY_CLIENT, phoneNumber: phone, name: name ? name[0].toUpperCase() + name.slice(1) : "" };
 }
 
 /** IMEIs come from a scanner or a paste: no spaces or dashes. */
@@ -240,9 +265,12 @@ export function missing(s: IntakeState): { field: string; text: string }[] {
   const out: { field: string; text: string }[] = [];
   if (!s.client) out.push({ field: "client-search", text: "Cliente" });
   else if (!isKnown(s.client)) {
-    if (!s.client.firstName.trim()) out.push({ field: "client-name", text: "Cliente: nombre" });
-    if (digits(s.client.phoneNumber).length < 9)
-      out.push({ field: "client-phone", text: "Cliente: teléfono de 9 cifras" });
+    if (!s.client.name.trim()) out.push({ field: "client-name", text: "Cliente: nombre y apellidos" });
+    // The phone is optional, but one that is written must be whole.
+    const phone = digits(s.client.phoneNumber).length;
+    if (phone > 0 && phone < 9) out.push({ field: "client-phone", text: "Cliente: teléfono de 9 cifras" });
+    if (documentProblem(s.client.dniType, s.client.dni.trim() || null))
+      out.push({ field: "client-dni", text: "Cliente: documento" });
   }
   if (!s.device) out.push({ field: "device", text: "Equipo" });
   else if (!isKnown(s.device)) {
@@ -279,10 +307,13 @@ export function intakePayload(s: IntakeState) {
       ? { clientId: client.id }
       : {
           client: {
-            firstName: client.firstName.trim(),
-            lastName: orNull(client.lastName),
-            phoneNumber: client.phoneNumber.trim(),
+            ...(({ firstName, lastName }) => ({ firstName, lastName: orNull(lastName) }))(splitName(client.name)),
+            phoneNumber: orNull(client.phoneNumber),
             email: orNull(client.email),
+            ...(client.dni.trim() ? { dniType: client.dniType, dni: client.dni.trim() } : {}),
+            address: orNull(client.address),
+            postalCode: orNull(client.postalCode),
+            city: orNull(client.city),
           },
         }),
     ...(isKnown(device)
@@ -343,9 +374,12 @@ export function stepOf(field: string): number {
 }
 
 /** «Lucía F.»: the chip the next steps show for the chosen client. */
-export function shortName(c: { firstName: string; lastName: string | null; phoneNumber?: string | null }): string {
-  const first = c.firstName.trim();
-  const initial = c.lastName?.trim().charAt(0);
+export function shortName(
+  c: { firstName: string; lastName: string | null; phoneNumber?: string | null } | NewClient,
+): string {
+  const { firstName, lastName } = "name" in c ? splitName(c.name) : c;
+  const first = firstName.trim();
+  const initial = lastName?.trim().charAt(0);
   if (!first) return c.phoneNumber?.trim() ?? "";
   return initial ? `${first} ${initial.toUpperCase()}.` : first;
 }

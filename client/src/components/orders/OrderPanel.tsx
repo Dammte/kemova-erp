@@ -29,7 +29,6 @@ import {
 } from "./OrderBlocks";
 import styles from "./OrderPanel.module.css";
 
-export { REVEAL_MS } from "./OrderBlocks";
 
 /**
  * Design R3 3.3, a side panel over the list: the main action for the status,

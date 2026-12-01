@@ -7,6 +7,7 @@ interface Row {
   lastVisit: string | null;
   balance: string;
   duplicate: boolean;
+  storeName: string | null;
 }
 interface Page {
   total: number;
@@ -146,9 +147,31 @@ describe('Lista de clientes (GET /api/clients/list)', () => {
     expect((await list(sa, '?q=645 908')).rows.map((r) => r.firstName)).toEqual(
       ['Iván'],
     );
+    // Also the same document stored as «12345678-z».
     expect(
-      (await list(sa, '?q=12345678Z')).rows.map((r) => r.firstName),
-    ).toEqual(['Iván']);
+      (await list(sa, '?q=12345678Z')).rows.map((r) => r.firstName).sort(),
+    ).toEqual(['Ivan', 'Iván']);
+  });
+
+  it('finds a client whatever the case, accents, punctuation, order or a typo', async () => {
+    const names = async (q: string) =>
+      (await list(sa, `?q=${encodeURIComponent(q)}`)).rows.map(
+        (r) => r.firstName,
+      );
+    for (const q of ['LUCIA FERNANDEZ', 'fernández lucía', 'Fernandez, Lucia.'])
+      expect(await names(q)).toEqual(['Lucía']);
+    // A document written with or without its dash and letter case.
+    expect((await names('12345678-z')).sort()).toEqual(['Ivan', 'Iván']);
+    // Nobody spelt like that: the closest names.
+    expect((await names('Lusia Fernandes'))[0]).toBe('Lucía');
+    expect(await names('ivn')).toContain('Iván');
+    expect(await names('Zacarías Wenceslao')).toEqual([]);
+    // The search Nueva orden uses behaves the same.
+    const search = await t
+      .http()
+      .get('/api/clients/search?q=fernandes%20lusia')
+      .set('Cookie', sa);
+    expect(search.body[0]?.firstName).toBe('Lucía');
   });
 
   it('keeps a store to its own clients, orders and duplicates', async () => {
@@ -167,6 +190,23 @@ describe('Lista de clientes (GET /api/clients/list)', () => {
     expect(
       (await list(sa)).rows.find((r) => r.id === own.clientId)?.duplicate,
     ).toBe(true);
+  });
+
+  it('tells the partner which store registered each client', async () => {
+    const own = await intake(vc, { firstName: 'Nerea' });
+    const workshops = await intake(sa, { firstName: 'Olga' });
+    const [main] = await t.db.query<{ name: string }[]>(
+      `SELECT name FROM stores WHERE "isMain"`,
+    );
+    const rows = (await list(sa)).rows;
+    expect(rows.find((r) => r.id === own.clientId)?.storeName).toBe(
+      'Villarcayo',
+    );
+    expect(rows.find((r) => r.id === workshops.clientId)?.storeName).toBe(
+      main.name,
+    );
+    // A store's list is all its own: it gets no store name.
+    expect((await list(vc)).rows.every((r) => r.storeName === null)).toBe(true);
   });
 
   it('lists archived clients apart and pages by 50', async () => {
