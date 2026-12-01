@@ -145,15 +145,23 @@ describe("OrderList", () => {
     row.getByText("Urgente");
     row.getByText(/^129,00\s€$/);
     row.getByText("Debe 90,00 €");
-    row.getByLabelText("40 días en taller");
+    expect(row.getByLabelText("40 días en taller").textContent).toBe("40 días");
     row.getByText("01/10");
     // The last notice is not a column any more (Daniel, 2026-12-01).
     expect(screen.queryByRole("columnheader", { name: "Último aviso" })).toBeNull();
     within(second).getByText("sin recoger");
     within(second).getByText("Garantía de MP-0098");
     expect(row.queryByText(/Garantía de/)).toBeNull();
-    within(second).getByLabelText("8 días sin recoger");
+    expect(within(second).getByLabelText("8 días sin recoger").textContent).toBe("8 d");
     expect(within(second).queryByText(/Debe/)).toBeNull();
+  });
+
+  it("writes the priority only when it is not the default «Media» (design R4)", async () => {
+    respond({ ...PAGE, rows: [{ ...PAGE.rows[0], priority: "medium", days: 1 }] });
+    await show();
+    const row = within(screen.getAllByRole("row")[1]);
+    expect(row.queryByText("Media")).toBeNull();
+    expect(row.getByLabelText("1 día en taller").textContent).toBe("1 día");
   });
 
   it("opens the order's panel when a row is clicked, keeping the list", async () => {

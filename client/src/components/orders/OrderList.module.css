@@ -172,10 +172,20 @@
 .row:hover td {
   background: var(--k-bg);
 }
-/* The order open in the side panel. */
+/*
+ * Design R4: three row states that do not look alike. Hover is neutral grey,
+ * a ticked row a faint tint, and the order open in the side panel the soft
+ * accent with a 3 px bar at its left and its number in bold.
+ */
 .rowOpen td,
 .rowOpen:hover td {
   background: var(--k-accent-subtle);
+}
+.rowOpen td:first-child {
+  box-shadow: inset 3px 0 0 var(--k-accent);
+}
+.rowOpen .codeLink {
+  font-weight: 700;
 }
 
 .client > span,
@@ -206,8 +216,6 @@
   font: var(--k-text-code);
   color: var(--k-text);
   text-decoration: none;
-  border-left: 3px solid transparent;
-  padding-left: var(--k-space-2);
 }
 .codeLink:hover {
   text-decoration: underline;
@@ -217,27 +225,18 @@
   box-shadow: var(--k-focus-ring);
 }
 
-/* Priority: text in the column; on tablet only the colour of the number's edge. */
+/* Priority: in words under the number; «Media», the default, is not written. */
 .priority {
   font-weight: 500;
 }
 .p_urgent {
   color: var(--k-danger);
-  border-left-color: var(--k-danger);
 }
 .p_high {
   color: var(--k-warning);
-  border-left-color: var(--k-warning);
 }
-.p_medium,
 .p_low {
   color: var(--k-text-muted);
-}
-.codeLink.p_urgent,
-.codeLink.p_high,
-.codeLink.p_medium,
-.codeLink.p_low {
-  color: var(--k-text);
 }
 
 .more {
@@ -277,11 +276,9 @@
 .danger {
   color: var(--k-danger);
 }
+/* «9 d sin recoger» on one line, in the colour of its days. */
 .uncollected {
-  flex-basis: 100%;
-  text-align: right;
-  font: var(--k-text-xs);
-  color: var(--k-text-muted);
+  white-space: nowrap;
 }
 
 .pager {
@@ -350,8 +347,8 @@
   height: 18px;
   cursor: pointer;
 }
-.rowPicked td {
-  background: var(--k-accent-subtle);
+.rowPicked:not(.rowOpen) td {
+  background: color-mix(in srgb, var(--k-accent-subtle) 50%, var(--k-surface));
 }
 .bulkBar {
   position: sticky;
@@ -392,9 +389,14 @@
   .table tbody {
     display: block;
   }
+  /*
+   * Design R4: a card of four lines. Number, priority and days; the client;
+   * the device and fault; the status chip and what is owed.
+   */
   .row {
     display: grid;
-    grid-template-columns: 1fr auto;
+    grid-template-columns: 1fr auto auto;
+    align-items: center;
     gap: var(--k-space-1) var(--k-space-3);
     margin-bottom: var(--k-space-2);
     padding: var(--k-space-3);
@@ -402,13 +404,23 @@
     border-radius: var(--k-radius-lg);
     background: var(--k-surface);
   }
-  .row td {
+  .rowOpen {
+    border: 1.5px solid var(--k-accent);
+    background: var(--k-accent-subtle);
+  }
+  .row td,
+  .rowOpen td,
+  .rowOpen:hover td,
+  .rowPicked:not(.rowOpen) td {
     display: block;
     padding: 0;
     border: 0;
+    background: none;
+    box-shadow: none;
   }
   .kbd,
-  .pick {
+  .row td.pick,
+  .row .entry {
     display: none;
   }
   .row:hover td {
@@ -416,28 +428,52 @@
   }
   .code {
     grid-column: 1;
+    grid-row: 1;
   }
-  .payment {
+  .row .code > .priority,
+  .row .code > .warranty {
+    display: inline;
+    margin-left: var(--k-space-2);
+  }
+  .daysCell {
     grid-column: 2;
     grid-row: 1;
+  }
+  .row td.rowActions {
+    grid-column: 3;
+    grid-row: 1;
+    width: auto;
+  }
+  .client,
+  .device {
+    grid-column: 1 / -1;
+  }
+  .client > .strong {
+    font: 600 15px/20px var(--k-font-sans);
+  }
+  .client > .muted {
+    display: none;
+  }
+  /* «iPhone 13 · Pantalla rota» on one line. */
+  .device > span {
+    display: inline;
+    color: var(--k-text-muted);
+    font-weight: 400;
+  }
+  .device > span + span::before {
+    content: " · ";
+  }
+  .status {
+    grid-column: 1;
+    margin-top: var(--k-space-1);
+  }
+  .payment {
+    grid-column: 2 / -1;
+    margin-top: var(--k-space-1);
     text-align: right;
   }
   .payButton > span:first-child {
     display: none;
-  }
-  .device,
-  .client {
-    grid-column: 1 / -1;
-  }
-  .status {
-    grid-column: 1;
-  }
-  .daysCell {
-    grid-column: 2;
-  }
-  .row td.rowActions {
-    grid-column: 1 / -1;
-    justify-self: end;
   }
   .pager {
     border: 0;
@@ -550,7 +586,6 @@
 }
 .code > .priority {
   display: block;
-  padding-left: calc(var(--k-space-2) + 3px);
   font: var(--k-text-xs);
   font-weight: 500;
 }

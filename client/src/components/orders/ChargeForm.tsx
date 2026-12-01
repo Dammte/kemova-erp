@@ -9,6 +9,7 @@ import styles from "./OrderPanel.module.css";
 export const METHODS = [
   ["cash", "Efectivo"],
   ["card", "Tarjeta"],
+  ["bizum", "Bizum"],
   ["transfer", "Transferencia"],
   ["other", "Otro"],
 ] as const;

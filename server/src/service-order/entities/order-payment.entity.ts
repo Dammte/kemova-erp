@@ -43,7 +43,7 @@ export enum PaymentOrigin {
 @Check('CHK_order_payments_kind', `"kind" IN ('charge', 'refund')`)
 @Check(
   'CHK_order_payments_method',
-  `"method" IN ('cash', 'card', 'transfer', 'other', 'credit')`,
+  `"method" IN ('cash', 'card', 'transfer', 'other', 'credit', 'bizum')`,
 )
 @Check(
   'CHK_order_payments_origin',

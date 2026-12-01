@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { SegmentedControl, SelectCards, SelectTiles } from "./Choice";
+import { SegmentedControl, SelectCards, SelectChips, SelectTiles } from "./Choice";
 
 const OPTIONS = [
   { value: "a", label: "Uno" },
@@ -34,5 +34,14 @@ describe("Choice (design R4)", () => {
     render(<SelectTiles label="Tipo" options={OPTIONS} value="a" onChange={() => {}} />);
     const check = screen.getByText("Uno").closest("label")?.querySelector("[aria-hidden] svg");
     expect(check).toBeTruthy();
+  });
+
+  it("ticks several chips as real checkboxes", () => {
+    const onToggle = vi.fn();
+    render(<SelectChips label="Síntomas" options={OPTIONS} values={["b"]} onToggle={onToggle} />);
+    expect(screen.getByRole("group", { name: "Síntomas" })).toBeTruthy();
+    expect((screen.getByRole("checkbox", { name: "Dos" }) as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Uno" }));
+    expect(onToggle).toHaveBeenCalledWith("a");
   });
 });

@@ -68,7 +68,7 @@ describe("IntakeForm", () => {
     expect(details.open).toBe(false);
     expect(details.textContent).toContain("estado físico, accesorios y observaciones");
     // Priority is out of «Más detalles», on the fault, and starts at «Media».
-    const priority = screen.getByRole("radiogroup", { name: "Prioridad" });
+    const priority = screen.getByRole("group", { name: "Prioridad" });
     expect(details.contains(priority)).toBe(false);
     expect(within(priority).getByLabelText("Media")).toHaveProperty("checked", true);
   });
