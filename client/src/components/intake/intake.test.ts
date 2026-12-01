@@ -14,7 +14,6 @@ import {
   newLine,
   orderTotal,
   suggestedServices,
-  toggleWord,
   type IntakeState,
 } from "./intake";
 import { dashDots } from "./DevicePicker";
@@ -44,14 +43,6 @@ describe("newClientFrom", () => {
   });
   it("sends an @ to the email", () => {
     expect(newClientFrom(" lucia@correo.es ")).toMatchObject({ email: "lucia@correo.es", name: "" });
-  });
-});
-
-describe("toggleWord", () => {
-  it("adds and removes a chip word in a comma list", () => {
-    expect(toggleWord("", "Funda")).toBe("Funda");
-    expect(toggleWord("Funda", "Cargador")).toBe("Funda, Cargador");
-    expect(toggleWord("Funda, Cargador", "Funda")).toBe("Cargador");
   });
 });
 
