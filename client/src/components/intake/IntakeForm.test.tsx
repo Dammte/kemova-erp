@@ -118,7 +118,7 @@ describe("IntakeForm", () => {
     await search("lucía");
     fireEvent.click(screen.getByRole("button", { name: /Lucía Fernández/ }));
     await act(async () => {});
-    fireEvent.click(screen.getByRole("button", { name: /Apple iPhone 13/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /Apple iPhone 13/ }));
     fireEvent.click(screen.getByLabelText("Batería"));
     fireEvent.click(screen.getByRole("button", { name: "Funda" }));
 
@@ -171,7 +171,7 @@ describe("IntakeForm", () => {
     await search("lucía");
     fireEvent.click(screen.getByRole("button", { name: /Lucía Fernández/ }));
     await act(async () => {});
-    fireEvent.click(screen.getByRole("button", { name: /Apple iPhone 13/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /Apple iPhone 13/ }));
     fireEvent.click(screen.getByLabelText("Pantalla"));
     await act(async () => {
       fireEvent.click(create());
@@ -207,7 +207,7 @@ describe("IntakeForm", () => {
     await search("lucía");
     fireEvent.click(screen.getByRole("button", { name: /Lucía Fernández/ }));
     await act(async () => {});
-    fireEvent.click(screen.getByRole("button", { name: /Apple iPhone 13/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /Apple iPhone 13/ }));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(RATES_DELAY_MS);
     });
@@ -235,7 +235,7 @@ describe("IntakeForm", () => {
     await search("lucía");
     fireEvent.click(screen.getByRole("button", { name: /Lucía Fernández/ }));
     await act(async () => {});
-    fireEvent.click(screen.getByRole("button", { name: /Apple iPhone 13/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /Apple iPhone 13/ }));
     fireEvent.click(screen.getByLabelText("Pantalla"));
 
     // The row to write a service is always there.
@@ -308,7 +308,7 @@ describe("IntakeForm", () => {
     await search("lucía");
     fireEvent.click(screen.getByRole("button", { name: /Lucía Fernández/ }));
     await act(async () => {});
-    fireEvent.click(screen.getByRole("button", { name: /Apple iPhone 13/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /Apple iPhone 13/ }));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(500);
     });
@@ -342,7 +342,7 @@ describe("IntakeForm", () => {
       await search("lucía");
       fireEvent.click(screen.getByRole("button", { name: /Lucía Fernández/ }));
       await act(async () => {});
-      fireEvent.click(screen.getByRole("button", { name: /Apple iPhone 13/ }));
+      fireEvent.click(screen.getByRole("radio", { name: /Apple iPhone 13/ }));
       await act(async () => {
         await vi.advanceTimersByTimeAsync(500);
       });
@@ -426,7 +426,7 @@ describe("IntakeForm", () => {
     });
     render(<IntakeForm />);
     await act(async () => {});
-    expect(screen.getByRole("button", { name: /Apple iPhone 13/ })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: /Apple iPhone 13/ })).toBeTruthy();
     window.history.replaceState(null, "", "/");
   });
 
