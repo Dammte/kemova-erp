@@ -49,7 +49,7 @@ const PAYMENTS: OrderPayment[] = [
 ];
 const STORE: ReceiptStore = {
   id: "s1",
-  name: "Kenova Medina de Pomar",
+  name: "Kemova Medina de Pomar",
   city: "Medina de Pomar",
   address: "C/ Mayor 1",
   phone: "947 000 000",
@@ -98,7 +98,7 @@ describe("Receipt", () => {
     expect(text).toContain("NIF 12345678Z");
     expect(text).toContain("El cliente renuncia al presupuesto previo.");
     expect(text).not.toContain("Presupuesto válido");
-    expect(text).not.toContain("Por Kenova");
+    expect(text).not.toContain("Por Kemova");
   });
 });
 

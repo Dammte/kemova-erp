@@ -128,7 +128,7 @@ export function quoteWhatsappText(q: Pick<QuoteDetail, "code" | "clientName" | "
   const eur = new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" }).format(Number(q.total));
   return (
     `Hola ${firstName(q.clientName)}, te enviamos el presupuesto ${q.code} para tu ${q.model}: ${eur}. ` +
-    `Válido hasta el ${formatDay(q.validUntil)}. Responde «Acepto» para empezar la reparación.\nKenova`
+    `Válido hasta el ${formatDay(q.validUntil)}. Responde «Acepto» para empezar la reparación.\nKemova`
   );
 }
 

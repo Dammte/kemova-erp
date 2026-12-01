@@ -94,7 +94,7 @@ export default function Topbar() {
     <header className={styles.topbar}>
       {/* Phones have no side bar, so the brand moves up here. */}
       <span className={styles.brand} aria-hidden>
-        Kenova
+        Kemova
       </span>
       <button
         type="button"

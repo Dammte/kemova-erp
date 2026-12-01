@@ -50,7 +50,7 @@ describe('productionEnvProblems', () => {
         ...complete,
         EMAIL_PROVIDER: 'resend',
         RESEND_API_KEY: 're_x',
-        EMAIL_FROM: 'Kenova <no-reply@kenova.test>',
+        EMAIL_FROM: 'Kemova <no-reply@kenova.test>',
         APP_URL: 'https://app.kenova.test',
       }),
     ).toEqual([]);

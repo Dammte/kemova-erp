@@ -76,7 +76,7 @@ export function ShipmentSheet({ id }: { id: string }) {
         >
           <header className={styles.head}>
             <div>
-              <p className={styles.brand}>Kenova</p>
+              <p className={styles.brand}>Kemova</p>
               <h1 className={styles.title}>Hoja de envío</h1>
             </div>
             <div className={styles.headRight}>

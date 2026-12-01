@@ -12,7 +12,7 @@ vi.mock("next/navigation", () => ({ usePathname: () => pathname }));
 
 const base: SessionUser = {
   id: "u1",
-  email: "ana@kenova.es",
+  email: "ana@kemova.es",
   fullName: "Ana Rojo",
   role: "SUPER_ADMIN",
   storeId: null,

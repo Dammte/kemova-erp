@@ -497,7 +497,7 @@ function Review({
         <thead>
           <tr>
             <th>Línea de la factura</th>
-            <th>En Kenova</th>
+            <th>En Kemova</th>
             <th>Cant.</th>
             <th>Coste ud.</th>
             <th aria-label="Ignorar" />

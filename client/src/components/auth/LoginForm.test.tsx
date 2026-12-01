@@ -35,7 +35,7 @@ describe("LoginForm", () => {
     const button = screen.getByRole("button", { name: "Entrar" });
     expect(button.hasAttribute("disabled")).toBe(true);
     expect(screen.getByText("Escribe tu email o tu usuario.")).toBeTruthy();
-    fill("ana@kenova.es", "");
+    fill("ana@kemova.es", "");
     expect(screen.getByText("Escribe tu contraseña.")).toBeTruthy();
   });
 
@@ -60,7 +60,7 @@ describe("LoginForm", () => {
 
   it("a wrong password gets a neutral message and clears the field", async () => {
     render(<LoginForm next={null} />);
-    fill("ana@kenova.es", "mala");
+    fill("ana@kemova.es", "mala");
     fireEvent.click(screen.getByRole("button", { name: "Entrar" }));
     expect((await screen.findByRole("alert")).textContent).toMatch(
       /^El usuario o la contraseña no son correctos/,
@@ -93,14 +93,14 @@ describe("LoginForm", () => {
     );
     render(<LoginForm next="/clients" navigate={navigate} />);
     expect(await screen.findByText("¿Olvidaste tu contraseña?")).toBeTruthy();
-    fill("ana@kenova.es", "buena");
+    fill("ana@kemova.es", "buena");
     fireEvent.click(screen.getByRole("button", { name: "Entrar" }));
     await waitFor(() => expect(navigate).toHaveBeenCalledWith("/clients"));
 
     fetchMock.mockImplementation(() =>
       reply(200, { user: { mustChangePassword: true } }),
     );
-    fill("ana@kenova.es", "temporal");
+    fill("ana@kemova.es", "temporal");
     fireEvent.click(screen.getByRole("button", { name: "Entrar" }));
     await waitFor(() =>
       expect(navigate).toHaveBeenLastCalledWith("/cuenta/contrasena"),

@@ -114,7 +114,7 @@ function Stores() {
                       <span className={styles.prefix}>{s.prefix}</span>
                     </span>
                     <span className={styles.sub}>
-                      {s.isMain ? "Taller de Kenova" : "Tienda aliada · punto de recepción"}
+                      {s.isMain ? "Taller de Kemova" : "Tienda aliada · punto de recepción"}
                       {!s.isActive && " · desactivada"}
                     </span>
                     <span className={styles.sub}>

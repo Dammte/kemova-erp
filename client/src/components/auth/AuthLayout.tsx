@@ -10,12 +10,12 @@ interface Props {
   children: ReactNode;
 }
 
-/** Design 3.7: the Kenova brand over one card, for every access screen. */
+/** Design 3.7: the Kemova brand over one card, for every access screen. */
 export function AuthLayout({ title, lead, children }: Props) {
   return (
     <main className={styles.page}>
       <div className={styles.column}>
-        <div className={styles.brand}>Kenova</div>
+        <div className={styles.brand}>Kemova</div>
         <AuthCard title={title} lead={lead}>
           {children}
         </AuthCard>

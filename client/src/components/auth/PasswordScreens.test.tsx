@@ -24,12 +24,12 @@ const type = (label: string, value: string) =>
 describe("ForgotPasswordForm", () => {
   it("answers the same whether or not the email has an account", async () => {
     render(<ForgotPasswordForm />);
-    type("Email", "ana@kenova.es");
+    type("Email", "ana@kemova.es");
     fireEvent.click(screen.getByRole("button", { name: "Enviar enlace" }));
     expect((await screen.findByRole("status")).textContent).toMatch(
-      /^Si ese email tiene cuenta en Kenova/,
+      /^Si ese email tiene cuenta en Kemova/,
     );
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ email: "ana@kenova.es" });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ email: "ana@kemova.es" });
   });
 });
 

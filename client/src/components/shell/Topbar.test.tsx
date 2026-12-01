@@ -17,7 +17,7 @@ vi.mock("next/navigation", () => ({
 
 const base: SessionUser = {
   id: "u1",
-  email: "ana@kenova.es",
+  email: "ana@kemova.es",
   fullName: "Ana Rojo",
   role: "SUPER_ADMIN",
   storeId: null,
@@ -64,7 +64,7 @@ describe("Topbar", () => {
     expect(screen.queryByText("Cerrar sesión")).toBeNull();
     fireEvent.click(userButton());
     expect(userButton().getAttribute("aria-expanded")).toBe("true");
-    expect(screen.getByText("ana@kenova.es")).toBeTruthy();
+    expect(screen.getByText("ana@kemova.es")).toBeTruthy();
     expect(
       screen.getByRole("link", { name: "Cambiar contraseña" }).getAttribute("href"),
     ).toBe("/cuenta/contrasena");
