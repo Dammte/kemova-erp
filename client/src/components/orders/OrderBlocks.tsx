@@ -23,7 +23,7 @@ import {
 import { FAULT_LABEL } from "./orderList";
 import type { OrderNotice } from "@/components/notices/notices";
 import { NoticeForm } from "./NoticeForm";
-import { ChargeForm } from "./ChargeForm";
+import { ChargeForm, type Charged } from "./ChargeForm";
 import { RefundForm, refundable } from "./RefundForm";
 import { OrderNotes } from "./OrderNotes";
 import styles from "./OrderPanel.module.css";
@@ -377,12 +377,15 @@ export function PaymentsBlock({
   money,
   onMoney,
   onChanged,
+  onCharged,
 }: {
   order: OrderDetail;
   payments: OrderPayment[];
   money: MoneyStep;
   onMoney: (step: MoneyStep) => void;
   onChanged: () => void;
+  /** A charge was saved; the payment dialog shows it instead of closing the form. */
+  onCharged?: (charged: Charged) => void;
 }) {
   const { user } = useAuth();
   const pending = Number(order.balance ?? 0);
@@ -417,9 +420,10 @@ export function PaymentsBlock({
           orderId={order.id}
           pending={pending}
           onCancel={() => onMoney("idle")}
-          onDone={() => {
+          onDone={(charged) => {
             onMoney("idle");
             onChanged();
+            onCharged?.(charged);
           }}
         />
       ) : money === "refund" ? (

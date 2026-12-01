@@ -1,11 +1,47 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import { CheckCircle2, Printer } from "lucide-react";
 import { Button } from "@/components/ui";
-import { MoneyTotals, PaymentsBlock, useOrder, type MoneyStep } from "./OrderBlocks";
+import { formatEur } from "@/lib/format";
+import { PaymentsBlock, useOrder, type MoneyStep } from "./OrderBlocks";
+import { METHODS, type Charged } from "./ChargeForm";
 import { ListDialog } from "./ListDialog";
+import type { OrderDetail } from "./orderDetail";
 import type { OrderRow } from "./orderList";
 import styles from "./OrderList.module.css";
+
+const METHOD_NAME = Object.fromEntries(METHODS) as Record<Charged["method"], string>;
+
+/**
+ * Design R4: what is pending leads, large, with a bar of what is already
+ * charged; the total and the charged amount are its context.
+ */
+function Pending({ order }: { order: OrderDetail }) {
+  const total = Number(order.totalPrice ?? 0);
+  const paid = Number(order.amountPaid ?? 0);
+  const share = total > 0 ? Math.min(100, Math.round((paid / total) * 100)) : 0;
+  return (
+    <div className={styles.pending}>
+      <span className={styles.pendingLabel}>Pendiente</span>
+      <strong className={styles.pendingAmount}>{formatEur(order.balance)}</strong>
+      <div
+        className={styles.paidBar}
+        role="progressbar"
+        aria-label="Cobrado"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={share}
+      >
+        <span style={{ width: `${share}%` }} />
+      </div>
+      <span className={styles.pendingContext}>
+        Cobrado {formatEur(paid)} · {share} % · Total {formatEur(total)}
+      </span>
+    </div>
+  );
+}
 
 /**
  * Daniel, 2026-12-01: the money of one order straight from the list, like
@@ -25,6 +61,8 @@ export function PaymentDialog({
   const { data, error, retry } = useOrder(row.id);
   // Something owed: the charge form is what the click was for.
   const [money, setMoney] = useState<MoneyStep>(row.balance > 0 ? "charge" : "idle");
+  // Design R4: after a charge the same window says what was charged.
+  const [charged, setCharged] = useState<Charged | null>(null);
 
   return (
     <ListDialog
@@ -41,9 +79,28 @@ export function PaymentDialog({
         </p>
       ) : !data ? (
         <p className={styles.dialogSub}>Cargando la orden…</p>
+      ) : charged ? (
+        <div className={styles.charged} role="status">
+          <CheckCircle2 size={32} aria-hidden className={styles.chargedIcon} />
+          <p className={styles.chargedTitle}>
+            Cobrados {formatEur(charged.amount)} · {METHOD_NAME[charged.method]}
+          </p>
+          <p className={styles.pendingContext}>
+            Total {formatEur(data.order.totalPrice)} · cobrado {formatEur(data.order.amountPaid)} · pendiente{" "}
+            {formatEur(data.order.balance)}
+          </p>
+          <p className={styles.chargedActions}>
+            <Link className={styles.textLink} href={`/ordenes/${row.id}/resguardo`} target="_blank">
+              <Printer size={16} aria-hidden /> Imprimir resguardo
+            </Link>
+            <Button variant="primary" onClick={onClose} autoFocus>
+              Hecho
+            </Button>
+          </p>
+        </div>
       ) : (
         <>
-          <MoneyTotals order={data.order} />
+          <Pending order={data.order} />
           <PaymentsBlock
             order={data.order}
             payments={data.payments}
@@ -53,6 +110,7 @@ export function PaymentDialog({
               retry();
               onChanged();
             }}
+            onCharged={setCharged}
           />
         </>
       )}
