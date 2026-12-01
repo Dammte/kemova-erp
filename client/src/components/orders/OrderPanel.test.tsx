@@ -615,7 +615,7 @@ describe("OrderPanel part orders", () => {
     });
     render(<OrderPanel id="o1" code="MP-0142" fullHref="/serviceOrders/o1" onClose={onClose} onChanged={onChanged} />);
     await act(async () => {});
-    more();
+    // A button on the panel, not inside «⋯» (Daniel, 2026-12-01).
     fireEvent.click(screen.getByRole("button", { name: "Pedir pieza…" }));
     await act(async () => {});
     const create = () => screen.getByRole("button", { name: "Crear pedido y pasar a Pendiente de piezas" });
@@ -641,7 +641,6 @@ describe("OrderPanel part orders", () => {
       "/api/part-orders": new Response(JSON.stringify(LINE), { status: 201 }),
     });
     await open();
-    more();
     fireEvent.click(screen.getByRole("button", { name: "Pedir pieza…" }));
     await act(async () => {});
     fireEvent.change(screen.getByLabelText("Pieza que falta"), { target: { value: "Flex home iPad 9" } });
@@ -663,7 +662,6 @@ describe("OrderPanel part orders", () => {
     await act(async () => {});
     screen.getByText(/RecambiosNorte · llegaba 30\/10 · retrasada/);
     expect(screen.queryByRole("button", { name: "Pieza recibida" })).toBeNull();
-    more();
     screen.getByRole("button", { name: "Pedir otra pieza…" });
 
     fetchMock.mockImplementation(async (url: string) => {
