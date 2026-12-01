@@ -26,6 +26,7 @@ import { Toast } from "@/components/feedback/Toast";
 import OrderPanel from "./OrderPanel";
 import { QUICK_STATUSES, StatusMenu } from "./StatusMenu";
 import { FinishDialog } from "./FinishDialog";
+import { RowMenu } from "./RowMenu";
 import { finishBlocked } from "./orderDetail";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { shipmentFromOrders } from "@/components/shipments/shipments";
@@ -384,6 +385,9 @@ export default function OrderList() {
                 <th scope="col" className={styles.wide}>
                   Último aviso
                 </th>
+                <th scope="col" className={styles.rowActions}>
+                  <span className={styles.srOnly}>Acciones</span>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -564,6 +568,9 @@ function Row({
       </td>
       <td className={`${styles.wide} ${styles.notice}`}>
         <LastNotice row={row} />
+      </td>
+      <td className={styles.rowActions}>
+        <RowMenu id={row.id} code={row.code} href={orderHref(row.id)} />
       </td>
     </tr>
   );
