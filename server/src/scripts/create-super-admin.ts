@@ -1,7 +1,7 @@
 /**
  * Creates (or re-enables with a new temporary password) a SUPER_ADMIN account.
  *
- *   npm run user:create-super-admin -- --email ana@kenova.es --username ana --name "Ana Pérez"
+ *   npm run user:create-super-admin -- --email ana@kemova.es --username ana --name "Ana Pérez"
  *
  * Prints a random temporary password once. The user must change it at first login.
  * Run it against the database in DATABASE_URL / DB_* (never commit that value).

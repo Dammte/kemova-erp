@@ -1,4 +1,4 @@
-# 2InSide / Kenova · API (NestJS)
+# 2InSide / Kemova · API (NestJS)
 
 API del ERP interno. NestJS 11 + TypeORM 0.3 + PostgreSQL.
 
@@ -89,7 +89,7 @@ El plan gratuito de Render bloquea SMTP, así que el envío va por la API HTTP d
 1. En Resend, verifica tu dominio (registros DNS SPF/DKIM) y crea una API key.
    Sin dominio verificado Resend solo envía a tu propio email.
 2. En Render: `EMAIL_PROVIDER=resend`, `RESEND_API_KEY`, `EMAIL_FROM`
-   (p. ej. `Kenova <no-reply@tudominio.com>`) y `APP_URL` (URL https del frontend).
+   (p. ej. `Kemova <no-reply@tudominio.com>`) y `APP_URL` (URL https del frontend).
    La app no arranca si falta alguna.
 
 Comportamiento: respuesta idéntica exista o no la cuenta; enlace de un solo uso,

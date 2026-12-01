@@ -25,7 +25,7 @@ export function SessionsCard() {
   return (
     <AuthCard
       title="Sesiones abiertas"
-      lead="Tu sesión sigue abierta mientras uses Kenova en las últimas 24 horas, hasta un máximo de 30 días. Si te la dejaste abierta en otro equipo, ciérrala aquí; también se cerrará en este."
+      lead="Tu sesión sigue abierta mientras uses Kemova en las últimas 24 horas, hasta un máximo de 30 días. Si te la dejaste abierta en otro equipo, ciérrala aquí; también se cerrará en este."
       className={styles.inline}
     >
       <div className={styles.form}>

@@ -48,7 +48,7 @@ describe('Store settings: printouts, till and warranty', () => {
 
   it('saves the settings and rejects impossible ones', async () => {
     const ok = await patchStore(mainId, {
-      legalName: ' Kenova Reparaciones SL ',
+      legalName: ' Kemova Reparaciones SL ',
       taxId: 'b12345674',
       cashOpensAt: '09:30',
       cashClosesAt: '20:30',
@@ -57,7 +57,7 @@ describe('Store settings: printouts, till and warranty', () => {
     });
     expect(ok.status).toBe(200);
     expect(ok.body).toMatchObject({
-      legalName: 'Kenova Reparaciones SL',
+      legalName: 'Kemova Reparaciones SL',
       taxId: 'B12345674',
       cashOpensAt: '09:30:00',
       cashClosesAt: '20:30:00',

@@ -23,8 +23,6 @@ export interface OrderRow {
   uncollected: boolean;
   /** Code of the delivered order this one is a warranty claim of. */
   warrantyOf?: string | null;
-  /** When the client was last sent a notice about this order. */
-  lastNoticeAt?: string | null;
   /** Where a partner store's device is; null for the workshop's own orders. */
   location?: OrderLocation | null;
 }
@@ -145,13 +143,6 @@ export function queryString({ tab, q, view, page }: ListQuery, api = false): str
   if (view) params.set(api ? "view" : "vista", view);
   if (page > 1) params.set("page", String(page));
   return params.toString();
-}
-
-/** «Último aviso»: when the client was last told, in words. */
-export function noticeAgo(at: string, now = Date.now()): string {
-  const days = Math.floor((now - new Date(at).getTime()) / 86_400_000);
-  if (days <= 0) return "Avisado hoy";
-  return days === 1 ? "Avisado hace 1 día" : `Avisado hace ${days} días`;
 }
 
 /** Days in the shop: amber from 7, red from 30, as in design 1.4. */

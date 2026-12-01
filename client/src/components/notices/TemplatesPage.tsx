@@ -139,7 +139,7 @@ export function TemplatesPage() {
               key={`${storeId}:${open.trigger}:${open.body}`}
               template={open}
               storeId={storeId}
-              storeName={store?.name ?? "Kenova"}
+              storeName={store?.name ?? "Kemova"}
               isPartner={isPartner}
               otherStores={stores.length - 1}
               onSaved={() => setReload((n) => n + 1)}

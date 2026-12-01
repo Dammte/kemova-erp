@@ -18,7 +18,7 @@ const geistMono = localFont({
   weight: "100 900",
 });
 
-// Kenova design system fonts. They only set variables, so the current screens
+// Kemova design system fonts. They only set variables, so the current screens
 // keep their look until each one is redone.
 const plexSans = localFont({
   variable: "--k-font-plex-sans",
@@ -44,8 +44,8 @@ const bricolage = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "2InSide",
-  description: "Web to 2InSide",
+  title: "Kemova",
+  description: "Kemova · gestión de reparaciones",
 };
 
 export default function RootLayout({

@@ -15,7 +15,7 @@ import { User } from '../../users/entities/user.entity';
 import { Supplier } from './supplier.entity';
 
 /**
- * Where an order stands for Kenova (not for the supplier):
+ * Where an order stands for Kemova (not for the supplier):
  * - PENDIENTE: bought, waiting for the parcel;
  * - RECIBIDO: checked and into stock;
  * - DESCARTADO: will not be received (cancelled, returned…);

@@ -221,7 +221,7 @@ export function Settlement({
   if (!partner) {
     return (
       <p className={styles.sub}>
-        Pendiente de liquidar: {formatEur(due)} a entregar a Kenova.
+        Pendiente de liquidar: {formatEur(due)} a entregar a Kemova.
       </p>
     );
   }

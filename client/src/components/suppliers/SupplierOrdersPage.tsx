@@ -461,8 +461,8 @@ function OrderCard({ id, onClose, onChanged }: CardProps) {
       )}
 
       {!received && (
-        <section className={styles.section} aria-label="Estado para Kenova">
-          <h3 className={styles.subTitle}>Estado para Kenova</h3>
+        <section className={styles.section} aria-label="Estado para Kemova">
+          <h3 className={styles.subTitle}>Estado para Kemova</h3>
           <p className={styles.muted}>
             {order.state === "PENDIENTE"
               ? "Esperando el paquete. Cuando llegue, pulsa «Revisar y recibir»: compruebas el paquete, das el visto bueno y entonces sube el stock."

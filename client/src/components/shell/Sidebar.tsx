@@ -90,7 +90,7 @@ export default function Sidebar() {
       data-collapsed={collapsed ? "" : undefined}
       aria-label="Menú principal"
     >
-      <div className={styles.brand}>{collapsed ? "K" : "Kenova"}</div>
+      <div className={styles.brand}>{collapsed ? "K" : "Kemova"}</div>
 
       <Link
         href="/ordenes/nueva"

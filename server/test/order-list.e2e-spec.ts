@@ -14,7 +14,6 @@ interface Row {
   balance: number;
   days: number | null;
   uncollected: boolean;
-  lastNoticeAt: string | null;
 }
 interface List {
   rows: Row[];
@@ -145,7 +144,8 @@ describe('Order list', () => {
     expect(body.counts).toMatchObject({
       open: 4,
       all: 5,
-      pendiente_cliente: 3,
+      en_progreso: 3,
+      pendiente_cliente: 0,
       finalizado: 1,
       entregado: 1,
       cancelado: 0,
@@ -215,11 +215,6 @@ describe('Order list', () => {
     expect(sent.status).toBe(201);
     const after = (await list()).body;
     expect(after.views.to_notify).toBe(0);
-    const row = after.rows.find((r) => r.code === finished.code);
-    expect(row?.lastNoticeAt).not.toBeNull();
-    expect(
-      after.rows.find((r) => r.code === urgent.code)?.lastNoticeAt,
-    ).toBeNull();
 
     // Not collected after 15 days.
     await t.db.query(
