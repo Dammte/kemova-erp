@@ -13,13 +13,13 @@ import {
   weekDayState,
   weekExportRows,
   weekLabel,
-  type CashMethod,
+  CASH_METHODS,
   type CashWeek,
 } from "./cash";
 import { CashExportBar } from "./CashExportBar";
 import styles from "./Cash.module.css";
 
-const METHODS: CashMethod[] = ["cash", "card", "transfer", "other"];
+const METHODS = CASH_METHODS;
 
 /**
  * Design 3.2 «Semana»: Monday to Sunday, one row per cash day. Choosing a

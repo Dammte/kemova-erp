@@ -106,7 +106,7 @@ export interface OrderPayment {
   id: string;
   kind: "charge" | "refund";
   amount: string;
-  method: "cash" | "card" | "transfer" | "other" | "credit";
+  method: "cash" | "card" | "bizum" | "transfer" | "other" | "credit";
   note: string | null;
   createdAt: string;
   createdBy: { id: string; fullName: string } | null;
@@ -139,6 +139,7 @@ export const DEVICE_TYPE_LABEL: Record<string, string> = {
 export const METHOD_LABEL: Record<OrderPayment["method"], string> = {
   cash: "Efectivo",
   card: "Tarjeta",
+  bizum: "Bizum",
   transfer: "Transferencia",
   other: "Otro",
   credit: "Saldo a favor",

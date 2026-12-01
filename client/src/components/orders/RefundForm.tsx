@@ -28,6 +28,7 @@ export function refundable(payments: OrderPayment[]): Refundable[] {
 const BY: Record<OrderPayment["method"], string> = {
   cash: "en efectivo",
   card: "por tarjeta",
+  bizum: "por Bizum",
   transfer: "por transferencia",
   other: "por otro medio",
   credit: "al saldo a favor",

@@ -37,6 +37,7 @@ const DAY: CashDay = {
   byMethod: {
     cash: { amount: "15.00", count: 2 },
     card: { amount: "129.00", count: 1 },
+    bizum: { amount: "0.00", count: 0 },
     transfer: { amount: "0.00", count: 0 },
     other: { amount: "0.00", count: 0 },
   },
@@ -89,7 +90,7 @@ const DAY: CashDay = {
   ],
 };
 
-const zero = { cash: "0.00", card: "0.00", transfer: "0.00", other: "0.00" };
+const zero = { cash: "0.00", card: "0.00", bizum: "0.00", transfer: "0.00", other: "0.00" };
 const WEEK: CashWeek = {
   store: DAY.store,
   from: "2026-10-26",
@@ -101,7 +102,7 @@ const WEEK: CashWeek = {
     { date: "2026-10-29", status: "closed", byMethod: zero, total: "0.00", manual: "0.00", movements: 0, counted: false, received: 3, delivered: 2 },
     { date: "2026-10-30", status: "open", byMethod: { ...zero, transfer: "50.00" }, total: "50.00", manual: "0.00", movements: 1, counted: false, received: 0, delivered: 1 },
   ],
-  byMethod: { cash: "15.00", card: "129.00", transfer: "50.00", other: "0.00" },
+  byMethod: { cash: "15.00", card: "129.00", bizum: "0.00", transfer: "50.00", other: "0.00" },
   total: "194.00",
   manual: "-12.50",
   received: 6,
@@ -261,8 +262,8 @@ describe("Imprimir y exportar", () => {
   it("builds the week's sheet with a row per day and the week", () => {
     const rows = weekExportRows(WEEK);
     expect(rows).toHaveLength(WEEK.days.length + 2);
-    expect(rows[1]).toEqual(["26/10/2026", 35, 129, 0, 0, 164, 0, "Cerrado · con recuento"]);
-    expect(rows.at(-1)).toEqual(["Semana", 15, 129, 50, 0, 194, -12.5, ""]);
+    expect(rows[1]).toEqual(["26/10/2026", 35, 129, 0, 0, 0, 164, 0, "Cerrado · con recuento"]);
+    expect(rows.at(-1)).toEqual(["Semana", 15, 129, 0, 50, 0, 194, -12.5, ""]);
   });
 
   it("names the files after the store, the day or week and the filter", () => {

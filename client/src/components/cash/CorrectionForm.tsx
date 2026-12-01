@@ -10,11 +10,12 @@ import {
   lineTime,
   type CashDay,
   type CashLine,
+  CASH_METHODS,
   type CashMethod,
 } from "./cash";
 import styles from "./Cash.module.css";
 
-const METHODS: CashMethod[] = ["cash", "card", "transfer", "other"];
+const METHODS = CASH_METHODS;
 
 /**
  * Design 3.2 «Corregir un día cerrado» (partners only): the method of a

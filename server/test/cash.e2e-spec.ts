@@ -126,6 +126,7 @@ describe('Movimientos de dinero (GET /api/cash/day)', () => {
   it('adds up a day per method, net of refunds, and the expected cash', async () => {
     await pay({ kind: 'charge', amount: 35, method: 'cash' });
     await pay({ kind: 'charge', amount: 129, method: 'card' });
+    await pay({ kind: 'charge', amount: 12, method: 'bizum' });
     await pay({
       kind: 'refund',
       amount: 20,
@@ -145,10 +146,11 @@ describe('Movimientos de dinero (GET /api/cash/day)', () => {
     expect(d.byMethod).toEqual({
       cash: { amount: '15.00', count: 2 },
       card: { amount: '129.00', count: 1 },
+      bizum: { amount: '12.00', count: 1 },
       transfer: { amount: '0.00', count: 0 },
       other: { amount: '0.00', count: 0 },
     });
-    expect(d.total).toBe('144.00');
+    expect(d.total).toBe('156.00');
     expect(d.cash).toEqual({
       float: '100.00',
       charges: '35.00',
@@ -159,6 +161,7 @@ describe('Movimientos de dinero (GET /api/cash/day)', () => {
     // All share one time here, so the order is not checked.
     expect(d.movements.map((m) => m.amount).sort()).toEqual([
       '-20.00',
+      '12.00',
       '129.00',
       '35.00',
     ]);
@@ -205,7 +208,7 @@ describe('Movimientos de dinero (GET /api/cash/day)', () => {
     // A partner sees the main store by default and any store on request.
     expect((await day(sa)).store.id).not.toBe(vcStore);
     expect((await day(sa, `?storeId=${vcStore}&date=2026-10-29`)).total).toBe(
-      '144.00',
+      '156.00',
     );
   });
 

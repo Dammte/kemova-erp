@@ -22,7 +22,13 @@ import { CashCount } from './entities/cash-count.entity';
 import { CashMovement as CashMovementEntity } from './entities/cash-movement.entity';
 
 const TZ = 'Europe/Madrid';
-export const CASH_METHODS = ['cash', 'card', 'transfer', 'other'] as const;
+export const CASH_METHODS = [
+  'cash',
+  'card',
+  'bizum',
+  'transfer',
+  'other',
+] as const;
 export type CashMethod = (typeof CASH_METHODS)[number];
 
 /**

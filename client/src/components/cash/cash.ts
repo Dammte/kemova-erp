@@ -1,7 +1,9 @@
 import { formatEur } from "@/lib/format";
 
 /** GET /api/cash/day (design 3.2). */
-export type CashMethod = "cash" | "card" | "transfer" | "other";
+export type CashMethod = "cash" | "card" | "bizum" | "transfer" | "other";
+/** The tills of a cash day, in the order the screens show them. */
+export const CASH_METHODS: CashMethod[] = ["cash", "card", "bizum", "transfer", "other"];
 export interface CashLine {
   id: string;
   kind: "charge" | "refund" | "in" | "out";
@@ -55,6 +57,7 @@ export interface CashWeek {
 export const METHOD_LABEL: Record<CashMethod, string> = {
   cash: "Efectivo",
   card: "Tarjeta",
+  bizum: "Bizum",
   transfer: "Transferencia",
   other: "Otro",
 };
@@ -157,7 +160,7 @@ export function cashFileName(storeName: string, from: string, kind: "day" | "wee
  * as the tiles on screen do).
  */
 export function dayExportRows(day: CashDay, filter: Filter): (string | number)[][] {
-  const methods: CashMethod[] = ["cash", "card", "transfer", "other"];
+  const methods = CASH_METHODS;
   const rows: (string | number)[][] = [
     ["Hora", "Tipo", "Orden", "Cliente", "Nota", "Forma", "Usuario", "Importe (€)"],
     ...day.movements
@@ -185,7 +188,7 @@ export function dayExportRows(day: CashDay, filter: Filter): (string | number)[]
 
 /** The week's sheet: one row per cash day, then the week. */
 export function weekExportRows(week: CashWeek): (string | number)[][] {
-  const methods: CashMethod[] = ["cash", "card", "transfer", "other"];
+  const methods = CASH_METHODS;
   return [
     ["Día", ...methods.map((m) => `${METHOD_LABEL[m]} (€)`), "Total cobrado (€)", "Entradas y salidas (€)", "Estado"],
     ...week.days.map((d) => [

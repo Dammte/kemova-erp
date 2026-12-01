@@ -21,7 +21,7 @@ import {
   shiftDate,
   type CashDay,
   type CashLine,
-  type CashMethod,
+  CASH_METHODS,
   type Filter,
 } from "./cash";
 import { CashExportBar } from "./CashExportBar";
@@ -35,7 +35,7 @@ interface StoreOption {
   isActive?: boolean;
 }
 
-const METHODS: CashMethod[] = ["cash", "card", "transfer", "other"];
+const METHODS = CASH_METHODS;
 const FILTERS: { id: Filter; label: string }[] = [
   { id: "all", label: "Todos" },
   { id: "charge", label: "Cobros" },
