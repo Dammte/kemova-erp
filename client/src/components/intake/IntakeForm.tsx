@@ -1,9 +1,22 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
-import { Check } from "lucide-react";
+import {
+  BatteryLow,
+  Camera,
+  Check,
+  CircleEllipsis,
+  Droplet,
+  Gauge,
+  Mic,
+  PlugZap,
+  Power,
+  Smartphone,
+  WifiOff,
+  type LucideIcon,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui";
+import { Button, SegmentedControl, SelectChips } from "@/components/ui";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import { formatEur } from "@/lib/format";
 import { FAULT_LABEL } from "@/components/orders/orderList";
@@ -39,6 +52,29 @@ import {
   type QuoteForIntake,
 } from "./intake";
 import styles from "./Intake.module.css";
+
+/** Design R4: an 18 px icon beside each symptom. */
+const FAULT_ICON: Record<string, LucideIcon> = {
+  broken_screen: Smartphone,
+  battery: BatteryLow,
+  charging: PlugZap,
+  not_turning_on: Power,
+  liquid_damage: Droplet,
+  signal: WifiOff,
+  audio: Mic,
+  camera: Camera,
+  slow_performance: Gauge,
+  other: CircleEllipsis,
+};
+const FAULT_OPTIONS = FAULTS.map((f) => {
+  const Icon = FAULT_ICON[f] ?? CircleEllipsis;
+  return { value: f, label: FAULT_LABEL[f] ?? f, icon: <Icon size={18} aria-hidden /> };
+});
+const PRIORITY_OPTIONS = PRIORITIES.map(([value, label]) => ({
+  value,
+  label,
+  tone: value === "urgent" ? ("danger" as const) : undefined,
+}));
 
 const START: IntakeState = {
   client: null,
@@ -358,14 +394,13 @@ export function IntakeForm() {
           </Block>
 
           <Block n={3} title="Avería" field="faults" done={done.faults} hidden={step !== 2}>
-            <div className={styles.chips}>
-              {FAULTS.map((f) => (
-                <label key={f} className={styles.chip}>
-                  <input type="checkbox" checked={s.faults.includes(f)} onChange={() => toggleFault(f)} />
-                  {FAULT_LABEL[f]}
-                </label>
-              ))}
-            </div>
+            <SelectChips
+              label="Síntomas"
+              labelNote="· puedes marcar varios"
+              options={FAULT_OPTIONS}
+              values={s.faults}
+              onToggle={toggleFault}
+            />
             <label className={styles.group}>
               <span className={styles.label}>
                 Lo que cuenta el cliente{" "}
@@ -388,19 +423,13 @@ export function IntakeForm() {
               />
             </label>
             {/* Daniel, 2026-12-01: used on every order, so out of «Más detalles»; Media unless changed. */}
-            <div className={styles.group}>
-              <span className={styles.label} id="intake-priority">
-                Prioridad
-              </span>
-              <div className={styles.chips} role="radiogroup" aria-labelledby="intake-priority">
-                {PRIORITIES.map(([p, label]) => (
-                  <label key={p} className={styles.chip}>
-                    <input type="radio" name="priority" checked={s.priority === p} onChange={() => set({ priority: p })} />
-                    {label}
-                  </label>
-                ))}
-              </div>
-            </div>
+            <SegmentedControl
+              label="Prioridad"
+              name="priority"
+              options={PRIORITY_OPTIONS}
+              value={s.priority}
+              onChange={(priority) => set({ priority })}
+            />
           </Block>
 
           <Block n={4} title="Servicios y precio" done={done.services} hidden={step !== 3}>
