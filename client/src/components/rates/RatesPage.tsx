@@ -21,6 +21,7 @@ import {
   type RateRow,
 } from "./rates";
 import { RateEditor } from "./RateEditor";
+import { RatesTabs } from "./RatesTabs";
 import styles from "./Rates.module.css";
 
 const CHOICE_LABEL: Record<Choice, string> = { both: "Ambas", compatible: "Compatible", original: "Original" };
@@ -297,6 +298,7 @@ export function RatesPage() {
   return (
     <div className={styles.page}>
       <h1 className={styles.title}>Tarifas</h1>
+      <RatesTabs current="matriz" />
 
       <div className={styles.toolbar}>
         <div className={styles.searchBox}>

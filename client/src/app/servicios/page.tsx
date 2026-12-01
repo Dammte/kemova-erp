@@ -1,11 +1,13 @@
-import { Suspense } from "react";
-import { ServicesPage } from "@/components/services/ServicesPage";
+import { redirect } from "next/navigation";
 
-// The list reads its filters and the open service from the address.
-export default function ServicesRoute() {
-  return (
-    <Suspense>
-      <ServicesPage />
-    </Suspense>
-  );
+type Search = Promise<Record<string, string | string[] | undefined>>;
+
+/** «Servicios» is now the «Lista» view of Tarifas; old links keep their filters. */
+export default async function ServicesRoute({ searchParams }: { searchParams: Search }) {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(await searchParams)) {
+    if (typeof value === "string") query.set(key, value);
+  }
+  query.set("vista", "lista");
+  redirect(`/tarifas?${query}`);
 }

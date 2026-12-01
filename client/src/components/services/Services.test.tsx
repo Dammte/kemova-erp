@@ -10,7 +10,7 @@ const replace = vi.fn((url: string) => {
 });
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace }),
-  usePathname: () => "/servicios",
+  usePathname: () => "/tarifas",
   useSearchParams: () => params,
 }));
 let role: "SUPER_ADMIN" | "STORE_ADMIN" = "SUPER_ADMIN";
@@ -113,11 +113,14 @@ describe("ServicesPage", () => {
     within(screen.getByRole("row", { name: /iPhone 8/ })).getByText("No disponible");
     within(screen.getByRole("row", { name: /Galaxy A54/ })).getByText("Galaxy A54 · Compatible");
     screen.getByText("4 servicios");
+    // It is the «Lista» view of Tarifas.
+    screen.getByRole("heading", { name: "Tarifas" });
+    expect(screen.getByRole("link", { name: "Lista" }).getAttribute("aria-current")).toBe("page");
     fireEvent.click(screen.getByRole("button", { name: "Pantallas 2" }));
-    expect(replace).toHaveBeenLastCalledWith("/servicios?categoria=Pantallas", { scroll: false });
+    expect(replace).toHaveBeenLastCalledWith("/tarifas?categoria=Pantallas", { scroll: false });
     fireEvent.click(screen.getByRole("checkbox", { name: "Ocultar no disponibles" }));
     // The address is not re-read here, so each change starts from the first one.
-    expect(replace).toHaveBeenLastCalledWith("/servicios?ocultar=1", { scroll: false });
+    expect(replace).toHaveBeenLastCalledWith("/tarifas?ocultar=1", { scroll: false });
 
     fireEvent.change(screen.getByRole("searchbox", { name: "Buscar servicio" }), { target: { value: "bateria" } });
     screen.getByText("1 servicio de 4");
@@ -145,7 +148,7 @@ describe("ServicesPage", () => {
       RequestInit,
     ];
     expect([url, JSON.parse(init.body as string)]).toEqual(["/api/services/s4", { price: 45 }]);
-    expect(replace).toHaveBeenLastCalledWith("/servicios?servicio=s4", { scroll: false });
+    expect(replace).toHaveBeenLastCalledWith("/tarifas?servicio=s4", { scroll: false });
   });
 });
 

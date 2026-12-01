@@ -14,7 +14,6 @@ import {
   Truck,
   UserCog,
   Users,
-  Wrench,
   type LucideIcon,
 } from "lucide-react";
 import type { Role } from "@/components/auth/AuthProvider";
@@ -38,7 +37,6 @@ const RATES: NavItem = { label: "Tarifas", href: "/tarifas", icon: Tags };
 const CLIENTS: NavItem = { label: "Clientes", href: "/clientes", icon: Users };
 const MONEY: NavItem = { label: "Dinero", href: "/dinero", icon: Coins };
 const INVENTORY: NavItem = { label: "Inventario", href: "/inventario", icon: Package };
-const SERVICES: NavItem = { label: "Servicios", href: "/servicios", icon: Wrench };
 const TEMPLATES: NavItem = { label: "Plantillas", href: "/plantillas", icon: MessageSquareText };
 const USERS: NavItem = { label: "Usuarios", href: "/usuarios", icon: UserCog };
 const SHIPMENTS: NavItem = { label: "Envíos", href: "/envios", icon: Truck };
@@ -59,7 +57,7 @@ export function navFor(role: Role, shipments = false): NavSections {
   if (role === "SUPER_ADMIN") {
     return {
       main: [PANEL, ORDERS, ...ship, QUOTES, RATES, CLIENTS, INVENTORY, SUPPLIERS, MONEY],
-      settings: [SERVICES, CATALOG, TEMPLATES, USERS, STORE, TRASH, BACKUP],
+      settings: [CATALOG, TEMPLATES, USERS, STORE, TRASH, BACKUP],
     };
   }
   return { main: [PANEL, ORDERS, ...ship, QUOTES, RATES, CLIENTS, MONEY], settings: [TEMPLATES] };
@@ -73,7 +71,8 @@ const ALSO_UNDER: Record<string, string[]> = {
   "/ordenes": ["/serviceOrders"],
   "/clientes": ["/clients"],
   "/inventario": ["/inventory"],
-  "/servicios": ["/services"],
+  // «Servicios» became the «Lista» view of Tarifas (Daniel, 2026-12-01).
+  "/tarifas": ["/servicios", "/services"],
   // The suppliers' directory is the other tab of the same section.
   "/proveedores/pedidos": ["/proveedores"],
 };

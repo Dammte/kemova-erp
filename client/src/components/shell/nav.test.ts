@@ -7,7 +7,7 @@ describe("navFor", () => {
   it("the partners see stock and settings", () => {
     const nav = navFor("SUPER_ADMIN", true);
     expect(labels(nav.main)).toEqual(["Panel", "Órdenes", "Envíos", "Presupuestos", "Tarifas", "Clientes", "Inventario", "Proveedores", "Dinero"]);
-    expect(labels(nav.settings)).toEqual(["Servicios", "Catálogo", "Plantillas", "Usuarios", "Tienda", "Papelera", "Copia de seguridad"]);
+    expect(labels(nav.settings)).toEqual(["Catálogo", "Plantillas", "Usuarios", "Tienda", "Papelera", "Copia de seguridad"]);
   });
 
   it("a store sees no stock and only its own notice texts in settings", () => {
@@ -43,6 +43,12 @@ describe("isActive", () => {
     expect(isActive("/ordenes", "/ordenes")).toBe(true);
     expect(isActive("/ordenes", "/serviceOrders/42")).toBe(true);
     expect(isActive("/ordenes", "/services")).toBe(false);
+  });
+
+  it("Tarifas stays lit on the old «Servicios» address", () => {
+    expect(isActive("/tarifas", "/tarifas")).toBe(true);
+    expect(isActive("/tarifas", "/servicios")).toBe(true);
+    expect(isActive("/tarifas", "/services")).toBe(true);
   });
 
   it("Clientes stays lit on the older client screens", () => {
