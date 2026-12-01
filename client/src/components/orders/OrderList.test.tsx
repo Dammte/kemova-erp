@@ -103,6 +103,16 @@ describe("OrderList", () => {
     expect(screen.getByRole("button", { name: /Todas/ }).textContent).toBe("Todas3");
   });
 
+  it("the total and balance open the payment dialog over the list, not the order", async () => {
+    await show();
+    const first = within(screen.getAllByRole("row")[1]);
+    fireEvent.click(first.getByRole("button", { name: "Cobro de MP-0142" }));
+    const dialog = await screen.findByRole("dialog", { name: "Cobro de MP-0142" });
+    expect(dialog).toBeTruthy();
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("shows on each row what the counter needs at a glance", async () => {
     await show();
     const [first, second] = screen.getAllByRole("row").slice(1);

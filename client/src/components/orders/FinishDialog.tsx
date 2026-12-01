@@ -1,16 +1,20 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { createPortal } from "react-dom";
-import { CheckCircle2, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import { FinishForm, type finishPayload } from "./FinishForm";
 import type { OrderRow } from "./orderList";
+import { ListDialog } from "./ListDialog";
 import styles from "./OrderList.module.css";
 
-type Step = { kind: "loading" } | { kind: "form"; work: string } | { kind: "failed" } | { kind: "done" };
+type Step =
+  | { kind: "loading" }
+  | { kind: "form"; work: string }
+  | { kind: "failed" }
+  | { kind: "done" };
 
 /**
  * Design R3 3.2: «Finalizar» straight from the list, without opening the
@@ -35,7 +39,6 @@ export function FinishDialog({
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const dialogRef = useRef<HTMLDivElement>(null);
 
   // The work done may already be written (an order finished, then reopened).
   useEffect(() => {
@@ -63,7 +66,9 @@ export function FinishDialog({
         body: JSON.stringify(payload),
       });
       if (!res.ok) {
-        setProblem(await errorMessage(res, "No se ha podido finalizar la orden."));
+        setProblem(
+          await errorMessage(res, "No se ha podido finalizar la orden."),
+        );
         return;
       }
       setStep({ kind: "done" });
@@ -75,84 +80,66 @@ export function FinishDialog({
     }
   };
 
-  const onKey = (e: KeyboardEvent) => {
-    if (e.key === "Escape") {
-      e.stopPropagation();
-      onClose();
-    }
-    // Ctrl+Intro confirms, as in every dialog of the design.
-    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
-      e.preventDefault();
-      dialogRef.current?.querySelector("form")?.requestSubmit();
-    }
-  };
-
-  const title = step.kind === "done" ? `${row.code} finalizada` : `Finalizar ${row.code}`;
-  return createPortal(
-    <>
-      <div className={styles.backdrop} onClick={onClose} aria-hidden />
-      <div
-        ref={dialogRef}
-        className={styles.dialog}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="finish-title"
-        onKeyDown={onKey}
-      >
-        <header className={styles.dialogHead}>
-          <div>
-            <h2 id="finish-title" className={styles.dialogTitle}>
-              {step.kind === "done" && <CheckCircle2 size={20} aria-hidden className={styles.okIcon} />}
-              {title}
-            </h2>
-            <p className={styles.dialogSub}>
-              {row.clientName}
-              {row.device ? ` · ${row.device}` : ""}
-            </p>
-          </div>
-          <button type="button" className={styles.dialogClose} aria-label="Cerrar" onClick={onClose}>
-            <X size={18} aria-hidden />
-          </button>
-        </header>
-
-        {step.kind === "loading" && <p className={styles.dialogSub}>Cargando la orden…</p>}
-        {step.kind === "failed" && (
-          <p className={styles.dialogError} role="alert">
-            No se ha podido abrir la orden.{" "}
-            <Button variant="ghost" size="sm" onClick={() => setAttempt((n) => n + 1)}>
-              Reintentar
+  const title =
+    step.kind === "done" ? `${row.code} finalizada` : `Finalizar ${row.code}`;
+  return (
+    <ListDialog
+      title={
+        <>
+          {step.kind === "done" && (
+            <CheckCircle2 size={20} aria-hidden className={styles.okIcon} />
+          )}
+          {title}
+        </>
+      }
+      sub={`${row.clientName}${row.device ? ` · ${row.device}` : ""}`}
+      onClose={onClose}
+    >
+      {step.kind === "loading" && (
+        <p className={styles.dialogSub}>Cargando la orden…</p>
+      )}
+      {step.kind === "failed" && (
+        <p className={styles.dialogError} role="alert">
+          No se ha podido abrir la orden.{" "}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setAttempt((n) => n + 1)}
+          >
+            Reintentar
+          </Button>
+        </p>
+      )}
+      {step.kind === "form" && (
+        <FinishForm
+          initialWork={step.work}
+          saving={saving}
+          withParts={user?.role === "SUPER_ADMIN"}
+          onCancel={onClose}
+          onSubmit={(payload) => void finish(payload)}
+        />
+      )}
+      {step.kind === "done" && (
+        <>
+          <p>
+            Ya sale como «Finalizado». Desde la orden puedes avisar al cliente o
+            imprimir.
+          </p>
+          <p className={styles.dialogActions}>
+            <Button variant="primary" autoFocus onClick={onOpen}>
+              Abrir la orden
+            </Button>
+            <Button variant="ghost" onClick={onClose}>
+              Cerrar
             </Button>
           </p>
-        )}
-        {step.kind === "form" && (
-          <FinishForm
-            initialWork={step.work}
-            saving={saving}
-            withParts={user?.role === "SUPER_ADMIN"}
-            onCancel={onClose}
-            onSubmit={(payload) => void finish(payload)}
-          />
-        )}
-        {step.kind === "done" && (
-          <>
-            <p>Ya sale como «Finalizado». Desde la orden puedes avisar al cliente o imprimir.</p>
-            <p className={styles.dialogActions}>
-              <Button variant="primary" autoFocus onClick={onOpen}>
-                Abrir la orden
-              </Button>
-              <Button variant="ghost" onClick={onClose}>
-                Cerrar
-              </Button>
-            </p>
-          </>
-        )}
-        {problem && (
-          <p className={styles.dialogError} role="alert">
-            {problem}
-          </p>
-        )}
-      </div>
-    </>,
-    document.body,
+        </>
+      )}
+      {problem && (
+        <p className={styles.dialogError} role="alert">
+          {problem}
+        </p>
+      )}
+    </ListDialog>
   );
 }

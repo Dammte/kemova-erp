@@ -426,7 +426,7 @@
     grid-row: 1;
     text-align: right;
   }
-  .payment > span:first-child {
+  .payButton > span:first-child {
     display: none;
   }
   .device,
@@ -569,4 +569,27 @@
 }
 .notice {
   white-space: nowrap;
+}
+
+/* Total · saldo opens the payment dialog (Daniel, 2026-12-01). */
+.payButton {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  margin: calc(-1 * var(--k-space-1)) calc(-1 * var(--k-space-2));
+  padding: var(--k-space-1) var(--k-space-2);
+  border: 0;
+  border-radius: var(--k-radius-md);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: right;
+  cursor: pointer;
+}
+.payButton:hover {
+  background: var(--k-subtle);
+}
+.payButton:focus-visible {
+  outline: none;
+  box-shadow: var(--k-focus-ring);
 }
