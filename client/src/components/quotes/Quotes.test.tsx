@@ -142,9 +142,10 @@ describe("QuotesPage", () => {
     expect(within(detail).getByRole("link", { name: /convertir en orden/ }).getAttribute("href")).toBe(
       "/ordenes/nueva?presupuesto=q1",
     );
-    expect(within(detail).getByRole("link", { name: "Imprimir / PDF" }).getAttribute("href")).toBe(
+    expect(within(detail).getByRole("link", { name: "Imprimir" }).getAttribute("href")).toBe(
       "/presupuestos/q1/imprimir",
     );
+    expect(within(detail).getByRole("button", { name: "Descargar PDF" })).toBeTruthy();
     // Only a draft can be edited.
     expect(within(detail).queryByRole("button", { name: "Editar" })).toBeNull();
 

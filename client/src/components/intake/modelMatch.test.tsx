@@ -66,6 +66,36 @@ describe("ModelMatch", () => {
     expect(match.modelLookalike("Apple", "iPhone 14")).toBeNull();
   });
 
+  it("reads brand and model from one field", () => {
+    expect(match.split("")).toEqual({ brand: "", model: "" });
+    expect(match.split(" iPhone  13 ")).toEqual({ brand: "Apple", model: "iPhone 13" });
+    expect(match.split("apple iphone 13")).toEqual({ brand: "Apple", model: "iphone 13" });
+    expect(match.split("Samsung Galaxy S99")).toEqual({ brand: "Samsung", model: "Galaxy S99" });
+    // A line the catalogue does not have yet still tells the brand.
+    expect(match.split("iphone 17 pro")).toEqual({ brand: "Apple", model: "iphone 17 pro" });
+    expect(match.split("Redmi Note 13")).toEqual({ brand: "Xiaomi", model: "Redmi Note 13" });
+    expect(match.split("pixel 8")).toEqual({ brand: "Google", model: "pixel 8" });
+    expect(match.split("3310")).toEqual({ brand: "", model: "3310" });
+  });
+
+  it("suggests full names holding every word, the closest first", () => {
+    expect(match.suggest("13")).toEqual(["Apple iPhone 13"]);
+    expect(match.suggest("apple ip")).toEqual(["Apple iPad 9", "Apple iPhone 13"]);
+    // A model no longer in use is not offered.
+    expect(match.suggest("iphone 8")).toEqual([]);
+    expect(match.suggest("  ")).toEqual([]);
+  });
+
+  it("offers the catalogue's name for a look-alike or a slip", () => {
+    expect(match.correction("iphone 13")).toBe("Apple iPhone 13");
+    expect(match.correction("iPhone 13")).toBeNull();
+    expect(match.correction("Apple iPhone 13")).toBeNull();
+    expect(match.correction("galaxy s2e")).toBe("Samsung Galaxy S23");
+    expect(match.correction("iphone 12")).toBe("Apple iPhone 13");
+    expect(match.correction("nokia 3310")).toBeNull();
+    expect(match.correction("ipd")).toBeNull();
+  });
+
   it("proposes the model's device type", () => {
     expect(match.typeOf("Apple", "ipad 9")).toBe("tablet");
     expect(match.typeOf("Samsung", "Galaxy S23")).toBeNull();
@@ -95,25 +125,47 @@ describe("DevicePicker with the catalogue", () => {
     vi.unstubAllGlobals();
   });
 
-  it("picks the type of a known model and offers its spelling", async () => {
-    let device: NewDevice = { ...EMPTY_DEVICE, brand: "Apple" };
+  const mount = async (start: NewDevice) => {
+    let device = start;
     const onChange = vi.fn((d) => (device = d));
-    const { rerender } = render(
-      <DevicePicker clientId={null} value={device} onChange={onChange} />,
-    );
+    const view = render(<DevicePicker clientId={null} value={device} onChange={onChange} />);
     await act(async () => {});
-    fireEvent.change(screen.getByLabelText(/^Modelo/), {
-      target: { value: "ipad 9" },
-    });
+    const type = (label: RegExp, text: string) => {
+      fireEvent.change(screen.getByLabelText(label), { target: { value: text } });
+      view.rerender(<DevicePicker clientId={null} value={device} onChange={onChange} />);
+    };
+    return { onChange, type, get: () => device };
+  };
+
+  it("reads the brand from the model, with its type and spelling", async () => {
+    const { onChange, type, get } = await mount(EMPTY_DEVICE);
+    expect(screen.queryByLabelText(/^Marca/)).toBeNull();
+    type(/^Modelo/, "ipad 9");
     expect(onChange).toHaveBeenLastCalledWith(
-      expect.objectContaining({ model: "ipad 9", type: "tablet" }),
+      expect.objectContaining({ brand: "Apple", model: "ipad 9", type: "tablet" }),
     );
-    rerender(
-      <DevicePicker clientId={null} value={device} onChange={onChange} />,
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Usar «iPad 9»" }));
-    expect(onChange).toHaveBeenLastCalledWith(
-      expect.objectContaining({ model: "iPad 9" }),
-    );
+    screen.getByText(/Marca: Apple/);
+    fireEvent.click(screen.getByRole("button", { name: "Usar «Apple iPad 9»" }));
+    expect(get()).toMatchObject({ brand: "Apple", model: "iPad 9" });
+  });
+
+  it("asks for the brand only when the model does not tell it", async () => {
+    const { type, get } = await mount(EMPTY_DEVICE);
+    type(/^Modelo/, "3310");
+    expect(get()).toMatchObject({ brand: "", model: "3310" });
+    type(/^Marca/, "Nokia");
+    expect(get()).toMatchObject({ brand: "Nokia", model: "3310" });
+    // With the brand written by hand, the field keeps only the model.
+    type(/^Modelo/, "3310 4G");
+    expect(get()).toMatchObject({ brand: "Nokia", model: "3310 4G" });
+  });
+
+  it("shows a device set from outside as one name", async () => {
+    await mount({ ...EMPTY_DEVICE, brand: "Apple", model: "iPhone 13" });
+    expect((screen.getByLabelText(/^Modelo/) as HTMLInputElement).value).toBe("Apple iPhone 13");
+    cleanup();
+    await mount({ ...EMPTY_DEVICE, brand: "Nokia", model: "3310" });
+    expect((screen.getByLabelText(/^Modelo/) as HTMLInputElement).value).toBe("3310");
+    expect((screen.getByLabelText(/^Marca/) as HTMLInputElement).value).toBe("Nokia");
   });
 });

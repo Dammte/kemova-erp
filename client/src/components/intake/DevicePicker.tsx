@@ -51,7 +51,10 @@ export function DevicePicker({
   onChange: (device: KnownDevice | NewDevice | null) => void;
 }) {
   const [devices, setDevices] = useState<KnownDevice[]>([]);
-  const [catalog, setCatalog] = useState<{ brands: KnownBrand[]; models: KnownModel[] }>({ brands: [], models: [] });
+  const [catalog, setCatalog] = useState<{ brands: KnownBrand[]; models: KnownModel[]; loaded?: true }>({
+    brands: [],
+    models: [],
+  });
   const listId = useId();
 
   // The catalogue's brands and models, to suggest names and the device type.
@@ -62,7 +65,7 @@ export function DevicePicker({
         .then(async (res) => (res.ok ? ((await res.json()) as T[]) : []))
         .catch(() => [] as T[]);
     Promise.all([read<KnownBrand>(`${API_URL}/brands`), read<KnownModel>(`${API_URL}/models`)]).then(([brands, models]) => {
-      if (live) setCatalog({ brands, models });
+      if (live) setCatalog({ brands, models, loaded: true });
     });
     return () => {
       live = false;
@@ -116,6 +119,27 @@ export function DevicePicker({
     />
   );
 
+  // The «Modelo» field as written; brand and model are read from it.
+  const fresh = value && !isKnown<KnownDevice>(value) ? value : null;
+  const [name, setName] = useState(() => (fresh ? `${fresh.brand} ${fresh.model}`.trim() : ""));
+  // The brand written by hand: the field then holds only the model.
+  const [ownBrand, setOwnBrand] = useState(false);
+  // A device set from outside (a quote, «Otro dispositivo») rewrites the field.
+  useEffect(() => {
+    // The brand is read with the catalogue, so this waits for it.
+    if (!fresh || !catalog.loaded) return;
+    const read = ownBrand ? { brand: fresh.brand, model: name.trim() } : match.split(name);
+    if (read.brand === fresh.brand && read.model === fresh.model) return;
+    const joined = `${fresh.brand} ${fresh.model}`.trim();
+    const again = match.split(joined);
+    // A brand the model does not tell («Nokia 3310» with no Nokia yet) stays apart.
+    const apart = !!fresh.brand && (again.brand !== fresh.brand || again.model !== fresh.model);
+    setOwnBrand(apart);
+    setName(apart ? fresh.model : joined);
+    // Only a change of the device itself matters, not each keystroke's name.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fresh?.brand, fresh?.model, catalog.loaded]);
+
   if (!value || isKnown<KnownDevice>(value)) {
     return (
       <>
@@ -141,8 +165,24 @@ export function DevicePicker({
     }
     onChange(next);
   };
-  const brandHint = match.brandLookalike(value.brand);
-  const modelHint = match.modelLookalike(value.brand, value.model);
+  // One «Modelo» field; the brand is read from it (Daniel, 2026-12-02).
+  const typeName = (t: string) => {
+    setName(t);
+    if (!t.trim()) {
+      setOwnBrand(false);
+      set({ brand: "", model: "" });
+    } else if (ownBrand) set({ model: t.trim() });
+    else set(match.split(t));
+  };
+  const typeBrand = (brand: string) => {
+    // From here on the field holds only the model.
+    if (!ownBrand) setName(value.model);
+    setOwnBrand(true);
+    set({ brand });
+  };
+  const correction = ownBrand ? null : match.correction(name);
+  const brandHint = ownBrand ? match.brandLookalike(value.brand) : null;
+  const askBrand = ownBrand || (!!name.trim() && !value.brand);
   return (
     <>
       {chips}
@@ -150,50 +190,63 @@ export function DevicePicker({
       <div className={styles.grid2}>
         <div>
           <TextField
-            name="device-brand"
-            label="Marca"
-            required
-            list={`${listId}-brands`}
-            value={value.brand}
-            onChange={(e) => set({ brand: e.target.value })}
-          />
-          <datalist id={`${listId}-brands`}>
-            {match.brandNames().map((n) => (
-              <option key={n} value={n} />
-            ))}
-          </datalist>
-          {brandHint && (
-            <p className={styles.muted}>
-              Ya existe «{brandHint}».{" "}
-              <button type="button" className={styles.linkButton} onClick={() => set({ brand: brandHint })}>
-                Usar «{brandHint}»
-              </button>
-            </p>
-          )}
-        </div>
-        <div>
-          <TextField
             name="device-model"
             label="Modelo"
             required
+            placeholder="iPhone 14 Pro, Galaxy A54…"
+            autoComplete="off"
             list={`${listId}-models`}
-            value={value.model}
-            onChange={(e) => set({ model: e.target.value })}
+            value={name}
+            onChange={(e) => typeName(e.target.value)}
           />
           <datalist id={`${listId}-models`}>
-            {match.modelNames(value.brand).map((n) => (
+            {(ownBrand ? match.modelNames(value.brand) : match.suggest(name)).map((n) => (
               <option key={n} value={n} />
             ))}
           </datalist>
-          {modelHint && (
+          {correction && (
             <p className={styles.muted}>
-              Ya existe «{modelHint}».{" "}
-              <button type="button" className={styles.linkButton} onClick={() => set({ model: modelHint })}>
-                Usar «{modelHint}»
+              ¿Es «{correction}»?{" "}
+              <button type="button" className={styles.linkButton} onClick={() => typeName(correction)}>
+                Usar «{correction}»
+              </button>
+            </p>
+          )}
+          {!askBrand && value.brand && (
+            <p className={styles.muted}>
+              Marca: {value.brand}.{" "}
+              <button type="button" className={styles.linkButton} onClick={() => typeBrand(value.brand)}>
+                Cambiar la marca
               </button>
             </p>
           )}
         </div>
+        {askBrand && (
+          <div>
+            <TextField
+              name="device-brand"
+              label="Marca"
+              required
+              hint={ownBrand ? undefined : "No la reconozco por el modelo."}
+              list={`${listId}-brands`}
+              value={value.brand}
+              onChange={(e) => typeBrand(e.target.value)}
+            />
+            <datalist id={`${listId}-brands`}>
+              {match.brandNames().map((n) => (
+                <option key={n} value={n} />
+              ))}
+            </datalist>
+            {brandHint && (
+              <p className={styles.muted}>
+                Ya existe «{brandHint}».{" "}
+                <button type="button" className={styles.linkButton} onClick={() => typeBrand(brandHint)}>
+                  Usar «{brandHint}»
+                </button>
+              </p>
+            )}
+          </div>
+        )}
         <TextField
           label="IMEI / nº de serie · opcional"
           hint="Marca *#06# en el móvil para verlo."

@@ -5,6 +5,7 @@ import { Pencil, Printer } from "lucide-react";
 import { Button } from "@/components/ui";
 import { formatEur } from "@/lib/format";
 import { QuoteActions } from "./QuoteActions";
+import { QuotePdfButton } from "./QuotePdfButton";
 import { QUALITY_LABEL, QUOTE_STATUS_LABEL, formatDay, orderText, validityText, type QuoteDetail } from "./quotes";
 import styles from "./Quotes.module.css";
 
@@ -34,8 +35,9 @@ export function QuoteView({
         </div>
         <div className={styles.headActions}>
           <Link className={styles.textLink} href={`/presupuestos/${quote.id}/imprimir`}>
-            <Printer size={16} aria-hidden /> Imprimir / PDF
+            <Printer size={16} aria-hidden /> Imprimir
           </Link>
+          <QuotePdfButton quote={quote} />
           {quote.status === "draft" && (
             <Button variant="secondary" size="sm" icon={<Pencil size={16} aria-hidden />} onClick={onEdit}>
               Editar

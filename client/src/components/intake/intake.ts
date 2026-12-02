@@ -266,8 +266,9 @@ export function missing(s: IntakeState): { field: string; text: string }[] {
   }
   if (!s.device) out.push({ field: "device", text: "Equipo" });
   else if (!isKnown(s.device)) {
-    if (!s.device.brand.trim()) out.push({ field: "device-brand", text: "Equipo: marca" });
+    // One «Modelo» field: the brand is asked only once a model is written.
     if (!s.device.model.trim()) out.push({ field: "device-model", text: "Equipo: modelo" });
+    else if (!s.device.brand.trim()) out.push({ field: "device-brand", text: "Equipo: marca" });
     if (s.device.unlock === "code" && !s.device.code.trim())
       out.push({ field: "device-code", text: "Desbloqueo: PIN o contraseña" });
     if (s.device.unlock === "pattern" && !PATTERN_RE.test(s.device.pattern))

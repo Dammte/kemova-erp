@@ -59,6 +59,9 @@ describe('Catálogo de modelos (R2 3.8)', () => {
 
   beforeAll(async () => {
     t = await createTestApp();
+    // These tests build their own catalogue, without the seeded models.
+    await t.db.query(`DELETE FROM model`);
+    await t.db.query(`DELETE FROM brand`);
     sa = await t.login(t.superAdmin.email);
     store = await t.login(t.storeAdmin.email);
     clientId = (

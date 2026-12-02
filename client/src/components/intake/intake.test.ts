@@ -52,7 +52,10 @@ describe("missing", () => {
   });
   it("checks the new client's name, phone and the new device's brand and model", () => {
     const s = { ...BASE, client: newClientFrom("61234"), device: EMPTY_DEVICE, faults: ["battery"] };
-    expect(missing(s).map((m) => m.field)).toEqual(["client-name", "client-phone", "device-brand", "device-model"]);
+    expect(missing(s).map((m) => m.field)).toEqual(["client-name", "client-phone", "device-model"]);
+    // The brand is asked once a model is written and it does not tell it.
+    const nokia = { ...s, device: { ...EMPTY_DEVICE, model: "3310" } };
+    expect(missing(nokia).map((m) => m.field)).toEqual(["client-name", "client-phone", "device-brand"]);
   });
   it("is empty with a known client, device and a fault", () => {
     expect(missing({ ...BASE, client: LUCIA, device: IPHONE, faults: ["battery"] })).toEqual([]);
