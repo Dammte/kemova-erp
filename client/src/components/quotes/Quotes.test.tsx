@@ -198,6 +198,7 @@ describe("QuotesPage", () => {
     const post = fetchMock.mock.calls.find((c) => (c[1] as RequestInit | undefined)?.method === "POST");
     expect(post?.[0]).toBe("/api/quotes");
     expect(JSON.parse((post?.[1] as RequestInit).body as string)).toEqual({
+      clientId: null,
       clientName: "Lucía",
       clientPhone: "612 345 678",
       brand: null,
@@ -320,7 +321,7 @@ describe("QuotesPage", () => {
     const ORDER = {
       id: "o7",
       code: "MP-0150",
-      client: { firstName: "Aitor", lastName: "Etxeberria", phoneNumber: "688 450 117" },
+      client: { id: "c7", firstName: "Aitor", lastName: "Etxeberria", phoneNumber: "688 450 117" },
       device: { brand: "Apple", model: "MacBook Air M1" },
       reportedFaults: ["liquid_damage"],
       faultNotes: "Café en el teclado",
@@ -333,7 +334,9 @@ describe("QuotesPage", () => {
     render(<QuotesPage />);
     await act(async () => {});
     const form = screen.getByRole("form", { name: "Presupuesto de la orden MP-0150" });
-    expect((within(form).getByLabelText(/^Nombre/) as HTMLInputElement).value).toBe("Aitor Etxeberria");
+    within(form).getByText("Aitor Etxeberria");
+    // The order's client cannot be swapped from its quote.
+    expect(within(form).queryByRole("button", { name: "Cambiar" })).toBeNull();
     expect((within(form).getByLabelText(/^Modelo/) as HTMLInputElement).value).toBe("MacBook Air M1");
     expect((within(form).getByLabelText("Avería") as HTMLInputElement).value).toContain("Café en el teclado");
     within(form).getByText(/La orden pasa a «Pendiente cliente»/);
@@ -345,7 +348,58 @@ describe("QuotesPage", () => {
     });
     const post = fetchMock.mock.calls.find((c) => (c[1] as RequestInit | undefined)?.method === "POST");
     expect(post?.[0]).toBe("/api/quotes");
-    expect(JSON.parse(String((post?.[1] as RequestInit).body))).toMatchObject({ orderId: "o7", clientName: "Aitor Etxeberria" });
+    const sent = JSON.parse(String((post?.[1] as RequestInit).body));
+    expect(sent).toMatchObject({ orderId: "o7", clientName: "Aitor Etxeberria" });
+    expect(sent).not.toHaveProperty("clientId");
+  });
+
+  it("finds a registered client as in the intake and links it", async () => {
+    vi.useFakeTimers();
+    search = "presupuesto=nuevo";
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.includes("/clients/search"))
+        return json([
+          { id: "c3", firstName: "Marta", lastName: "Sanz", phoneNumber: "611 222 333" },
+          { id: "c4", firstName: "Mario", lastName: null, phoneNumber: null },
+        ]);
+      if (init?.method === "POST") return json({ ...DETAIL, id: "q8", status: "draft" }, 201);
+      return json(LIST);
+    });
+    render(<QuotesPage />);
+    await act(async () => {});
+    const form = screen.getByRole("form", { name: "Nuevo presupuesto" });
+    fireEvent.change(within(form).getByLabelText(/^Buscar cliente/), { target: { value: "mar" } });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(200);
+    });
+    expect(fetchMock.mock.calls.some(([u]) => String(u).includes("/clients/search?q=mar"))).toBe(true);
+
+    // Without a phone, the quote asks for one to be sent.
+    fireEvent.click(within(form).getByRole("option", { name: /Mario/ }).querySelector("button")!);
+    within(form).getByLabelText(/^Teléfono para enviar/);
+    fireEvent.click(within(form).getByRole("button", { name: "Cambiar" }));
+
+    fireEvent.change(within(form).getByLabelText(/^Buscar cliente/), { target: { value: "marta" } });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(200);
+    });
+    fireEvent.click(within(form).getByRole("option", { name: /Marta Sanz/ }).querySelector("button")!);
+    within(form).getByText("Marta Sanz");
+    expect(within(form).queryByLabelText(/^Teléfono para enviar/)).toBeNull();
+    fireEvent.change(within(form).getByLabelText(/^Modelo/), { target: { value: "iPhone 12" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Línea libre" }));
+    fireEvent.change(within(form).getByLabelText("Concepto 1"), { target: { value: "Batería" } });
+    fireEvent.change(within(form).getByLabelText("Importe 1"), { target: { value: "59" } });
+    await act(async () => {
+      fireEvent.submit(form);
+    });
+    const post = fetchMock.mock.calls.find((c) => (c[1] as RequestInit | undefined)?.method === "POST");
+    expect(JSON.parse(String((post?.[1] as RequestInit).body))).toMatchObject({
+      clientId: "c3",
+      clientName: "Marta Sanz",
+      clientPhone: "611 222 333",
+    });
+    vi.useRealTimers();
   });
 
   it("answers a quote made for an order here, not at intake", async () => {
