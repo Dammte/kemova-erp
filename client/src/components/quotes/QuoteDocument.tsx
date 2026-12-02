@@ -24,7 +24,7 @@ export function QuoteDocument({ quote, store }: { quote: QuoteDetail; store: Rec
 
       <div className={styles.title}>
         <p className={styles.kind}>Presupuesto</p>
-        <p className={styles.small}>Uso interno · no es factura</p>
+        <p className={styles.small}>No es una factura</p>
       </div>
 
       <div className={styles.number}>

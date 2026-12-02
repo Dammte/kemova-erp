@@ -3,6 +3,7 @@ import {
   NotFoundException,
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   HttpException,
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
@@ -63,6 +64,13 @@ import {
 } from './order-edits';
 import { DeviceSecretService } from '../devices/device-secret.service';
 import { User, UserRole } from '../users/entities/user.entity';
+
+/** The states a new order may start in. */
+const OPEN_STATUSES: readonly ServiceStatus[] = [
+  ServiceStatus.EN_PROGRESO,
+  ServiceStatus.PENDIENTE_CLIENTE,
+  ServiceStatus.PENDIENTE_PIEZAS,
+];
 
 /** IMEI or serial as typed or scanned: no spaces or dashes, upper case. */
 export function normalizeImei(value: string): string {
@@ -652,6 +660,14 @@ export class ServiceOrderService {
       inventoryIds: _unused,
       ...orderData
     } = createServiceOrderDto;
+    // An order starts open: finishing, delivering or cancelling it goes
+    // through the update, which checks the transition and freezes the
+    // store's commission at delivery.
+    if (orderData.status && !OPEN_STATUSES.includes(orderData.status)) {
+      throw new BadRequestException(
+        'Una orden nueva empieza abierta: en progreso, pendiente del cliente o pendiente de piezas',
+      );
+    }
     if (typedLines?.length && serviceIds?.length) {
       throw new BadRequestException(
         'Indica los servicios de la tarifa o las líneas escritas, no ambos',
@@ -851,6 +867,11 @@ export class ServiceOrderService {
       ...updateData
     } = updateServiceOrderDto;
 
+    if (parts?.length && actor.role !== UserRole.SUPER_ADMIN) {
+      throw new ForbiddenException(
+        'Solo el administrador puede usar piezas del inventario',
+      );
+    }
     const serviceOrder = await this.findOne(id, actor);
     if (
       expectedUpdatedAt &&

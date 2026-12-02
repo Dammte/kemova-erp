@@ -240,6 +240,8 @@ export class QuotesService {
       }
       await this.assertLinks(m, dto, actor);
       const { lines, diagnosticFee, ...fields } = dto;
+      // A quote made for an order is for the order's client.
+      if (quote.orderId) delete fields.clientId;
       for (const [key, value] of Object.entries(fields)) {
         if (value !== undefined) Object.assign(quote, { [key]: value });
       }

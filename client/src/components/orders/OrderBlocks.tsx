@@ -503,7 +503,7 @@ export function NotesBlock({
             Enviar aviso
           </Button>
           {!client.phoneNumber && (
-            <Link href={`/clients/${client.id}`} className={styles.action}>
+            <Link href={`/clientes?cliente=${client.id}`} className={styles.action}>
               Añadir
             </Link>
           )}

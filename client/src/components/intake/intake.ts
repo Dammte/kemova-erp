@@ -137,6 +137,7 @@ export interface IntakeState {
 export interface QuoteForIntake {
   id: string;
   code: string;
+  clientId?: string | null;
   clientName: string;
   clientPhone: string;
   brand: string | null;

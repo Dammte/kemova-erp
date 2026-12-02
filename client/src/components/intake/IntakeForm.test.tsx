@@ -476,6 +476,35 @@ describe("IntakeForm", () => {
     });
     window.history.replaceState(null, "", "/");
   });
+
+  it("takes the client the quote was linked to, without searching by phone", async () => {
+    window.history.replaceState(null, "", "/ordenes/nueva?presupuesto=q2");
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url.endsWith("/quotes/q2"))
+        return json({
+          id: "q2",
+          code: "MP-P0032",
+          clientId: "c1",
+          clientName: "Lucía Fernández",
+          clientPhone: "699 000 000",
+          brand: "Apple",
+          model: "iPhone 13",
+          fault: null,
+          total: "59.00",
+          lines: [{ serviceId: null, description: "Batería", unitPrice: "59.00" }],
+        });
+      if (url.endsWith("/clients/c1")) return json(LUCIA);
+      return json([]);
+    });
+    render(<IntakeForm />);
+    await act(async () => {});
+    const urls = fetchMock.mock.calls.map((c) => String(c[0]));
+    expect(urls).toContain("/api/clients/c1");
+    expect(urls.some((u) => u.includes("/clients/search"))).toBe(false);
+    expect(screen.getAllByText("Lucía Fernández").length).toBeGreaterThan(0);
+    screen.getByRole("button", { name: "Cambiar" });
+    window.history.replaceState(null, "", "/");
+  });
 });
 
 describe("ratesOfModel", () => {

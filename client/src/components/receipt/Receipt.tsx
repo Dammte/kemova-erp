@@ -46,7 +46,7 @@ export function Receipt({
 
       <div className={styles.title}>
         <p className={styles.kind}>{a4 && quote ? "Resguardo de depósito y presupuesto" : "Resguardo de depósito"}</p>
-        <p className={styles.small}>Uso interno · no es factura</p>
+        <p className={styles.small}>No es una factura</p>
       </div>
 
       <div className={styles.number}>

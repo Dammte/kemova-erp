@@ -69,6 +69,28 @@ export class DevicesService {
     return assertDeviceVisible(this.dataSource.manager, id, actor);
   }
 
+  /**
+   * The unlock code is more private than the device: a store reads it only for
+   * a device it has had in an order (or one with no order yet). A client found
+   * by phone at another store does not bring that store's codes along.
+   */
+  async assertSecretVisible(id: string, actor: AuthUser): Promise<void> {
+    await this.assertVisible(id, actor);
+    const storeId = scopedStoreId(actor);
+    if (!storeId) return;
+    const [row] = await this.dataSource.query<{ ok: boolean }[]>(
+      `SELECT NOT EXISTS (
+                SELECT 1 FROM service_orders o
+                 WHERE o."deviceId" = $1 AND o."deletedAt" IS NULL)
+              OR EXISTS (
+                SELECT 1 FROM service_orders o
+                 WHERE o."deviceId" = $1 AND o."storeId" = $2
+                   AND o."deletedAt" IS NULL) AS ok`,
+      [id, storeId],
+    );
+    if (!row?.ok) throw new NotFoundException('Dispositivo no encontrado');
+  }
+
   findAll(actor: AuthUser): Promise<Device[]> {
     const storeId = scopedStoreId(actor);
     if (!storeId) {

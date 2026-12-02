@@ -52,7 +52,9 @@ afterEach(() => {
 
 const body = (method: string) => {
   const call = fetchMock.mock.calls.find(([, i]) => (i as RequestInit | undefined)?.method === method);
-  return call ? [call[0] as string, JSON.parse((call[1] as RequestInit).body as string) as Record<string, unknown>] : null;
+  return call
+    ? ([call[0] as string, JSON.parse((call[1] as RequestInit).body as string)] as [string, Record<string, unknown>])
+    : null;
 };
 
 describe("users logic", () => {

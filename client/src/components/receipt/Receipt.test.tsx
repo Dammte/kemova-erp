@@ -53,6 +53,7 @@ const STORE: ReceiptStore = {
   city: "Medina de Pomar",
   address: "C/ Mayor 1",
   phone: "947 000 000",
+  email: null,
   legalName: null,
   taxId: "B12345678",
   warrantyDays: 90,
@@ -62,7 +63,19 @@ describe("receipt helpers", () => {
   it("leaves out store data that is empty", () => {
     expect(storeLines(STORE, "a4")).toEqual(["NIF B12345678", "C/ Mayor 1 · Tel. 947 000 000"]);
     expect(storeLines({ ...STORE, address: null, phone: null, taxId: null }, "a4")).toEqual([]);
-    expect(storeLines(STORE, "ticket")).toEqual(["C/ Mayor 1 · Tel. 947 000 000"]);
+    expect(storeLines(STORE, "ticket")).toEqual(["NIF B12345678", "C/ Mayor 1", "Tel. 947 000 000"]);
+  });
+  it("names who provides the service and how to reach them on both formats", () => {
+    const full = { ...STORE, legalName: "Ana Ruiz Gil", email: "hola@kemova.es" };
+    expect(storeLines(full, "a4")).toEqual([
+      "Ana Ruiz Gil · NIF B12345678",
+      "C/ Mayor 1 · Tel. 947 000 000 · hola@kemova.es",
+    ]);
+    expect(storeLines(full, "ticket")).toEqual([
+      "Ana Ruiz Gil · NIF B12345678",
+      "C/ Mayor 1",
+      "Tel. 947 000 000 · hola@kemova.es",
+    ]);
   });
   it("adds up the money and names how it was paid", () => {
     expect(receiptMoney(ORDER, PAYMENTS)).toEqual({ total: 149, paid: 59, pending: 90, methods: ["Tarjeta"] });
@@ -79,7 +92,7 @@ describe("Receipt", () => {
     const text = screen.getByRole("article", { name: "Resguardo" }).textContent ?? "";
     expect(text).toContain("MP-0142");
     expect(text).toContain("Resguardo de depósito");
-    expect(text).toContain("Uso interno · no es factura");
+    expect(text).toContain("No es una factura");
     expect(text).toContain("Pantalla");
     expect(text).toMatch(/Anticipo \(tarjeta\)59,00\s€/);
     expect(text).toMatch(/Pendiente90,00\s€/);

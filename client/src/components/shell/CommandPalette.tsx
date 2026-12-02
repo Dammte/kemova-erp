@@ -122,7 +122,7 @@ export default function CommandPalette({ role, onClose }: Props) {
       group: "Clientes",
       label: c.name,
       detail: c.phoneNumber ?? undefined,
-      href: `/clients/${c.id}`,
+      href: `/clientes?cliente=${c.id}`,
       icon: User,
     }));
     return [...actionsFor(role, shipments, query).slice(0, PER_GROUP), ...orders, ...clients];

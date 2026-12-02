@@ -102,7 +102,7 @@ describe("OrderPage", () => {
     aside.getByText("Lucía Fernández");
     // The full page has room for the whole IMEI.
     aside.getByText("IMEI 356789104521337");
-    expect(aside.getByRole("link", { name: "Ficha del cliente" }).getAttribute("href")).toBe("/clients/c1");
+    expect(aside.getByRole("link", { name: "Ficha del cliente" }).getAttribute("href")).toBe("/clientes?cliente=c1");
     expect(aside.getByText("Pendiente").nextSibling?.textContent).toMatch(/^90,00\s€$/);
     screen.getByText("Cambio de pantalla");
     screen.getByLabelText("Nueva nota interna");

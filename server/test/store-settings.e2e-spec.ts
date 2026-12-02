@@ -37,6 +37,7 @@ describe('Store settings: printouts, till and warranty', () => {
     });
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({
+      email: null,
       legalName: null,
       taxId: null,
       cashOpensAt: '09:00:00',
@@ -50,6 +51,7 @@ describe('Store settings: printouts, till and warranty', () => {
     const ok = await patchStore(mainId, {
       legalName: ' Kemova Reparaciones SL ',
       taxId: 'b12345674',
+      email: ' Soporte@Kemova.es ',
       cashOpensAt: '09:30',
       cashClosesAt: '20:30',
       cashFloat: 100,
@@ -59,6 +61,7 @@ describe('Store settings: printouts, till and warranty', () => {
     expect(ok.body).toMatchObject({
       legalName: 'Kemova Reparaciones SL',
       taxId: 'B12345674',
+      email: 'soporte@kemova.es',
       cashOpensAt: '09:30:00',
       cashClosesAt: '20:30:00',
       cashFloat: '100.00',
@@ -79,6 +82,9 @@ describe('Store settings: printouts, till and warranty', () => {
       400,
     );
     expect((await patchStore(mainId, { cashFloat: -1 })).status).toBe(400);
+    expect((await patchStore(mainId, { email: 'soporte@' })).status).toBe(400);
+    const cleared = await patchStore(mainId, { email: '' });
+    expect(cleared.body.email).toBeNull();
     expect((await patchStore(mainId, { warrantyDays: 200 }, main)).status).toBe(
       403,
     );

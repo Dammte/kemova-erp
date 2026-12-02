@@ -83,7 +83,7 @@ describe("CommandPalette", () => {
     );
     fireEvent.keyDown(field(), { key: "Enter" });
     expect(onClose).toHaveBeenCalled();
-    expect(push).toHaveBeenCalledWith("/clients/c1");
+    expect(push).toHaveBeenCalledWith("/clientes?cliente=c1");
   });
 
   it("says plainly when nothing matches", async () => {

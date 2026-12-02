@@ -121,6 +121,20 @@ describe('Quote made from an order', () => {
     expect(o.status).toBe('pendiente_cliente');
     expect(o.quote).toMatchObject({ id: quote.id, status: 'draft' });
     expect((await quoteFor(id)).status).toBe(409); // one quote per order
+
+    // Editing the draft cannot move it to another client.
+    const other = (
+      await send('post', sa, '/api/clients', { firstName: 'Otro' })
+    ).body as { id: string };
+    const edit = await send('patch', sa, `/api/quotes/${quote.id}`, {
+      clientId: other.id,
+      fault: 'Daño por líquido en el teclado',
+    });
+    expect(edit.status).toBe(200);
+    expect(edit.body).toMatchObject({
+      clientId: o.clientId,
+      fault: 'Daño por líquido en el teclado',
+    });
   });
 
   it('on acceptance sends the order back to work at the quoted price', async () => {
