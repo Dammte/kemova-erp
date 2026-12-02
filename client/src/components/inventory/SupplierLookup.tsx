@@ -142,7 +142,7 @@ export function SupplierLookup({ onUse }: Props) {
                   <div>
                     <strong>{p.name}</strong>
                     <span className={styles.muted}>
-                      {[p.ref, p.price === null ? "sin precio" : formatEur(Number(p.price))]
+                      {[p.ref, p.price === null ? "sin precio" : `${formatEur(Number(p.price))} sin IVA`]
                         .filter(Boolean)
                         .join(" · ")}
                       {" · "}

@@ -112,6 +112,7 @@ export class SuppliersService {
             },
           }
         : {}),
+      ...(dto.vatPct !== undefined ? { vatPct: dto.vatPct } : {}),
     };
     const saved = await this.repo.save(found);
     await this.audit.record({

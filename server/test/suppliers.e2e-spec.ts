@@ -247,7 +247,7 @@ describe('Proveedores', () => {
           if (u.searchParams.get('controller') === 'order-detail') {
             return new Response(page('order-detail.html'));
           }
-          if (u.searchParams.get('controller') === 'search') {
+          if (u.pathname === '/jolisearch') {
             return new Response(page('search.html'));
           }
           return new Response('no', { status: 404 });
@@ -280,7 +280,8 @@ describe('Proveedores', () => {
         expect(res.body.sample.lines[0]).toMatchObject({
           ref: 'BT0001',
           quantity: 2,
-          unitPrice: '20.52',
+          // The shop shows 20,52 € with VAT.
+          unitPrice: '16.9587',
         });
         expect(res.body.warnings).toEqual([]);
         // Only reads: the one thing sent is the login form.
@@ -327,19 +328,27 @@ describe('Proveedores', () => {
         expect(res.body.products[0]).toEqual({
           name: 'Pantalla iPhone 13 OLED',
           ref: 'PT0013',
-          price: '89.9',
+          price: '74.2975',
           url: `${BASE}/pantallas/501-pantalla-iphone-13-oled.html`,
           imageUrl: `${BASE}/1201-large_default/pantalla-iphone-13-oled.jpg`,
         });
-        expect(res.body.products).toHaveLength(2);
-        const search = calls.find((c) => c.url.includes('controller=search'));
+        expect(res.body.products).toHaveLength(3);
+        const search = calls.find((c) => c.url.includes('/jolisearch'));
         expect(search).toMatchObject({
           method: 'GET',
-          url: `${BASE}/busqueda?controller=search&s=PT0013`,
+          url: `${BASE}/jolisearch?s=PT0013`,
         });
         expect(
           calls.filter((c) => c.method !== 'GET').map((c) => c.url),
         ).toEqual([`${BASE}/iniciar-sesion?back=history`]);
+        const exact = await t
+          .http()
+          .get(`/api/suppliers/${id}/lookup?ref=pt9001`)
+          .set('Cookie', sa);
+        expect(exact.body.products[0]).toMatchObject({
+          ref: 'PT9001',
+          price: '17.7686',
+        });
 
         const short = await t
           .http()
@@ -389,6 +398,7 @@ describe('Proveedores', () => {
         'SUPPLIER_CONNECTION_UPDATED',
         'SUPPLIER_WEB_TESTED',
         'SUPPLIER_CONNECTION_UPDATED',
+        'SUPPLIER_PRODUCT_LOOKUP',
         'SUPPLIER_PRODUCT_LOOKUP',
         'SUPPLIER_CREDENTIALS_CLEARED',
       ]);

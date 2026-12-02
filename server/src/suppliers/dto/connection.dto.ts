@@ -3,11 +3,14 @@ import { Transform, Type } from 'class-transformer';
 import { load } from 'cheerio';
 import {
   Equals,
+  IsInt,
   IsNotEmpty,
   IsOptional,
   IsString,
   Matches,
+  Max,
   MaxLength,
+  Min,
   Validate,
   ValidateNested,
   ValidatorConstraint,
@@ -230,6 +233,12 @@ export class SupplierConnectionDto {
   @ValidateNested()
   @Type(() => SearchDto)
   search?: SearchDto;
+
+  @IsOptional()
+  @IsInt({ message: 'IVA de los precios: un número entero' })
+  @Min(0, { message: 'IVA de los precios: de 0 a 30' })
+  @Max(30, { message: 'IVA de los precios: de 0 a 30' })
+  vatPct?: number;
 }
 
 export class SupplierCredentialsDto {

@@ -1,13 +1,18 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { AuditService } from '../../audit/audit.service';
 import { SuppliersService } from '../suppliers.service';
-import { PRESTASHOP_DEFAULTS, type SupplierWebConfig } from './web-config';
+import {
+  PRESTASHOP_DEFAULTS,
+  vatOf,
+  type SupplierWebConfig,
+} from './web-config';
 import {
   isLoginPage,
   loginForm,
   readDetail,
   readHistory,
   readSearch,
+  forRef,
   type WebOrder,
   type WebOrderLine,
   type WebProduct,
@@ -43,7 +48,7 @@ export class SupplierSite {
     return readHistory(page.html, page.url, this.config.history);
   }
 
-  /** The shop's search for a reference: a GET, like any page. */
+  /** The shop's search for a reference: a GET, like any page. Exact matches first. */
   async search(ref: string): Promise<WebProduct[]> {
     const path = this.config.detail.productSearchPath;
     if (!path) {
@@ -59,18 +64,26 @@ export class SupplierSite {
         'La sesión en la web del proveedor se ha cerrado. Vuelve a intentarlo.',
       );
     }
-    return readSearch(
+    const products = readSearch(
       page.html,
       page.url,
       this.config.search ?? PRESTASHOP_DEFAULTS.search!,
+      60,
+      vatOf(this.config),
     );
+    return forRef(products, ref);
   }
 
   async lines(externalId: string): Promise<WebOrderLine[]> {
     const page = await this.session.get(
       this.config.detail.path.replace('{id}', encodeURIComponent(externalId)),
     );
-    return readDetail(page.html, page.url, this.config.detail);
+    return readDetail(
+      page.html,
+      page.url,
+      this.config.detail,
+      vatOf(this.config),
+    );
   }
 }
 

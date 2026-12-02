@@ -81,6 +81,7 @@ describe('Migrations on an empty database', () => {
       'WorkshopStatus1766100000000',
       'ModelSeed1766200000000',
       'RatePricing1766300000000',
+      'SupplierSearchPath1766400000000',
     ]);
   });
 

@@ -68,7 +68,17 @@ export interface SupplierWebConfig {
     /** Where the reference is, when the results show it. */
     refSelector: string | null;
   };
+  /**
+   * The VAT % the shop's prices carry, in its search and its orders (0: shown
+   * without VAT). The ERP keeps costs without VAT, as purchase invoices bring
+   * them. Missing: 21 (rphoneb2b shows its prices with VAT, 2026-12-02).
+   */
+  vatPct?: number;
 }
+
+/** The VAT % a connection's prices carry. */
+export const vatOf = (config: Pick<SupplierWebConfig, 'vatPct'>) =>
+  config.vatPct ?? 21;
 
 /**
  * The places of a PrestaShop 1.7 shop («classic» theme), checked against the
@@ -101,7 +111,7 @@ export const PRESTASHOP_DEFAULTS: Omit<SupplierWebConfig, 'baseUrl'> = {
     refSelector: 'td:nth-of-type(1)',
     refPattern: 'Referencia:\\s*(\\S+)',
     productLinkSelector: 'td:nth-of-type(1) a',
-    productSearchPath: '/busqueda?controller=search&s={ref}',
+    productSearchPath: '/jolisearch?s={ref}',
     quantitySelector: 'td:nth-of-type(2)',
     unitPriceSelector: 'td:nth-of-type(3)',
     lineTotalSelector: 'td:nth-of-type(4)',
@@ -112,6 +122,8 @@ export const PRESTASHOP_DEFAULTS: Omit<SupplierWebConfig, 'baseUrl'> = {
     priceSelector: '.price',
     linkSelector: '.product-title a',
     imageSelector: 'img',
-    refSelector: '.product-reference',
+    /** rphoneb2b shows «Referencia: <strong>PT1705</strong>» (2026-12-02). */
+    refSelector: '.pl_reference strong, .product-reference',
   },
+  vatPct: 21,
 };
