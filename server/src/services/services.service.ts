@@ -12,7 +12,7 @@ import { UpdateServiceDto } from './dto/update-service.dto';
 import { foldSql, likeTerms } from '../common/text-search';
 import { PricingSettings } from './entities/pricing-settings.entity';
 import { PricingSettingsDto } from './dto/pricing-settings.dto';
-import { marginOf } from './pricing';
+import { marginOf, partCost } from './pricing';
 
 /** GET /services/pricing: the rule, as numbers. */
 export interface PricingRuleView {
@@ -169,7 +169,7 @@ export class ServicesService implements OnApplicationBootstrap {
 
     return rows.map((s) => {
       const part = withStock ? s.inventory : null;
-      const cost = part?.costPrice != null ? Number(part.costPrice) : null;
+      const cost = part ? partCost(part) : null;
       const units = part ? (part.stock ?? 0) : 0;
       return {
         id: s.id,
@@ -192,9 +192,7 @@ export class ServicesService implements OnApplicationBootstrap {
             }
           : null,
         margin:
-          rule && cost != null && cost > 0
-            ? marginOf(Number(s.price), cost, rule)
-            : null,
+          rule && cost !== null ? marginOf(Number(s.price), cost, rule) : null,
       };
     });
   }

@@ -176,6 +176,28 @@ describe('Price list (tarifas)', () => {
     });
   });
 
+  it("works the margin out from the supplier's price today, when it was read", async () => {
+    await t.db.query(
+      `UPDATE inventory SET "supplierCost" = 15, "supplierCostStatus" = 'OK' WHERE sku = 'BAT-A54-C'`,
+    );
+    // 55 / 1.21 = 45.45; minus today's 15 = 30.45, 67 % of 45.45.
+    expect((await rates('bateria a54'))[0].margin).toEqual({
+      amount: 30.45,
+      pct: 67,
+      low: false,
+    });
+    // A reference to review is not trusted: back to the purchases' 20.
+    await t.db.query(
+      `UPDATE inventory SET "supplierCostStatus" = 'AMBIGUA' WHERE sku = 'BAT-A54-C'`,
+    );
+    expect((await rates('bateria a54'))[0].margin).toMatchObject({
+      amount: 25.45,
+    });
+    await t.db.query(
+      `UPDATE inventory SET "supplierCost" = NULL, "supplierCostStatus" = NULL WHERE sku = 'BAT-A54-C'`,
+    );
+  });
+
   it('keeps the bench time of a rate', async () => {
     const all = (await t.http().get('/api/services').set('Cookie', sa))
       .body as { id: string; name: string }[];

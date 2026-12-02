@@ -224,6 +224,7 @@ describe("RatesPage", () => {
     const form = screen.getByRole("form", { name: "Editar Conector de carga Galaxy A54" });
     const pricing = within(form).getByLabelText("Precio sugerido");
     // 8 × 1.3 × 1.21 = 12.58 → 19.
+    expect(pricing.textContent).toContain("Pieza 8,00\u00a0€ sin IVA (coste medio de compra)");
     expect(pricing.textContent).toContain("Sugerido 19,00\u00a0€");
     fireEvent.change(within(form).getByRole("textbox", { name: /^Minutos de trabajo/ }), { target: { value: "30" } });
     // (10.40 + 15) × 1.21 = 30.73 → 39.
