@@ -1,5 +1,5 @@
 import { STATUS_LABEL, type OrderStatus } from "@/components/ui";
-import type { OrderLocation } from "./orderDetail";
+import type { OrderLocation, WorkshopStatus } from "./orderDetail";
 
 /** GET /api/service-orders/list (design 1.4). */
 export type OrderTab = "open" | "all" | OrderStatus;
@@ -25,15 +25,19 @@ export interface OrderRow {
   warrantyOf?: string | null;
   /** Where a partner store's device is; null for the workshop's own orders. */
   location?: OrderLocation | null;
+  /** The workshop's own status of a partner store's order. */
+  workshopStatus?: WorkshopStatus | null;
 }
 
 /** Quick views of the list (design R3 3.1). */
-export type OrderView = "urgent" | "to_notify" | "uncollected" | "debt";
+export type OrderView = "urgent" | "to_notify" | "uncollected" | "debt" | "workshop";
 export const VIEWS: { view: OrderView; label: string }[] = [
   { view: "urgent", label: "Urgentes y altas" },
   { view: "to_notify", label: "Listas para avisar" },
   { view: "uncollected", label: "Sin recoger +15 días" },
   { view: "debt", label: "Con saldo" },
+  // Only the workshop: its orders and the partner devices it has until it sends them back.
+  { view: "workshop", label: "Trabajo del taller" },
 ];
 /** What an empty quick view says. */
 export const EMPTY_VIEW: Record<OrderView, string> = {
@@ -41,6 +45,7 @@ export const EMPTY_VIEW: Record<OrderView, string> = {
   to_notify: "No hay órdenes finalizadas sin avisar",
   uncollected: "Ninguna orden lleva más de 15 días sin recoger",
   debt: "Ninguna orden tiene saldo pendiente",
+  workshop: "No hay trabajo pendiente en el taller",
 };
 
 export interface OrderListPage {

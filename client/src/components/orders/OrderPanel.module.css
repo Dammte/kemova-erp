@@ -76,6 +76,18 @@
   font: var(--k-text-xs);
   white-space: nowrap;
 }
+.workshopSelect {
+  border: 0;
+  background: none;
+  color: var(--k-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.workshopSelect:focus-visible {
+  outline: none;
+  box-shadow: var(--k-focus-ring);
+}
 .p_urgent {
   color: var(--k-danger);
 }

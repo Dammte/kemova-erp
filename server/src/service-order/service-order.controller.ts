@@ -25,6 +25,7 @@ import { OrderPaymentsService } from './order-payments.service';
 import { ListOrdersDto } from './dto/list-orders.dto';
 import { BulkStatusDto } from './dto/bulk-status.dto';
 import { OrderListService } from './order-list.service';
+import { WorkshopStatusDto } from './dto/workshop-status.dto';
 
 @Controller('service-orders')
 export class ServiceOrderController {
@@ -99,6 +100,17 @@ export class ServiceOrderController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.serviceOrderService.update(id, dto, user);
+  }
+
+  /** The workshop's own status of a partner store's order. */
+  @Patch(':id/workshop-status')
+  @Roles(UserRole.SUPER_ADMIN)
+  setWorkshopStatus(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: WorkshopStatusDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.serviceOrderService.setWorkshopStatus(id, dto.status, user);
   }
 
   /** Charges and refunds of the order, oldest first. */

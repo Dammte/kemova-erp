@@ -186,6 +186,8 @@ describe('Order list', () => {
       to_notify: 1,
       uncollected: 0,
       debt: 1,
+      // All open: these are the workshop's own orders.
+      workshop: 4,
     });
     expect(codes((await list('?view=urgent')).body)).toEqual([urgent.code]);
     expect(codes((await list('?view=debt')).body)).toEqual([urgent.code]);

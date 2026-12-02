@@ -112,7 +112,39 @@ export const LOCATION_LABEL: Record<OrderLocation, string> = {
   [OrderLocation.READY_AT_STORE]: 'En tienda (listo para entregar)',
 };
 
+/**
+ * The workshop's own status of a partner store's order while it has the
+ * device (Daniel, 2026-12-02): apart from the order status, which is the
+ * store's and the one its client sees. None if the device never went to the
+ * workshop.
+ */
+export enum WorkshopStatus {
+  RECEIVED = 'received',
+  REPAIRING = 'repairing',
+  WAITING_PART = 'waiting_part',
+  REPAIRED = 'repaired',
+  NOT_REPAIRED = 'not_repaired',
+  RETURNED = 'returned',
+}
+
+export const WORKSHOP_STATUS_LABEL: Record<WorkshopStatus, string> = {
+  [WorkshopStatus.RECEIVED]: 'Recibido',
+  [WorkshopStatus.REPAIRING]: 'En reparación',
+  [WorkshopStatus.WAITING_PART]: 'Esperando pieza',
+  [WorkshopStatus.REPAIRED]: 'Reparado',
+  [WorkshopStatus.NOT_REPAIRED]: 'No reparado',
+  [WorkshopStatus.RETURNED]: 'Devuelto a la tienda',
+};
+
 @Entity('service_orders')
+@Check(
+  'CHK_service_orders_workshop_status',
+  `"workshopStatus" IS NULL OR "workshopStatus" IN (${Object.values(
+    WorkshopStatus,
+  )
+    .map((s) => `'${s}'`)
+    .join(', ')})`,
+)
 @Check(
   'CHK_service_orders_location',
   `"location" IS NULL OR "location" IN (${Object.values(OrderLocation)
@@ -286,6 +318,10 @@ export class ServiceOrder {
   /** Only for partner-store orders; moved by the shipments, never by hand. */
   @Column({ type: 'varchar', length: 20, nullable: true })
   location?: OrderLocation | null;
+
+  /** See WorkshopStatus; set by the shipments and by the workshop. */
+  @Column({ type: 'varchar', length: 20, nullable: true })
+  workshopStatus?: WorkshopStatus | null;
 
   /**
    * The store's commission as it was when the order was delivered, and what

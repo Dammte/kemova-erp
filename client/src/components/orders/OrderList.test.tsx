@@ -408,6 +408,16 @@ describe("OrderList", () => {
   });
 });
 
+describe("the workshop's status", () => {
+  it("shows under the store's status where the device is in the workshop's hands", async () => {
+    respond({ ...PAGE, rows: PAGE.rows.map((r, i) => (i ? r : { ...r, workshopStatus: "waiting_part" as const })) });
+    await show();
+    within(screen.getAllByRole("row")[1]).getByText("Taller: Esperando pieza");
+    // «Trabajo del taller» is the workshop's view only.
+    expect(screen.queryByRole("button", { name: /Trabajo del taller/ })).toBeNull();
+  });
+});
+
 describe("list query", () => {
   it("reads the address and ignores what it does not know", () => {
     expect(readQuery(new URLSearchParams("tab=nope&page=-3"))).toEqual({

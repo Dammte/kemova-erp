@@ -54,7 +54,11 @@ const RATES = [
   { id: "s-pan", name: "Cambio de pantalla", price: "149.00", quality: null, model: null },
 ];
 
-vi.mock("@/components/auth/AuthProvider", () => ({ useAuth: () => ({ user: { id: "u1", role: "STORE_ADMIN" } }) }));
+let authUser: { id: string; role: string; storeId?: string; grants?: { storeId: string; canEdit: boolean }[] } = {
+  id: "u1",
+  role: "STORE_ADMIN",
+};
+vi.mock("@/components/auth/AuthProvider", () => ({ useAuth: () => ({ user: authUser }) }));
 
 const fetchMock = vi.fn();
 let writes: Record<string, Response> = {};
@@ -70,6 +74,7 @@ function serve(order: Partial<OrderDetail> = {}, status = 200) {
 }
 
 beforeEach(() => {
+  authUser = { id: "u1", role: "STORE_ADMIN" };
   writes = {};
   fetchMock.mockReset();
   serve();
@@ -142,6 +147,26 @@ describe("OrderPage", () => {
     screen.getByText("Entregada · solo lectura");
     expect(screen.queryByRole("link", { name: "Más cambios en la pantalla anterior" })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Editar / })).toBeNull();
+  });
+
+  it("the workshop changes its own status of a partner order; the store only reads it", async () => {
+    authUser = { id: "sa", role: "SUPER_ADMIN" };
+    writes["PATCH /api/service-orders/o1/workshop-status"] = new Response("{}");
+    serve({ location: "at_workshop", workshopStatus: "received" } as Partial<OrderDetail>);
+    await open();
+    const select = screen.getByLabelText("Estado del taller") as HTMLSelectElement;
+    expect(select.value).toBe("received");
+    await act(async () => {
+      fireEvent.change(select, { target: { value: "waiting_part" } });
+    });
+    const call = fetchMock.mock.calls.find(([u, i]) => u === "/api/service-orders/o1/workshop-status" && i?.method === "PATCH");
+    expect(JSON.parse((call?.[1] as RequestInit).body as string)).toEqual({ status: "waiting_part" });
+    cleanup();
+
+    authUser = { id: "u1", role: "STORE_ADMIN" };
+    await open();
+    expect(screen.queryByLabelText("Estado del taller")).toBeNull();
+    screen.getByText("Taller: Recibido");
   });
 
   it("says when the order does not exist or is another store's", async () => {

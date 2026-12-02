@@ -27,7 +27,7 @@ import { QUICK_STATUSES, StatusMenu } from "./StatusMenu";
 import { FinishDialog } from "./FinishDialog";
 import { PaymentDialog } from "./PaymentDialog";
 import { RowMenu } from "./RowMenu";
-import { finishBlocked } from "./orderDetail";
+import { WORKSHOP_LABEL, finishBlocked } from "./orderDetail";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { shipmentFromOrders } from "@/components/shipments/shipments";
 import styles from "./OrderList.module.css";
@@ -309,7 +309,7 @@ export default function OrderList() {
         </label>
         {/* Design R3 3.1: quick views of what needs doing today. */}
         <div className={styles.views} role="group" aria-label="Vistas rápidas">
-          {VIEWS.map(({ view, label }) => (
+          {VIEWS.filter((v) => v.view !== "workshop" || user?.role === "SUPER_ADMIN").map(({ view, label }) => (
             <button
               key={view}
               type="button"
@@ -560,6 +560,7 @@ function Row({
           finishBlocked={blocked}
           onOpen={onOpen}
         />
+        {row.workshopStatus && <span className={styles.workshop}>Taller: {WORKSHOP_LABEL[row.workshopStatus]}</span>}
       </td>
       <td className={`${styles.num} ${styles.payment}`} onClick={(e) => e.stopPropagation()}>
         <button type="button" className={styles.payButton} aria-label={`Cobro de ${row.code}`} onClick={onPay}>

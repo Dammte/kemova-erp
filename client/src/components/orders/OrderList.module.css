@@ -205,6 +205,13 @@
 .code {
   white-space: nowrap;
 }
+/* The workshop's own status, under the store's. */
+.workshop {
+  display: block;
+  margin-top: 2px;
+  color: var(--k-text-muted);
+  font: var(--k-text-xs);
+}
 /* Design R2: a warranty claim says whose, in the list, the panel and the prints. */
 .warranty {
   display: block;

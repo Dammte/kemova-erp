@@ -28,6 +28,8 @@ import {
   OrderResult,
   ServiceOrder,
   ServiceStatus,
+  WORKSHOP_STATUS_LABEL,
+  WorkshopStatus,
 } from './entities/service-order.entity';
 import { Service } from '../services/entities/service.entity';
 import { CreateServiceOrderDto } from './dto/create-service-order.dto';
@@ -53,6 +55,7 @@ import {
   finishProblem,
   transitionProblem,
 } from './status-transitions';
+import { workshopOnStatus, workshopStatusProblem } from './workshop-status';
 import type { BulkStatusDto } from './dto/bulk-status.dto';
 import {
   describeDeviceEdits,
@@ -996,6 +999,20 @@ export class ServiceOrderService {
     Object.assign(serviceOrder, updateData);
     ServiceOrderService.applyLifecycle(serviceOrder, previousStatus);
     ServiceOrderService.checkOutcome(serviceOrder, updateData);
+    // The workshop moving a partner store's order while it has the device
+    // moves its own status too.
+    if (
+      actor.role === UserRole.SUPER_ADMIN &&
+      updateData.status &&
+      updateData.status !== previousStatus
+    ) {
+      const next = workshopOnStatus(
+        serviceOrder.location,
+        serviceOrder.status,
+        serviceOrder.result,
+      );
+      if (next) serviceOrder.workshopStatus = next;
+    }
     if (
       serviceOrder.status === ServiceStatus.ENTREGADO &&
       previousStatus !== ServiceStatus.ENTREGADO &&
@@ -1110,6 +1127,36 @@ export class ServiceOrderService {
       );
     }
 
+    return this.findOne(id);
+  }
+
+  /**
+   * The workshop's own status of a partner store's order (administrator
+   * only). The order status, the store's, does not change.
+   */
+  async setWorkshopStatus(
+    id: string,
+    status: WorkshopStatus,
+    actor: AuthUser,
+  ): Promise<ServiceOrder> {
+    const order = await this.findOne(id, actor);
+    const problem = workshopStatusProblem(order.location);
+    if (problem) throw new BadRequestException(problem);
+    if (order.workshopStatus !== status) {
+      await this.dataSource.transaction(async (m) => {
+        await m
+          .getRepository(ServiceOrder)
+          .update(id, { workshopStatus: status });
+        await m.getRepository(ServiceHistory).save(
+          m.getRepository(ServiceHistory).create({
+            serviceOrderId: id,
+            performedBy: { id: actor.id } as User,
+            action: 'estado_taller',
+            description: `Taller: «${WORKSHOP_STATUS_LABEL[status]}»`,
+          }),
+        );
+      });
+    }
     return this.findOne(id);
   }
 
