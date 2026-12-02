@@ -59,15 +59,15 @@ export class DevicesController {
   }
 
   /**
-   * The decrypted unlock code/pattern. Any signed-in user who can see the
-   * device may read it (Daniel, 2026-12-01); it stays encrypted at rest.
+   * The decrypted unlock code/pattern, shown without a reveal step (Daniel,
+   * 2026-12-01); it stays encrypted at rest. See assertSecretVisible.
    */
   @Get(':id/unlock-secret')
   async readSecret(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthUser,
   ) {
-    await this.devicesService.assertVisible(id, user);
+    await this.devicesService.assertSecretVisible(id, user);
     return this.secrets.read(id);
   }
 
@@ -77,7 +77,7 @@ export class DevicesController {
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthUser,
   ) {
-    await this.devicesService.assertVisible(id, user);
+    await this.devicesService.assertSecretVisible(id, user);
     return this.secrets.clear(id, user.id);
   }
 }
