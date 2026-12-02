@@ -41,6 +41,10 @@ const VIEW_SQL: Record<OrderView, string> = {
   uncollected: `o.status = '${ServiceStatus.FINALIZADO}'
     AND coalesce(o."finishedAt", o."createdAt" AT TIME ZONE 'UTC') < now() - interval '${UNCOLLECTED_DAYS} days'`,
   debt: 'coalesce(o.balance, 0) > 0',
+  // The workshop's own work: its orders, and the partner stores' devices it
+  // has until it sends them back.
+  workshop: `(o.location IS NULL OR (o.location = 'at_workshop'
+    AND coalesce(o."workshopStatus", '') <> 'returned'))`,
 };
 
 export interface OrderRow {
@@ -67,6 +71,8 @@ export interface OrderRow {
   warrantyOf: string | null;
   /** Where a partner store's device is; null for the workshop's own orders. */
   location: string | null;
+  /** The workshop's own status of a partner store's order, if it went there. */
+  workshopStatus: string | null;
   /** The store the order belongs to. */
   storeId: string;
   storeName: string;
@@ -106,6 +112,7 @@ interface RawRow {
   finishedAt: Date | null;
   warrantyOf: string | null;
   location: string | null;
+  workshopStatus: string | null;
   storeId: string;
   storeName: string;
 }
@@ -199,6 +206,7 @@ export class OrderListService {
         'o."finishedAt" AS "finishedAt"',
         'w.code AS "warrantyOf"',
         'o.location AS location',
+        'o."workshopStatus" AS "workshopStatus"',
         'o."storeId" AS "storeId"',
         's.name AS "storeName"',
       ])
@@ -313,6 +321,7 @@ function toRow(r: RawRow, services: string[], now: number): OrderRow {
     uncollected: finished,
     warrantyOf: r.warrantyOf ?? null,
     location: r.location ?? null,
+    workshopStatus: r.workshopStatus ?? null,
     storeId: r.storeId,
     storeName: r.storeName,
   };

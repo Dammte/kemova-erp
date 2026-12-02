@@ -14,6 +14,7 @@ import {
   FlaggedNotes,
   HistoryList,
   LocationBadge,
+  WorkshopBadge,
   MenuLinks,
   Message,
   MoneyTotals,
@@ -88,6 +89,7 @@ export default function OrderPanel({
             </h2>
             {order && <StatusChip status={order.status} />}
             {order && <LocationBadge order={order} />}
+            {order && <WorkshopBadge order={order} />}
             {order && order.priority !== "medium" && order.priority !== "low" && (
               <span className={`${styles.priority} ${styles[`p_${order.priority}`]}`}>
                 {PRIORITY_LABEL[order.priority]}
