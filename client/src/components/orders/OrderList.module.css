@@ -211,6 +211,7 @@
   margin-top: 2px;
   color: var(--k-text-muted);
   font: var(--k-text-xs);
+}
 /* The store an order belongs to, when the list mixes stores. */
 .storeTag {
   display: block;
