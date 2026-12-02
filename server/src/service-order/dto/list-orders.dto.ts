@@ -19,8 +19,19 @@ export type OrderTab = 'open' | 'all' | ServiceStatus;
  * Quick views of the list (design R3 3.1): what needs doing today, over the
  * tab chosen.
  */
-export const ORDER_VIEWS = ['urgent', 'to_notify', 'uncollected', 'debt'];
-export type OrderView = 'urgent' | 'to_notify' | 'uncollected' | 'debt';
+export const ORDER_VIEWS = [
+  'urgent',
+  'to_notify',
+  'uncollected',
+  'debt',
+  'workshop',
+];
+export type OrderView =
+  | 'urgent'
+  | 'to_notify'
+  | 'uncollected'
+  | 'debt'
+  | 'workshop';
 
 export class ListOrdersDto {
   @IsOptional()

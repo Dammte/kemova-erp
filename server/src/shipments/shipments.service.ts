@@ -1,3 +1,4 @@
+import { workshopOnMove } from '../service-order/workshop-status';
 import {
   BadRequestException,
   ForbiddenException,
@@ -132,7 +133,7 @@ export class ShipmentsService {
         );
       await m
         .getRepository(ServiceOrder)
-        .update({ id: In(orderIds) }, { location: to });
+        .update({ id: In(orderIds) }, { location: to, ...workshopOnMove(to) });
       return shipment.id;
     });
     return this.findOne(id, actor);
@@ -278,9 +279,10 @@ export class ShipmentsService {
       }
       if (line) {
         await lines.update(line.id, { receivedAt: new Date() });
-        await m
-          .getRepository(ServiceOrder)
-          .update(order.id, { location: arrived });
+        await m.getRepository(ServiceOrder).update(order.id, {
+          location: arrived,
+          ...workshopOnMove(arrived),
+        });
         return {
           result: 'received',
           message: `${code} recibido`,
@@ -302,9 +304,10 @@ export class ShipmentsService {
           receivedAt: new Date(),
           notArrived: false,
         });
-        await m
-          .getRepository(ServiceOrder)
-          .update(order.id, { location: arrived });
+        await m.getRepository(ServiceOrder).update(order.id, {
+          location: arrived,
+          ...workshopOnMove(arrived),
+        });
         const stillMissing = await lines.exists({
           where: { shipmentId: missing.shipmentId, notArrived: true },
         });
