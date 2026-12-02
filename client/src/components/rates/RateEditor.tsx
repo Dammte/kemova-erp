@@ -3,6 +3,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Button, MoneyInput, TextField } from "@/components/ui";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
+import { formatEur } from "@/lib/format";
+import { marginOf, marginText, suggestPrice, type PricingRule } from "./pricing";
 import styles from "./Rates.module.css";
 
 type Quality = "compatible" | "original" | null;
@@ -17,10 +19,15 @@ interface ServiceDetail {
   modelId: string | null;
   quality: Quality;
   inventoryId: string | null;
+  labourMinutes: number | null;
 }
 interface Option {
   id: string;
   label: string;
+}
+interface PartOption extends Option {
+  /** Cost of one unit before VAT, when known. */
+  cost: number | null;
 }
 
 const QUALITIES: [Quality, string][] = [
@@ -57,7 +64,8 @@ export function modelOptions(
 export function RateEditor({ id, onSaved, onCancel }: { id: string; onSaved: () => void; onCancel: () => void }) {
   const [form, setForm] = useState<ServiceDetail | null>(null);
   const [models, setModels] = useState<Option[]>([]);
-  const [parts, setParts] = useState<Option[]>([]);
+  const [parts, setParts] = useState<PartOption[]>([]);
+  const [rule, setRule] = useState<PricingRule | null>(null);
   const [failed, setFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -68,13 +76,26 @@ export function RateEditor({ id, onSaved, onCancel }: { id: string; onSaved: () 
       getJson<ServiceDetail>(`${API_URL}/services/${id}`),
       getJson<{ id: string; name: string; brandId?: string | null; active?: boolean }[]>(`${API_URL}/models`),
       getJson<{ id: string; name: string }[]>(`${API_URL}/brands`),
-      getJson<{ id: string; sku: string; name: string }[]>(`${API_URL}/inventory`).catch(() => []),
+      getJson<{ id: string; sku: string; name: string; costPrice?: string | null }[]>(`${API_URL}/inventory`).catch(
+        () => [],
+      ),
+      // Without the rule the editor still works, just without a suggestion.
+      getJson<PricingRule>(`${API_URL}/services/pricing`).catch(() => null),
     ])
-      .then(([service, m, b, inv]) => {
+      .then(([service, m, b, inv, r]) => {
         if (!live) return;
-        setForm(service);
+        setForm({ ...service, labourMinutes: service.labourMinutes ?? null });
         setModels(modelOptions(m, b, service.modelId));
-        setParts(inv.map((p) => ({ id: p.id, label: `${p.name} · ${p.sku}` })).sort((x, y) => x.label.localeCompare(y.label, "es")));
+        setRule(r);
+        setParts(
+          inv
+            .map((p) => ({
+              id: p.id,
+              label: `${p.name} · ${p.sku}`,
+              cost: p.costPrice != null && Number(p.costPrice) > 0 ? Number(p.costPrice) : null,
+            }))
+            .sort((x, y) => x.label.localeCompare(y.label, "es")),
+        );
       })
       .catch(() => live && setFailed(true));
     return () => {
@@ -87,7 +108,18 @@ export function RateEditor({ id, onSaved, onCancel }: { id: string; onSaved: () 
 
   const set = (patch: Partial<ServiceDetail>) => setForm({ ...form, ...patch });
   const price = Number(form.price);
-  const missing = !form.name.trim() ? "Falta el nombre." : !(price >= 0) ? "Falta el precio." : null;
+  const minutesOk = form.labourMinutes === null || (Number.isInteger(form.labourMinutes) && form.labourMinutes >= 0 && form.labourMinutes <= 1440);
+  const missing = !form.name.trim()
+    ? "Falta el nombre."
+    : !(price >= 0)
+      ? "Falta el precio."
+      : !minutesOk
+        ? "Los minutos de trabajo van de 0 a 1440."
+        : null;
+  // «Coste y margen»: the part's cost gives a suggestion and the margin.
+  const cost = parts.find((p) => p.id === form.inventoryId)?.cost ?? null;
+  const suggested = rule && cost !== null ? suggestPrice(cost, form.labourMinutes, rule) : null;
+  const margin = rule && cost !== null && price > 0 ? marginOf(price, cost, rule) : null;
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
@@ -106,6 +138,7 @@ export function RateEditor({ id, onSaved, onCancel }: { id: string; onSaved: () 
           modelId: form.modelId,
           quality: form.quality,
           inventoryId: form.inventoryId,
+          labourMinutes: form.labourMinutes,
         }),
       });
       if (!res.ok) {
@@ -169,6 +202,43 @@ export function RateEditor({ id, onSaved, onCancel }: { id: string; onSaved: () 
             ))}
           </select>
         </label>
+        <TextField
+          label="Minutos de trabajo"
+          hint="Para el precio sugerido."
+          inputMode="numeric"
+          value={form.labourMinutes === null ? "" : String(form.labourMinutes)}
+          onChange={(e) => {
+            const v = e.target.value.trim();
+            set({ labourMinutes: v === "" ? null : /^\d+$/.test(v) ? Number(v) : NaN });
+          }}
+        />
+        {rule && (
+          <p className={styles.pricing} aria-label="Precio sugerido">
+            {cost === null ? (
+              <span className={styles.muted}>Enlaza una pieza con coste para ver el precio sugerido y el margen.</span>
+            ) : (
+              <>
+                <span className={styles.muted}>Pieza {formatEur(cost)} sin IVA</span>
+                {suggested !== null && (
+                  <span>
+                    Sugerido <strong>{formatEur(suggested)}</strong>{" "}
+                    {suggested !== price && (
+                      <button type="button" className={styles.edit} onClick={() => set({ price: String(suggested) })}>
+                        Usar
+                      </button>
+                    )}
+                  </span>
+                )}
+                {margin && (
+                  <span className={margin.low ? styles.low : styles.stock}>
+                    {marginText(margin)}
+                    {margin.low && ` · bajo el mínimo del ${rule.minMarginPct} %`}
+                  </span>
+                )}
+              </>
+            )}
+          </p>
+        )}
       </div>
       <fieldset className={styles.qualities}>
         <legend className={styles.fieldLabel}>Calidad de la pieza</legend>

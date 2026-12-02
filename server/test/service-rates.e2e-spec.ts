@@ -6,6 +6,7 @@ interface Rate {
   quality: string | null;
   model: { name: string; brand: string | null } | null;
   stock: { units: number; low: boolean } | null;
+  margin: { amount: number; pct: number; low: boolean } | null;
 }
 
 describe('Price list (tarifas)', () => {
@@ -14,7 +15,7 @@ describe('Price list (tarifas)', () => {
   let store: string;
 
   const send = (
-    method: 'post' | 'patch' | 'delete',
+    method: 'post' | 'patch' | 'put' | 'delete',
     cookie: string,
     url: string,
     body: object = {},
@@ -53,6 +54,7 @@ describe('Price list (tarifas)', () => {
         name: 'Batería Galaxy A54 compatible',
         stock: 2,
         minimalStock: 2,
+        costPrice: '20',
       })
     ).body.id;
     const add = (body: object) =>
@@ -136,6 +138,56 @@ describe('Price list (tarifas)', () => {
       (await rates('bateria a54')).map(brief),
     );
     expect(seenByStore.every((r) => r.stock === null)).toBe(true);
+  });
+
+  it('gives SUPER_ADMIN the margin left after VAT and the part, by its rule', async () => {
+    const [compatible, original] = await rates('bateria a54');
+    // 55 / 1.21 = 45.45; minus the part's 20 = 25.45, 56 % of 45.45.
+    expect(compatible.margin).toEqual({ amount: 25.45, pct: 56, low: false });
+    expect(original.margin).toBeNull();
+    expect(
+      (await rates('bateria a54', store)).every((r) => r.margin === null),
+    ).toBe(true);
+
+    const get = (cookie: string) =>
+      t.http().get('/api/services/pricing').set('Cookie', cookie);
+    expect((await get(sa)).body).toEqual({
+      labourPerHour: 30,
+      partMarkupPct: 30,
+      minMarginPct: 25,
+    });
+    expect((await get(store)).status).toBe(403);
+    const rule = { labourPerHour: 35.5, partMarkupPct: 40, minMarginPct: 60 };
+    expect(
+      (await send('put', store, '/api/services/pricing', rule)).status,
+    ).toBe(403);
+    const bad = await send('put', sa, '/api/services/pricing', {
+      ...rule,
+      minMarginPct: 120,
+    });
+    expect(bad.status).toBe(400);
+    const saved = await send('put', sa, '/api/services/pricing', rule);
+    expect(saved.body).toEqual(rule);
+    expect((await rates('bateria a54'))[0].margin).toMatchObject({ low: true });
+    await send('put', sa, '/api/services/pricing', {
+      labourPerHour: 30,
+      partMarkupPct: 30,
+      minMarginPct: 25,
+    });
+  });
+
+  it('keeps the bench time of a rate', async () => {
+    const all = (await t.http().get('/api/services').set('Cookie', sa))
+      .body as { id: string; name: string }[];
+    const id = all.find((s) => s.name === 'Batería Galaxy A54')!.id;
+    expect(
+      (await send('patch', sa, `/api/services/${id}`, { labourMinutes: 45 }))
+        .body,
+    ).toMatchObject({ labourMinutes: 45 });
+    expect(
+      (await send('patch', sa, `/api/services/${id}`, { labourMinutes: -1 }))
+        .status,
+    ).toBe(400);
   });
 
   it('rejects an unknown quality and lets only SUPER_ADMIN change the price list', async () => {

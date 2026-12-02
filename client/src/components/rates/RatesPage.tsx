@@ -22,6 +22,8 @@ import {
 } from "./rates";
 import { RateEditor } from "./RateEditor";
 import { RatesTabs } from "./RatesTabs";
+import { PricingRulePanel } from "./PricingRulePanel";
+import { marginText } from "./pricing";
 import styles from "./Rates.module.css";
 
 const CHOICE_LABEL: Record<Choice, string> = { both: "Ambas", compatible: "Compatible", original: "Original" };
@@ -39,6 +41,7 @@ function Price({ row, onEdit }: { row: RateRow | null; onEdit?: (id: string) => 
     <span className={styles.price}>
       <strong>{formatEur(Number(row.price))}</strong>
       <Stock row={row} />
+      {row.margin && <span className={row.margin.low ? styles.low : styles.muted}>{marginText(row.margin)}</span>}
       {onEdit && (
         <button type="button" className={styles.edit} aria-label={`Editar ${row.name}`} onClick={() => onEdit(row.id)}>
           Editar
@@ -299,6 +302,7 @@ export function RatesPage() {
     <div className={styles.page}>
       <h1 className={styles.title}>Tarifas</h1>
       <RatesTabs current="matriz" />
+      {onEdit && rows && <PricingRulePanel lowCount={rows.filter((r) => r.margin?.low).length} />}
 
       <div className={styles.toolbar}>
         <div className={styles.searchBox}>
@@ -425,6 +429,7 @@ export function RatesPage() {
                             ) : fallback ? (
                               <span className={styles.muted}>solo {rate?.quality}</span>
                             ) : null}
+                            {rate?.margin?.low && !fallback && <span className={styles.low}>margen bajo</span>}
                           </button>
                         </td>
                       );

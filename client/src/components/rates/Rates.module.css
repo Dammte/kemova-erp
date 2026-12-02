@@ -449,3 +449,30 @@ button.chip:focus-visible {
   outline: none;
   box-shadow: var(--k-focus-ring);
 }
+/* «Precio sugerido y margen»: the owner's pricing rule, folded away. */
+.rule {
+  margin-bottom: var(--k-space-4);
+  padding: var(--k-space-2) var(--k-space-4);
+  border: var(--k-border-w) solid var(--k-border);
+  border-radius: var(--k-radius-md);
+  background: var(--k-surface);
+}
+.rule > summary {
+  cursor: pointer;
+  font: var(--k-text-sm);
+  font-weight: 500;
+}
+.ruleForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-3);
+  padding-top: var(--k-space-3);
+}
+.pricing {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-1) var(--k-space-3);
+  font: var(--k-text-sm);
+}

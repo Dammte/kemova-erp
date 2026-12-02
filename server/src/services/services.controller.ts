@@ -8,10 +8,12 @@ import {
   Delete,
   ParseUUIDPipe,
   Query,
+  Put,
 } from '@nestjs/common';
 import { ServicesService } from './services.service';
 import { CreateServiceDto } from './dto/create-service.dto';
 import { UpdateServiceDto } from './dto/update-service.dto';
+import { PricingSettingsDto } from './dto/pricing-settings.dto';
 import {
   ApiTags,
   ApiOperation,
@@ -102,6 +104,21 @@ export class ServicesController {
   @ApiOperation({ summary: 'Catálogo de servicios con modelo y pieza' })
   catalog(@CurrentUser() user: AuthUser) {
     return this.servicesService.catalog(user.role === UserRole.SUPER_ADMIN);
+  }
+
+  /** «Coste y margen»: the rule behind the suggested prices, owner only. */
+  @Get('pricing')
+  @Roles(UserRole.SUPER_ADMIN)
+  @ApiOperation({ summary: 'Regla del precio sugerido de las tarifas' })
+  pricing() {
+    return this.servicesService.pricing();
+  }
+
+  @Put('pricing')
+  @Roles(UserRole.SUPER_ADMIN)
+  @ApiOperation({ summary: 'Cambiar la regla del precio sugerido' })
+  setPricing(@Body() dto: PricingSettingsDto) {
+    return this.servicesService.setPricing(dto);
   }
 
   @Get('name/:name')
