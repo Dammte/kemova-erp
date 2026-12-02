@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Button, MoneyInput, TextField } from "@/components/ui";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import { formatEur } from "@/lib/format";
-import { marginOf, marginText, suggestPrice, type PricingRule } from "./pricing";
+import { marginOf, marginText, partCost, suggestPrice, type PartCosts, type PricingRule } from "./pricing";
 import styles from "./Rates.module.css";
 
 type Quality = "compatible" | "original" | null;
@@ -27,7 +27,7 @@ interface Option {
 }
 interface PartOption extends Option {
   /** Cost of one unit before VAT, when known. */
-  cost: number | null;
+  cost: { cost: number; today: boolean } | null;
 }
 
 const QUALITIES: [Quality, string][] = [
@@ -76,7 +76,7 @@ export function RateEditor({ id, onSaved, onCancel }: { id: string; onSaved: () 
       getJson<ServiceDetail>(`${API_URL}/services/${id}`),
       getJson<{ id: string; name: string; brandId?: string | null; active?: boolean }[]>(`${API_URL}/models`),
       getJson<{ id: string; name: string }[]>(`${API_URL}/brands`),
-      getJson<{ id: string; sku: string; name: string; costPrice?: string | null }[]>(`${API_URL}/inventory`).catch(
+      getJson<({ id: string; sku: string; name: string } & PartCosts)[]>(`${API_URL}/inventory`).catch(
         () => [],
       ),
       // Without the rule the editor still works, just without a suggestion.
@@ -92,7 +92,7 @@ export function RateEditor({ id, onSaved, onCancel }: { id: string; onSaved: () 
             .map((p) => ({
               id: p.id,
               label: `${p.name} · ${p.sku}`,
-              cost: p.costPrice != null && Number(p.costPrice) > 0 ? Number(p.costPrice) : null,
+              cost: partCost(p),
             }))
             .sort((x, y) => x.label.localeCompare(y.label, "es")),
         );
@@ -117,7 +117,8 @@ export function RateEditor({ id, onSaved, onCancel }: { id: string; onSaved: () 
         ? "Los minutos de trabajo van de 0 a 1440."
         : null;
   // «Coste y margen»: the part's cost gives a suggestion and the margin.
-  const cost = parts.find((p) => p.id === form.inventoryId)?.cost ?? null;
+  const partCostNow = parts.find((p) => p.id === form.inventoryId)?.cost ?? null;
+  const cost = partCostNow?.cost ?? null;
   const suggested = rule && cost !== null ? suggestPrice(cost, form.labourMinutes, rule) : null;
   const margin = rule && cost !== null && price > 0 ? marginOf(price, cost, rule) : null;
 
@@ -218,7 +219,9 @@ export function RateEditor({ id, onSaved, onCancel }: { id: string; onSaved: () 
               <span className={styles.muted}>Enlaza una pieza con coste para ver el precio sugerido y el margen.</span>
             ) : (
               <>
-                <span className={styles.muted}>Pieza {formatEur(cost)} sin IVA</span>
+                <span className={styles.muted}>
+                  Pieza {formatEur(cost)} sin IVA ({partCostNow?.today ? "precio del proveedor hoy" : "coste medio de compra"})
+                </span>
                 {suggested !== null && (
                   <span>
                     Sugerido <strong>{formatEur(suggested)}</strong>{" "}

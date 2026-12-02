@@ -37,3 +37,21 @@ export function marginOf(
   const pct = net > 0 ? Math.round((amount / net) * 100) : 0;
   return { amount, pct, low: pct < rule.minMarginPct };
 }
+
+/**
+ * The cost prices are worked out from: what the supplier asks for the part
+ * today («Actualizar costes»), or else the average its purchases left.
+ */
+export function partCost(part: {
+  costPrice?: string | null;
+  supplierCost?: string | null;
+  supplierCostStatus?: string | null;
+}): number | null {
+  const today =
+    part.supplierCostStatus === 'OK' && part.supplierCost != null
+      ? Number(part.supplierCost)
+      : null;
+  if (today !== null && today > 0) return today;
+  const average = part.costPrice != null ? Number(part.costPrice) : null;
+  return average !== null && average > 0 ? average : null;
+}

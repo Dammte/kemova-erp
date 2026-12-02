@@ -1,4 +1,4 @@
-import { endIn9, marginOf, suggestPrice } from './pricing';
+import { endIn9, marginOf, suggestPrice, partCost } from './pricing';
 
 const RULE = { labourPerHour: 30, partMarkupPct: 30, minMarginPct: 25 };
 
@@ -27,5 +27,27 @@ describe('rate pricing', () => {
     // 49 / 1.21 = 40.50; minus 40 = 0.50, 1 %
     expect(marginOf(49, 40, RULE)).toEqual({ amount: 0.5, pct: 1, low: true });
     expect(marginOf(0, 10, RULE).low).toBe(true);
+  });
+});
+
+describe('the cost prices start from', () => {
+  it("is the supplier's price today, or else the average purchase cost", () => {
+    expect(
+      partCost({
+        costPrice: '20',
+        supplierCost: '17.7686',
+        supplierCostStatus: 'OK',
+      }),
+    ).toBe(17.7686);
+    // What was read is not a price to trust when the reference needs review.
+    expect(
+      partCost({
+        costPrice: '20',
+        supplierCost: '17',
+        supplierCostStatus: 'AMBIGUA',
+      }),
+    ).toBe(20);
+    expect(partCost({ costPrice: '0' })).toBeNull();
+    expect(partCost({})).toBeNull();
   });
 });

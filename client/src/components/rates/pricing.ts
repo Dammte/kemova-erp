@@ -38,3 +38,21 @@ export function marginOf(
 
 /** «Margen 25,45 € (56 %)». */
 export const marginText = (m: { amount: number; pct: number }) => `Margen ${formatEur(m.amount)} (${m.pct} %)`;
+
+/** GET /api/inventory: what a part's cost comes from. */
+export interface PartCosts {
+  costPrice?: string | null;
+  supplierCost?: string | null;
+  supplierCostStatus?: string | null;
+}
+
+/**
+ * As the server's partCost: the supplier's price today («Actualizar costes»)
+ * when it was read cleanly, or else the average purchase cost.
+ */
+export function partCost(p: PartCosts): { cost: number; today: boolean } | null {
+  const today = p.supplierCostStatus === "OK" && p.supplierCost != null ? Number(p.supplierCost) : null;
+  if (today !== null && today > 0) return { cost: today, today: true };
+  const average = p.costPrice != null ? Number(p.costPrice) : null;
+  return average !== null && average > 0 ? { cost: average, today: false } : null;
+}
