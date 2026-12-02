@@ -155,8 +155,9 @@ describe("IntakeForm", () => {
     expect(screen.queryByLabelText(/^Apellidos/)).toBeNull();
     expect(screen.getByLabelText("Tipo de documento")).toBeTruthy();
     expect((screen.getByLabelText(/^Teléfono/) as HTMLInputElement).value).toBe("612 345 678");
-    expect(screen.getByLabelText(/^Marca/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Equipo: marca" })).toBeTruthy();
+    expect(screen.getByLabelText(/^Modelo/)).toBeTruthy();
+    expect(screen.queryByLabelText(/^Marca/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Equipo: modelo" })).toBeTruthy();
   });
 
   it("keeps the data and offers a retry when the server refuses", async () => {
