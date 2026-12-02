@@ -20,6 +20,7 @@ import {
   type StoreDraft,
   type StoreErrors,
 } from "./stores";
+import { StoreGrants } from "./StoreGrants";
 import styles from "./Stores.module.css";
 
 /** GET /api/users, the fields this screen needs. */
@@ -36,12 +37,14 @@ interface Props {
   store?: StoreData;
   /** Its active store accounts. */
   accounts: StoreUser[];
+  /** Every store, for «Órdenes de otras tiendas». */
+  stores?: StoreData[];
   onSaved: (id: string) => void;
   onCancel: () => void;
 }
 
 /** Design R2 3.7: one store, every setting, one «Guardar». */
-export function StoreForm({ store, accounts, onSaved, onCancel }: Props) {
+export function StoreForm({ store, accounts, stores = [], onSaved, onCancel }: Props) {
   const original = store ? storeDraftFrom(store) : undefined;
   const isMain = store?.isMain ?? false;
   const [d, setD] = useState<StoreDraft>(original ?? emptyStore());
@@ -280,6 +283,8 @@ export function StoreForm({ store, accounts, onSaved, onCancel }: Props) {
             </Link>
           </fieldset>
         )}
+
+        {store && !isMain && <StoreGrants store={store} stores={stores} />}
 
         {store && !isMain && (
           <fieldset className={styles.section}>

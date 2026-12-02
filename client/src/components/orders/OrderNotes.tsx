@@ -18,7 +18,16 @@ export const sortNotes = (notes: OrderNote[]): OrderNote[] =>
  * Design 1.5: internal notes, never printed. A note is saved as soon as it is
  * added, like a message, with no separate "Guardar".
  */
-export function OrderNotes({ orderId, initial }: { orderId: string; initial: OrderNote[] }) {
+/** `readOnly`: an order another store only lets this one see. */
+export function OrderNotes({
+  orderId,
+  initial,
+  readOnly = false,
+}: {
+  orderId: string;
+  initial: OrderNote[];
+  readOnly?: boolean;
+}) {
   const [notes, setNotes] = useState(initial);
   const [text, setText] = useState("");
   const [important, setImportant] = useState(false);
@@ -71,48 +80,50 @@ export function OrderNotes({ orderId, initial }: { orderId: string; initial: Ord
           ))}
         </ul>
       )}
-      <form className={styles.noteForm} onSubmit={add}>
-        <label className={styles.srOnly} htmlFor={`note-${orderId}`}>
-          Nueva nota interna
-        </label>
-        <textarea
-          id={`note-${orderId}`}
-          className={styles.textarea}
-          value={text}
-          maxLength={2000}
-          rows={2}
-          placeholder="Escribe una nota para el taller"
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            // Ctrl+Enter adds the note without leaving the keyboard.
-            if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void add(e);
-          }}
-        />
-        <div className={styles.noteActions}>
-          <label className={styles.check}>
-            <input
-              type="checkbox"
-              checked={important}
-              onChange={(e) => setImportant(e.target.checked)}
-            />
-            Importante (va arriba)
+      {!readOnly && (
+        <form className={styles.noteForm} onSubmit={add}>
+          <label className={styles.srOnly} htmlFor={`note-${orderId}`}>
+            Nueva nota interna
           </label>
-          <Button
-            type="submit"
-            size="sm"
-            loading={saving}
-            loadingText="Guardando…"
-            disabledReason={text.trim() ? undefined : "Escribe la nota primero"}
-          >
-            Añadir
-          </Button>
-        </div>
-        {problem && (
-          <p className={styles.error} role="alert">
-            {problem}
-          </p>
-        )}
-      </form>
+          <textarea
+            id={`note-${orderId}`}
+            className={styles.textarea}
+            value={text}
+            maxLength={2000}
+            rows={2}
+            placeholder="Escribe una nota para el taller"
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              // Ctrl+Enter adds the note without leaving the keyboard.
+              if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void add(e);
+            }}
+          />
+          <div className={styles.noteActions}>
+            <label className={styles.check}>
+              <input
+                type="checkbox"
+                checked={important}
+                onChange={(e) => setImportant(e.target.checked)}
+              />
+              Importante (va arriba)
+            </label>
+            <Button
+              type="submit"
+              size="sm"
+              loading={saving}
+              loadingText="Guardando…"
+              disabledReason={text.trim() ? undefined : "Escribe la nota primero"}
+            >
+              Añadir
+            </Button>
+          </div>
+          {problem && (
+            <p className={styles.error} role="alert">
+              {problem}
+            </p>
+          )}
+        </form>
+      )}
     </>
   );
 }

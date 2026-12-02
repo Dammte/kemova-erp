@@ -389,6 +389,8 @@ export function PaymentsBlock({
 }) {
   const { user } = useAuth();
   const pending = Number(order.balance ?? 0);
+  // Another store's order: its payments are that store's to record.
+  const foreign = user?.role === "STORE_ADMIN" && !!order.storeId && order.storeId !== user.storeId;
   const signed = (p: OrderPayment) => (p.kind === "refund" ? -1 : 1) * Number(p.amount);
   return (
     <>
@@ -435,7 +437,7 @@ export function PaymentsBlock({
           onCancel={() => onMoney("idle")}
           onDone={onChanged}
         />
-      ) : (
+      ) : foreign ? null : (
         <p className={styles.actions}>
           {order.status !== "cancelado" && (
             <Button
@@ -465,9 +467,12 @@ export function NotesBlock({
   noticing,
   onNoticing,
   onChanged,
+  readOnly = false,
 }: {
   order: OrderDetail;
   notes: OrderNote[];
+  /** An order another store only lets this one see: nothing to send or add. */
+  readOnly?: boolean;
   noticing: boolean;
   onNoticing: (open: boolean) => void;
   onChanged: () => void;
@@ -478,7 +483,7 @@ export function NotesBlock({
     <>
       <h4 className={styles.subTitle}>Avisos al cliente</h4>
       {sent && <p role="status">{sent}</p>}
-      {client.phoneNumber && noticing ? (
+      {readOnly ? null : client.phoneNumber && noticing ? (
         <NoticeForm
           order={order}
           phone={client.phoneNumber}
@@ -510,7 +515,7 @@ export function NotesBlock({
         </p>
       )}
       <h4 className={styles.subTitle}>Notas internas</h4>
-      <OrderNotes orderId={order.id} initial={notes} />
+      <OrderNotes orderId={order.id} initial={notes} readOnly={readOnly} />
     </>
   );
 }

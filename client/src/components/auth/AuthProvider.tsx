@@ -13,6 +13,8 @@ export interface SessionUser {
   /** The store of a STORE_ADMIN; null for the partners. */
   storeId: string | null;
   mustChangePassword: boolean;
+  /** Other stores whose orders a store account may see; canEdit, also change. */
+  grants?: { storeId: string; canEdit: boolean }[];
 }
 
 interface AuthState {

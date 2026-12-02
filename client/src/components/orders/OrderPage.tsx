@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowLeft, Pencil, Printer, Tag } from "lucide-react";
 import { ClientEditForm, DeviceEditForm, FaultEditForm, LinesEditForm } from "./OrderEditForms";
+import { useAuth } from "@/components/auth/AuthProvider";
 import { Button, StatusChip } from "@/components/ui";
 import { PRIORITY_LABEL } from "./orderList";
 import { OrderActions } from "./OrderActions";
@@ -93,6 +94,10 @@ function Loaded({ order, payments, notes, notices, onChanged }: LoadedOrder & { 
   const [dirty, setDirty] = useState(false);
   const [blocked, setBlocked] = useState<string | null>(null);
   const closed = order.status === "entregado" || order.status === "cancelado";
+  // An order another store granted to this one: «Ver» leaves it read only.
+  const { user } = useAuth();
+  const foreign = user?.role === "STORE_ADMIN" && !!order.storeId && order.storeId !== user.storeId;
+  const readOnly = foreign && !user?.grants?.find((g) => g.storeId === order.storeId)?.canEdit;
 
   // Leaving the page with something typed and not saved asks first.
   useEffect(() => {
@@ -117,7 +122,7 @@ function Loaded({ order, payments, notes, notices, onChanged }: LoadedOrder & { 
     setBlocked(null);
   };
   const editButton = (block: Block) =>
-    !closed && editing !== block ? (
+    !closed && !readOnly && editing !== block ? (
       <Button size="sm" variant="ghost" icon={<Pencil size={14} aria-hidden />} aria-label={`Editar ${BLOCK_NAME[block]}`} onClick={() => edit(block)}>
         Editar
       </Button>
@@ -144,30 +149,39 @@ function Loaded({ order, payments, notes, notices, onChanged }: LoadedOrder & { 
             {order.warrantyRejectedReason && ` · no procede: ${order.warrantyRejectedReason}`}
           </p>
         )}
+        {foreign && (
+          <p className={panel.warranty} role="note">
+            {readOnly
+              ? "Orden de otra tienda: solo puedes verla."
+              : "Orden de otra tienda: puedes editarla, pero los cobros los registra su tienda."}
+          </p>
+        )}
         <p className={panel.sub}>{headline(order)}</p>
-        <OrderActions
-          order={order}
-          payments={payments}
-          onChanged={onChanged}
-          onCharge={
-            order.status === "cancelado"
-              ? undefined
-              : () => {
-                  setMoney("charge");
-                  show("orden-dinero");
-                }
-          }
-          onNotify={
-            order.client.phoneNumber
-              ? () => {
-                  setNoticing(true);
-                  show("orden-notas");
-                }
-              : undefined
-          }
-          notified={notifiedSinceFinished(order, notices)}
-          menu={<MenuLinks order={order} />}
-        />
+        {!readOnly && (
+          <OrderActions
+            order={order}
+            payments={payments}
+            onChanged={onChanged}
+            onCharge={
+              order.status === "cancelado" || foreign
+                ? undefined
+                : () => {
+                    setMoney("charge");
+                    show("orden-dinero");
+                  }
+            }
+            onNotify={
+              order.client.phoneNumber
+                ? () => {
+                    setNoticing(true);
+                    show("orden-notas");
+                  }
+                : undefined
+            }
+            notified={notifiedSinceFinished(order, notices)}
+            menu={<MenuLinks order={order} />}
+          />
+        )}
       </header>
 
       <div className={styles.columns}>
@@ -222,7 +236,14 @@ function Loaded({ order, payments, notes, notices, onChanged }: LoadedOrder & { 
           <section className={panel.section} id="orden-notas">
             <h2 className={styles.blockTitle}>Notas internas y avisos</h2>
             <div className={panel.tabPanel}>
-              <NotesBlock order={order} notes={notes} noticing={noticing} onNoticing={setNoticing} onChanged={onChanged} />
+              <NotesBlock
+                order={order}
+                notes={notes}
+                noticing={noticing}
+                onNoticing={setNoticing}
+                onChanged={onChanged}
+                readOnly={readOnly}
+              />
             </div>
           </section>
 

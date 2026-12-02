@@ -54,7 +54,11 @@ const RATES = [
   { id: "s-pan", name: "Cambio de pantalla", price: "149.00", quality: null, model: null },
 ];
 
-vi.mock("@/components/auth/AuthProvider", () => ({ useAuth: () => ({ user: { id: "u1", role: "STORE_ADMIN" } }) }));
+let authUser: { id: string; role: string; storeId?: string; grants?: { storeId: string; canEdit: boolean }[] } = {
+  id: "u1",
+  role: "STORE_ADMIN",
+};
+vi.mock("@/components/auth/AuthProvider", () => ({ useAuth: () => ({ user: authUser }) }));
 
 const fetchMock = vi.fn();
 let writes: Record<string, Response> = {};
@@ -70,6 +74,7 @@ function serve(order: Partial<OrderDetail> = {}, status = 200) {
 }
 
 beforeEach(() => {
+  authUser = { id: "u1", role: "STORE_ADMIN" };
   writes = {};
   fetchMock.mockReset();
   serve();
@@ -142,6 +147,27 @@ describe("OrderPage", () => {
     screen.getByText("Entregada · solo lectura");
     expect(screen.queryByRole("link", { name: "Más cambios en la pantalla anterior" })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Editar / })).toBeNull();
+  });
+
+  it("an order granted by another store: «Ver» is read only, «Ver y editar» edits but does not charge", async () => {
+    authUser = { id: "u2", role: "STORE_ADMIN", storeId: "s2", grants: [{ storeId: "s1", canEdit: false }] };
+    serve({ storeId: "s1" } as Partial<OrderDetail>);
+    await open();
+    screen.getByText("Orden de otra tienda: solo puedes verla.");
+    expect(screen.queryByRole("button", { name: /^Editar / })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Finalizar…" })).toBeNull();
+    expect(screen.queryByLabelText("Nueva nota interna")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Enviar aviso" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Registrar cobro" })).toBeNull();
+    cleanup();
+
+    authUser = { ...authUser, grants: [{ storeId: "s1", canEdit: true }] };
+    await open();
+    screen.getByText("Orden de otra tienda: puedes editarla, pero los cobros los registra su tienda.");
+    expect(screen.getAllByRole("button", { name: /^Editar / }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: "Cobrar" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Registrar cobro" })).toBeNull();
+    screen.getByLabelText("Nueva nota interna");
   });
 
   it("says when the order does not exist or is another store's", async () => {
