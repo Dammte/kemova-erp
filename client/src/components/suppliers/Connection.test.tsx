@@ -48,7 +48,7 @@ const TEST: WebTestResult = {
       {
         description: "Batería para Teléfono X",
         ref: "BT0001",
-        productUrl: "https://rphoneb2b.com/busqueda?controller=search&s=BT0001",
+        productUrl: "https://rphoneb2b.com/jolisearch?s=BT0001",
         quantity: 2,
         unitPrice: "20.52",
         lineTotal: "41.04",

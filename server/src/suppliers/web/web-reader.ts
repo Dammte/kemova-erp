@@ -35,7 +35,7 @@ export interface WebOrderLine {
 export interface WebProduct {
   name: string;
   ref: string | null;
-  /** «12.5», or null when the price is not shown. */
+  /** Cost without VAT, «12.5», or null when the price is not shown. */
   price: string | null;
   url: string;
   imageUrl: string | null;
@@ -193,11 +193,24 @@ function pattern(source: string, label: string): RegExp {
   }
 }
 
+/** A price shown with `vatPct` % VAT, without it. */
+export function withoutVat(
+  price: string | null,
+  vatPct: number,
+): string | null {
+  if (price === null || !vatPct) return price;
+  return String(
+    Math.round((Number(price) / (1 + vatPct / 100)) * 10000) / 10000,
+  );
+}
+
 /** The lines of one order's page (rows without a product, like totals, are left out). */
 export function readDetail(
   html: string,
   pageUrl: string,
   config: SupplierWebConfig['detail'],
+  /** The VAT % its prices carry: lines are kept without it. */
+  vatPct = 21,
 ): WebOrderLine[] {
   const $ = load(html);
   const refPattern = config.refPattern
@@ -229,11 +242,38 @@ export function readDetail(
             ).toString()
           : null),
       quantity,
-      unitPrice: parseMoney(textOf($, row, config.unitPriceSelector)),
-      lineTotal: parseMoney(textOf($, row, config.lineTotalSelector)),
+      unitPrice: withoutVat(
+        parseMoney(textOf($, row, config.unitPriceSelector)),
+        vatPct,
+      ),
+      lineTotal: withoutVat(
+        parseMoney(textOf($, row, config.lineTotalSelector)),
+        vatPct,
+      ),
     });
   }
   return lines;
+}
+
+const sameRef = (a: string | null, b: string) =>
+  !!a &&
+  a.replace(/\s+/g, '').toUpperCase() === b.replace(/\s+/g, '').toUpperCase();
+
+/**
+ * The shop's search is loose («PT1705» also lists other screens), so the
+ * products carrying exactly that reference go first. Several products may
+ * share one (3D001 is the same glass for many models).
+ */
+export function forRef(
+  products: WebProduct[],
+  ref: string,
+  max = 5,
+): WebProduct[] {
+  const exact = products.filter((p) => sameRef(p.ref, ref));
+  return [...exact, ...products.filter((p) => !exact.includes(p))].slice(
+    0,
+    max,
+  );
 }
 
 /** The products of the shop's search results page, at most `max`. */
@@ -242,6 +282,8 @@ export function readSearch(
   pageUrl: string,
   config: NonNullable<SupplierWebConfig['search']>,
   max = 5,
+  /** The VAT % its prices carry: prices are given without it. */
+  vatPct = 21,
 ): WebProduct[] {
   const $ = load(html);
   const products: WebProduct[] = [];
@@ -271,7 +313,10 @@ export function readSearch(
         textOf($, row, config.refSelector)
           ?.replace(/^Referencia:\s*/i, '')
           .slice(0, 40) ?? null,
-      price: parseMoney(textOf($, row, config.priceSelector)),
+      price: withoutVat(
+        parseMoney(textOf($, row, config.priceSelector)),
+        vatPct,
+      ),
       url,
       imageUrl,
     });

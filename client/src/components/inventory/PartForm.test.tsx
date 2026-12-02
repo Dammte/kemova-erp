@@ -184,6 +184,7 @@ describe("Rellenar desde el proveedor", () => {
     });
     expect(fetchMock.mock.calls.at(-1)?.[0]).toBe("/api/suppliers/sp1/lookup?ref=RP%201301");
     within(box).getByRole("link", { name: "Ver en su web" });
+    within(box).getByText(/RP 1301 · 54,90\s€ sin IVA/);
     fireEvent.click(within(box).getByRole("button", { name: "Usar" }));
 
     expect((field("Nombre") as HTMLInputElement).value).toBe("Pantalla iPhone 13 OLED");

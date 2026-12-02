@@ -9,6 +9,8 @@ import {
   readDetail,
   readHistory,
   readSearch,
+  forRef,
+  withoutVat,
 } from './web-reader';
 
 const page = (name: string) =>
@@ -96,19 +98,29 @@ describe('reading the supplier pages', () => {
     ]);
   });
 
+  it('keeps order lines without the VAT the shop shows', () => {
+    const [line] = readDetail(
+      page('order-detail.html'),
+      `${BASE}/index.php?controller=order-detail&id_order=1001`,
+      PRESTASHOP_DEFAULTS.detail,
+    );
+    expect(line).toMatchObject({ unitPrice: '16.9587', lineTotal: '33.9174' });
+  });
+
   it('reads the lines of an order, leaving the totals out', () => {
     expect(
       readDetail(
         page('order-detail.html'),
         `${BASE}/index.php?controller=order-detail&id_order=1001`,
         PRESTASHOP_DEFAULTS.detail,
+        0,
       ),
     ).toEqual([
       {
         description: 'Batería para Teléfono X (Original Service Pack)',
         ref: 'BT0001',
         // No link on the page: the shop's search for its reference.
-        productUrl: `${BASE}/busqueda?controller=search&s=BT0001`,
+        productUrl: `${BASE}/jolisearch?s=BT0001`,
         quantity: 2,
         unitPrice: '20.52',
         lineTotal: '41.04',
@@ -139,30 +151,71 @@ describe('reading the supplier pages', () => {
     ).toThrow('El patrón de la referencia «(» no es válido');
   });
 
-  it('reads the products of the search results, with the reference when shown', () => {
+  it('reads the products of the search results, with the reference when shown and the cost without VAT', () => {
     const products = readSearch(
       page('search.html'),
-      `${BASE}/busqueda?controller=search&s=PT0013`,
+      `${BASE}/jolisearch?s=PT0013`,
       PRESTASHOP_DEFAULTS.search!,
     );
     expect(products).toEqual([
       {
         name: 'Pantalla iPhone 13 OLED',
         ref: 'PT0013',
-        price: '89.9',
+        price: '74.2975',
         url: `${BASE}/pantallas/501-pantalla-iphone-13-oled.html`,
         imageUrl: `${BASE}/1201-large_default/pantalla-iphone-13-oled.jpg`,
       },
       {
         name: 'Pantalla iPhone 13 Incell',
         ref: null,
-        price: '1034.5',
+        price: '854.9587',
         url: `${BASE}/pantallas/502-pantalla-iphone-13-incell.html`,
+        imageUrl: null,
+      },
+      {
+        name: 'Pantalla de prueba Incell',
+        ref: 'PT9001',
+        price: '17.7686',
+        url: `${BASE}/modelos/601-pantalla-prueba.html`,
         imageUrl: null,
       },
     ]);
     expect(
       readSearch(page('search.html'), BASE, PRESTASHOP_DEFAULTS.search!, 1),
     ).toHaveLength(1);
+    expect(
+      readSearch(
+        page('search.html'),
+        BASE,
+        PRESTASHOP_DEFAULTS.search!,
+        5,
+        0,
+      ).map((p) => p.price),
+    ).toEqual(['89.9', '1034.5', '21.5']);
+  });
+
+  it('puts the products with exactly that reference first', () => {
+    const p = (ref: string | null, name: string) => ({
+      name,
+      ref,
+      price: '1',
+      url: `${BASE}/${name}`,
+      imageUrl: null,
+    });
+    const found = [
+      p('PT17051', 'parecida'),
+      p(null, 'sin referencia'),
+      p('pt1705', 'exacta'),
+      p('PT 1705', 'exacta con espacio'),
+    ];
+    expect(forRef(found, 'PT1705').map((x) => x.name)).toEqual([
+      'exacta',
+      'exacta con espacio',
+      'parecida',
+      'sin referencia',
+    ]);
+    expect(forRef(found, 'PT1705', 1)).toHaveLength(1);
+    expect(withoutVat(null, 21)).toBeNull();
+    expect(withoutVat('12.1', 0)).toBe('12.1');
   });
 });

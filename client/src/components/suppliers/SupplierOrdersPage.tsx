@@ -374,7 +374,7 @@ function OrderCard({ id, onClose, onChanged }: CardProps) {
           <dd>{order.supplier.name}</dd>
           <dt>Fecha</dt>
           <dd>{shortDate(order.orderDate)}</dd>
-          <dt>Total</dt>
+          <dt>Total con IVA</dt>
           <dd>{money(order.total)}</dd>
           <dt>Pago</dt>
           <dd>{order.payment ?? "—"}</dd>
@@ -409,8 +409,8 @@ function OrderCard({ id, onClose, onChanged }: CardProps) {
                   <th>Producto</th>
                   <th>Ref.</th>
                   <th>Cant.</th>
-                  <th>Precio</th>
-                  <th>Total</th>
+                  <th>Precio sin IVA</th>
+                  <th>Total sin IVA</th>
                 </tr>
               </thead>
               <tbody>
@@ -434,7 +434,7 @@ function OrderCard({ id, onClose, onChanged }: CardProps) {
               </tbody>
               <tfoot>
                 <tr>
-                  <td colSpan={4}>Suma de las líneas</td>
+                  <td colSpan={4}>Suma de las líneas sin IVA</td>
                   <td>{money(linesTotal(lines).toFixed(2))}</td>
                 </tr>
               </tfoot>

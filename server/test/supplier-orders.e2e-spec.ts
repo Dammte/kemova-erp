@@ -183,9 +183,9 @@ describe('Pedidos del proveedor', () => {
       position: 0,
       ref: 'BT0001',
       quantity: 2,
-      unitPrice: '20.52',
-      lineTotal: '41.04',
-      productUrl: `${BASE}/busqueda?controller=search&s=BT0001`,
+      unitPrice: '16.9587',
+      lineTotal: '33.9174',
+      productUrl: `${BASE}/jolisearch?s=BT0001`,
     });
     expect(order.lines[1].productUrl).toBe(
       `${BASE}/pantallas/77-pantalla-y.html`,

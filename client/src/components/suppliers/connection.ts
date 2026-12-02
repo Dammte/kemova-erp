@@ -65,7 +65,7 @@ export const PRESTASHOP: Omit<SupplierConnection, "baseUrl"> = {
     refSelector: "td:nth-of-type(1)",
     refPattern: "Referencia:\\s*(\\S+)",
     productLinkSelector: "td:nth-of-type(1) a",
-    productSearchPath: "/busqueda?controller=search&s={ref}",
+    productSearchPath: "/jolisearch?s={ref}",
     quantitySelector: "td:nth-of-type(2)",
     unitPriceSelector: "td:nth-of-type(3)",
     lineTotalSelector: "td:nth-of-type(4)",
