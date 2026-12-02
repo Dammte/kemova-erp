@@ -52,6 +52,22 @@ export interface SupplierWebConfig {
     unitPriceSelector: string;
     lineTotalSelector: string | null;
   };
+  /**
+   * The shop's search results, read to add a part by the supplier's reference
+   * (Daniel, 2026-12-02). The search page is detail.productSearchPath.
+   * Missing in connections saved before it: the shop's defaults apply.
+   */
+  search?: {
+    /** One product per match. */
+    rowSelector: string;
+    nameSelector: string;
+    priceSelector: string;
+    /** The link to the product's page. */
+    linkSelector: string;
+    imageSelector: string | null;
+    /** Where the reference is, when the results show it. */
+    refSelector: string | null;
+  };
 }
 
 /**
@@ -89,5 +105,13 @@ export const PRESTASHOP_DEFAULTS: Omit<SupplierWebConfig, 'baseUrl'> = {
     quantitySelector: 'td:nth-of-type(2)',
     unitPriceSelector: 'td:nth-of-type(3)',
     lineTotalSelector: 'td:nth-of-type(4)',
+  },
+  search: {
+    rowSelector: '.products .product-miniature',
+    nameSelector: '.product-title',
+    priceSelector: '.price',
+    linkSelector: '.product-title a',
+    imageSelector: 'img',
+    refSelector: '.product-reference',
   },
 };

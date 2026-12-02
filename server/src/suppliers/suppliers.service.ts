@@ -103,6 +103,15 @@ export class SuppliersService {
         productSearchPath: dto.detail.productSearchPath ?? null,
         lineTotalSelector: dto.detail.lineTotalSelector ?? null,
       },
+      ...(dto.search
+        ? {
+            search: {
+              ...dto.search,
+              imageSelector: dto.search.imageSelector ?? null,
+              refSelector: dto.search.refSelector ?? null,
+            },
+          }
+        : {}),
     };
     const saved = await this.repo.save(found);
     await this.audit.record({

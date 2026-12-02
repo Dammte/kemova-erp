@@ -8,6 +8,7 @@ import {
   parseMoney,
   readDetail,
   readHistory,
+  readSearch,
 } from './web-reader';
 
 const page = (name: string) =>
@@ -136,5 +137,32 @@ describe('reading the supplier pages', () => {
         refPattern: '(',
       }),
     ).toThrow('El patrón de la referencia «(» no es válido');
+  });
+
+  it('reads the products of the search results, with the reference when shown', () => {
+    const products = readSearch(
+      page('search.html'),
+      `${BASE}/busqueda?controller=search&s=PT0013`,
+      PRESTASHOP_DEFAULTS.search!,
+    );
+    expect(products).toEqual([
+      {
+        name: 'Pantalla iPhone 13 OLED',
+        ref: 'PT0013',
+        price: '89.9',
+        url: `${BASE}/pantallas/501-pantalla-iphone-13-oled.html`,
+        imageUrl: `${BASE}/1201-large_default/pantalla-iphone-13-oled.jpg`,
+      },
+      {
+        name: 'Pantalla iPhone 13 Incell',
+        ref: null,
+        price: '1034.5',
+        url: `${BASE}/pantallas/502-pantalla-iphone-13-incell.html`,
+        imageUrl: null,
+      },
+    ]);
+    expect(
+      readSearch(page('search.html'), BASE, PRESTASHOP_DEFAULTS.search!, 1),
+    ).toHaveLength(1);
   });
 });

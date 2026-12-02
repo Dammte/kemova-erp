@@ -10,6 +10,7 @@ import {
   bodyFor,
   draftFrom,
   emptyDraft,
+  fromSupplier,
   stockChange,
   suggestSku,
   validate,
@@ -17,6 +18,7 @@ import {
   type PartData,
   type PartDraft,
 } from "./partForm";
+import { SupplierLookup, type SupplierProduct } from "./SupplierLookup";
 import styles from "./Inventory.module.css";
 
 /** What the list already knows, offered while typing. */
@@ -43,6 +45,7 @@ export function PartForm({ id, suggestions, onSaved, onCancel }: Props) {
   const [problem, setProblem] = useState<string | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [filledFrom, setFilledFrom] = useState<string | null>(null);
   const listId = useId();
 
   useEffect(() => {
@@ -89,6 +92,13 @@ export function PartForm({ id, suggestions, onSaved, onCancel }: Props) {
   const nothingChanged = Boolean(original) && Object.keys(body).length === 0;
   const diff = original ? stockChange(draft, original) : null;
   const categories = [...new Set([...suggestions.categories, ...BASE_CATEGORIES])];
+
+  // A supplier result fills the draft; the administrator still reviews and saves it.
+  const applyProduct = (p: SupplierProduct, supplierName: string) => {
+    setDraft((d) => (d ? fromSupplier(d, p, supplierName) : d));
+    setErrors({});
+    setFilledFrom(p.ref ?? p.name);
+  };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -160,6 +170,12 @@ export function PartForm({ id, suggestions, onSaved, onCancel }: Props) {
       </header>
 
       <form className={styles.partForm} onSubmit={submit} noValidate>
+        {!original && <SupplierLookup onUse={applyProduct} />}
+        {filledFrom && (
+          <p className={styles.muted} role="status">
+            Rellenado con {filledFrom} del proveedor. Revísalo antes de crear el repuesto.
+          </p>
+        )}
         <TextField
           label="Nombre"
           required

@@ -9,6 +9,7 @@ import {
   Patch,
   Post,
   Put,
+  Query,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import type { AuthUser } from '../auth/auth.types';
@@ -90,5 +91,16 @@ export class SuppliersController {
   @Throttle({ default: { limit: 6, ttl: 60_000 } })
   test(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser) {
     return this.web.test(id, user.id);
+  }
+
+  /** Inventario: the products the supplier's shop finds for a reference (?ref=). */
+  @Get(':id/lookup')
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  lookup(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query('ref') ref: string | undefined,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.web.lookup(id, ref ?? '', user.id);
   }
 }

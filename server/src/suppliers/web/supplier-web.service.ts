@@ -1,14 +1,16 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { AuditService } from '../../audit/audit.service';
 import { SuppliersService } from '../suppliers.service';
-import type { SupplierWebConfig } from './web-config';
+import { PRESTASHOP_DEFAULTS, type SupplierWebConfig } from './web-config';
 import {
   isLoginPage,
   loginForm,
   readDetail,
   readHistory,
+  readSearch,
   type WebOrder,
   type WebOrderLine,
+  type WebProduct,
 } from './web-reader';
 import { SupplierWebError } from './web-error';
 import { WebSession, type WebSessionOptions } from './web-session';
@@ -39,6 +41,29 @@ export class SupplierSite {
       );
     }
     return readHistory(page.html, page.url, this.config.history);
+  }
+
+  /** The shop's search for a reference: a GET, like any page. */
+  async search(ref: string): Promise<WebProduct[]> {
+    const path = this.config.detail.productSearchPath;
+    if (!path) {
+      throw new SupplierWebError(
+        'Rellena «Búsqueda del producto» en la conexión con su web.',
+      );
+    }
+    const page = await this.session.get(
+      path.replace('{ref}', encodeURIComponent(ref)),
+    );
+    if (isLoginPage(page.html, this.config.login.passwordField)) {
+      throw new SupplierWebError(
+        'La sesión en la web del proveedor se ha cerrado. Vuelve a intentarlo.',
+      );
+    }
+    return readSearch(
+      page.html,
+      page.url,
+      this.config.search ?? PRESTASHOP_DEFAULTS.search!,
+    );
   }
 
   async lines(externalId: string): Promise<WebOrderLine[]> {
@@ -143,6 +168,34 @@ export class SupplierWebService {
       metadata: { ordersFound: result.ordersFound },
     });
     return result;
+  }
+
+  /**
+   * Daniel, 2026-12-02: a part is added by the supplier's reference. The ERP
+   * reads the shop's search (read only) and hands back what it found; the
+   * part is only saved when the administrator confirms it.
+   */
+  async lookup(
+    supplierId: string,
+    rawRef: string,
+    actorId: string,
+  ): Promise<{ products: WebProduct[] }> {
+    const ref = rawRef.trim();
+    if (ref.length < 2 || ref.length > 40) {
+      throw new BadRequestException(
+        'Escribe la referencia del proveedor (de 2 a 40 caracteres).',
+      );
+    }
+    const site = await this.open(supplierId);
+    const products = await this.run(() => site.search(ref));
+    await this.audit.record({
+      action: 'SUPPLIER_PRODUCT_LOOKUP',
+      actorUserId: actorId,
+      entityType: 'supplier',
+      entityId: supplierId,
+      metadata: { ref, found: products.length },
+    });
+    return { products };
   }
 
   /** Website problems and wrong places reach the administrator as a 400 with the reason. */

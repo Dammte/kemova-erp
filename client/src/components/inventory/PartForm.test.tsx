@@ -127,3 +127,105 @@ describe("PartForm", () => {
     expect(onSaved).toHaveBeenCalledWith("p1");
   });
 });
+
+describe("Rellenar desde el proveedor", () => {
+  const SUPPLIERS = [
+    {
+      id: "sp1",
+      name: "RPhone B2B",
+      active: true,
+      connection: { kind: "html" },
+      credentialsUpdatedAt: "2026-11-25T10:00:00Z",
+    },
+    {
+      id: "sp2",
+      name: "Sin web",
+      active: true,
+      connection: null,
+      credentialsUpdatedAt: null,
+    },
+  ];
+  const FOUND = {
+    products: [
+      {
+        name: "Pantalla iPhone 13 OLED",
+        ref: "RP 1301",
+        price: "54.9",
+        url: "https://proveedor.test/p/1301",
+        imageUrl: null,
+      },
+    ],
+  };
+
+  it("asks nothing until opened, then fills the form from the chosen result", async () => {
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === "/api/suppliers") return json(SUPPLIERS);
+      if (url.startsWith("/api/suppliers/sp1/lookup")) return json(FOUND);
+      if (init?.method === "POST") return json({ id: "new1" }, 201);
+      return json({}, 404);
+    });
+    render(<PartForm suggestions={SUGGEST} onSaved={() => {}} onCancel={() => {}} />);
+    expect(fetchMock).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole("button", {
+          name: "Rellenar desde el proveedor por su referencia",
+        }),
+      );
+    });
+    const box = screen.getByRole("region", { name: "Buscar en el proveedor" });
+    // Only the supplier with its web connected; with one, no selector.
+    expect(within(box).queryByRole("combobox")).toBeNull();
+    fireEvent.change(within(box).getByLabelText("Referencia en RPhone B2B"), {
+      target: { value: "RP 1301" },
+    });
+    await act(async () => {
+      fireEvent.keyDown(within(box).getByLabelText("Referencia en RPhone B2B"), { key: "Enter" });
+    });
+    expect(fetchMock.mock.calls.at(-1)?.[0]).toBe("/api/suppliers/sp1/lookup?ref=RP%201301");
+    within(box).getByRole("link", { name: "Ver en su web" });
+    fireEvent.click(within(box).getByRole("button", { name: "Usar" }));
+
+    expect((field("Nombre") as HTMLInputElement).value).toBe("Pantalla iPhone 13 OLED");
+    expect((field("SKU") as HTMLInputElement).value).toBe("RP-1301");
+    expect((field("Proveedor") as HTMLInputElement).value).toBe("RPhone B2B");
+    screen.getByText("Rellenado con RP 1301 del proveedor. Revísalo antes de crear el repuesto.");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Crear repuesto" }));
+    });
+    const post = fetchMock.mock.calls.find(([, i]) => (i as RequestInit | undefined)?.method === "POST");
+    expect(JSON.parse((post?.[1] as RequestInit).body as string)).toMatchObject({
+      sku: "RP-1301",
+      provider: "RPhone B2B",
+      costPrice: "54.9",
+    });
+  });
+
+  it("shows the supplier's reason when the search fails", async () => {
+    fetchMock.mockImplementation(async (url: string) =>
+      url === "/api/suppliers" ? json(SUPPLIERS) : json({ message: "La sesión con el proveedor ha caducado." }, 400),
+    );
+    render(<PartForm suggestions={SUGGEST} onSaved={() => {}} onCancel={() => {}} />);
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole("button", {
+          name: "Rellenar desde el proveedor por su referencia",
+        }),
+      );
+    });
+    fireEvent.change(screen.getByLabelText("Referencia en RPhone B2B"), {
+      target: { value: "RP1301" },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Buscar" }));
+    });
+    screen.getByText("La sesión con el proveedor ha caducado.");
+  });
+
+  it("is not offered when editing a part", async () => {
+    fetchMock.mockResolvedValue(json(PART));
+    render(<PartForm id="p1" suggestions={SUGGEST} onSaved={() => {}} onCancel={() => {}} />);
+    await act(async () => {});
+    expect(screen.queryByRole("button", { name: /Rellenar desde el proveedor/ })).toBeNull();
+  });
+});

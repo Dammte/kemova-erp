@@ -179,6 +179,26 @@ export class DetailDto {
   lineTotalSelector: string | null;
 }
 
+export class SearchDto {
+  @Selector('Productos encontrados')
+  rowSelector: string;
+
+  @Selector('Nombre del producto')
+  nameSelector: string;
+
+  @Selector('Precio del producto')
+  priceSelector: string;
+
+  @Selector('Enlace al producto')
+  linkSelector: string;
+
+  @Optional(Selector('Imagen del producto'))
+  imageSelector: string | null;
+
+  @Optional(Selector('Referencia en los resultados'))
+  refSelector: string | null;
+}
+
 export class SupplierConnectionDto {
   @Equals('html', { message: 'Tipo de conexión no válido' })
   kind: 'html';
@@ -205,6 +225,11 @@ export class SupplierConnectionDto {
   @ValidateNested()
   @Type(() => DetailDto)
   detail: DetailDto;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => SearchDto)
+  search?: SearchDto;
 }
 
 export class SupplierCredentialsDto {
