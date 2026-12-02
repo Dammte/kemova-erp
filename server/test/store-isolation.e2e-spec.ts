@@ -104,7 +104,8 @@ describe('Each partner store only sees its own orders', () => {
           parts: [{ inventoryId: clientId, quantity: 1 }],
         })
       ).status,
-    ).toBe(404);
+      // The stock is the administrator's alone: refused before any lookup.
+    ).toBe(403);
     const [row] = await t.db.query(
       `SELECT status FROM service_orders WHERE id = $1`,
       [mainOrder],

@@ -125,8 +125,12 @@ export class ServiceOrderController {
     );
   }
 
-  /** Atomically takes the given parts out of stock and records them on the order. */
+  /**
+   * Atomically takes the given parts out of stock and records them on the
+   * order. The stock is the workshop's: only the administrator uses it.
+   */
   @Post(':id/consume-parts')
+  @Roles(UserRole.SUPER_ADMIN)
   @HttpCode(200)
   consumeParts(
     @Param('id', ParseUUIDPipe) id: string,
