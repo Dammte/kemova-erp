@@ -12,6 +12,22 @@ export const LOCATION_LABEL: Record<OrderLocation, string> = {
   ready_at_store: "En tienda (listo para entregar)",
 };
 
+/** The workshop's own status of a partner store's order (server WorkshopStatus). */
+export type WorkshopStatus = "received" | "repairing" | "waiting_part" | "repaired" | "not_repaired" | "returned";
+
+export const WORKSHOP_LABEL: Record<WorkshopStatus, string> = {
+  received: "Recibido",
+  repairing: "En reparación",
+  waiting_part: "Esperando pieza",
+  repaired: "Reparado",
+  not_repaired: "No reparado",
+  returned: "Devuelto a la tienda",
+};
+
+/** The workshop sets its status once the device has reached it (server workshopStatusProblem). */
+export const canSetWorkshop = (location: OrderLocation | null | undefined): boolean =>
+  location === "at_workshop" || location === "to_store" || location === "ready_at_store";
+
 /**
  * Why a partner store's order cannot be handed back yet: its device is not
  * back at the store. Null when it is, or for workshop orders.
@@ -62,6 +78,8 @@ export interface OrderDetail {
   storeId?: string;
   /** Where a partner store's device is; null for orders taken in at the workshop. */
   location?: OrderLocation | null;
+  /** The workshop's own status, if the device went there; the order status stays the store's. */
+  workshopStatus?: WorkshopStatus | null;
   /** Its quote: the one it came from, or the one made for it in the workshop. */
   quote?: { id: string; code: string; status: string } | null;
   /** The customer waived a written quote; prints skip "presupuesto válido". */

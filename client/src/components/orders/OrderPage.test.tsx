@@ -149,6 +149,26 @@ describe("OrderPage", () => {
     expect(screen.queryByRole("button", { name: /^Editar / })).toBeNull();
   });
 
+  it("the workshop changes its own status of a partner order; the store only reads it", async () => {
+    authUser = { id: "sa", role: "SUPER_ADMIN" };
+    writes["PATCH /api/service-orders/o1/workshop-status"] = new Response("{}");
+    serve({ location: "at_workshop", workshopStatus: "received" } as Partial<OrderDetail>);
+    await open();
+    const select = screen.getByLabelText("Estado del taller") as HTMLSelectElement;
+    expect(select.value).toBe("received");
+    await act(async () => {
+      fireEvent.change(select, { target: { value: "waiting_part" } });
+    });
+    const call = fetchMock.mock.calls.find(([u, i]) => u === "/api/service-orders/o1/workshop-status" && i?.method === "PATCH");
+    expect(JSON.parse((call?.[1] as RequestInit).body as string)).toEqual({ status: "waiting_part" });
+    cleanup();
+
+    authUser = { id: "u1", role: "STORE_ADMIN" };
+    await open();
+    expect(screen.queryByLabelText("Estado del taller")).toBeNull();
+    screen.getByText("Taller: Recibido");
+  });
+
   it("an order granted by another store: «Ver» is read only, «Ver y editar» edits but does not charge", async () => {
     authUser = { id: "u2", role: "STORE_ADMIN", storeId: "s2", grants: [{ storeId: "s1", canEdit: false }] };
     serve({ storeId: "s1" } as Partial<OrderDetail>);

@@ -12,13 +12,16 @@ import {
   DEVICE_TYPE_LABEL,
   LOCATION_LABEL,
   METHOD_LABEL,
+  WORKSHOP_LABEL,
   canQuote,
+  canSetWorkshop,
   formatDateTime,
   shopDays,
   whatsappHref,
   type OrderDetail,
   type OrderNote,
   type OrderPayment,
+  type WorkshopStatus,
 } from "./orderDetail";
 import { FAULT_LABEL } from "./orderList";
 import type { OrderNotice } from "@/components/notices/notices";
@@ -84,6 +87,68 @@ export function LocationBadge({ order }: { order: OrderDetail }) {
     <span className={styles.location} aria-label={`Ubicación: ${LOCATION_LABEL[order.location]}`}>
       <MapPin size={12} aria-hidden />
       {LOCATION_LABEL[order.location]}
+    </span>
+  );
+}
+
+/**
+ * The workshop's own status of a partner store's order. The workshop changes
+ * it here; a store reads it. The order status, the store's, does not change.
+ */
+export function WorkshopBadge({ order, onChanged }: { order: OrderDetail; onChanged?: () => void }) {
+  const { user } = useAuth();
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const editable = user?.role === "SUPER_ADMIN" && onChanged && canSetWorkshop(order.location);
+  if (!editable) {
+    if (!order.workshopStatus) return null;
+    return (
+      <span className={styles.location} aria-label={`Estado del taller: ${WORKSHOP_LABEL[order.workshopStatus]}`}>
+        Taller: {WORKSHOP_LABEL[order.workshopStatus]}
+      </span>
+    );
+  }
+  const change = async (status: WorkshopStatus) => {
+    setSaving(true);
+    setProblem(null);
+    try {
+      const res = await apiFetch(`${API_URL}/service-orders/${order.id}/workshop-status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      if (!res.ok) setProblem(await errorMessage(res, "No se ha podido cambiar el estado del taller."));
+      else onChanged();
+    } catch {
+      setProblem("No se ha podido cambiar. Comprueba la conexión.");
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <span className={styles.location}>
+      <label>
+        Taller:{" "}
+        <select
+          className={styles.workshopSelect}
+          aria-label="Estado del taller"
+          value={order.workshopStatus ?? ""}
+          disabled={saving}
+          onChange={(e) => void change(e.target.value as WorkshopStatus)}
+        >
+          {!order.workshopStatus && <option value="">—</option>}
+          {(Object.keys(WORKSHOP_LABEL) as WorkshopStatus[]).map((s) => (
+            <option key={s} value={s}>
+              {WORKSHOP_LABEL[s]}
+            </option>
+          ))}
+        </select>
+      </label>
+      {problem && (
+        <span role="alert" className={styles.error}>
+          {problem}
+        </span>
+      )}
     </span>
   );
 }
