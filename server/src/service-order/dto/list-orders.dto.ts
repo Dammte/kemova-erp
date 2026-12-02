@@ -5,6 +5,7 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  IsUUID,
   MaxLength,
   Min,
 } from 'class-validator';
@@ -40,6 +41,11 @@ export class ListOrdersDto {
   @Transform(({ value }) => value === 'true' || value === true)
   @IsBoolean()
   debt?: boolean;
+
+  /** Only this store's orders, among the ones the actor sees. */
+  @IsOptional()
+  @IsUUID()
+  store?: string;
 
   @IsOptional()
   @Type(() => Number)

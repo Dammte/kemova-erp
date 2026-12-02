@@ -12,6 +12,7 @@ import {
   clientVisibleSql,
   isClientVisible,
   scopedStoreId,
+  type OrderAccess,
 } from '../common/store-scope';
 import { isValidCif } from '../common/cif';
 import { StoreCredit, creditByStore } from '../common/client-credit';
@@ -124,8 +125,13 @@ export class ClientsService {
     return this.visibleQuery(actor).orderBy('c.createdAt', 'DESC').getMany();
   }
 
-  async findOne(id: string, actor: AuthUser): Promise<Client> {
-    await assertClientVisible(this.clientRepository.manager, id, actor);
+  /** `read` also reaches the clients of the orders granted to a store. */
+  async findOne(
+    id: string,
+    actor: AuthUser,
+    access: OrderAccess = 'own',
+  ): Promise<Client> {
+    await assertClientVisible(this.clientRepository.manager, id, actor, access);
     const client = await this.clientRepository.findOne({ where: { id } });
     if (!client) throw new NotFoundException('Cliente no encontrado');
     return client;
@@ -211,7 +217,7 @@ export class ClientsService {
     manager?: EntityManager,
   ): Promise<Client> {
     const repo = manager?.getRepository(Client) ?? this.clientRepository;
-    await assertClientVisible(repo.manager, id, actor);
+    await assertClientVisible(repo.manager, id, actor, 'write');
     const current = await repo.findOne({ where: { id } });
     if (!current) throw new NotFoundException('Cliente no encontrado');
     if (current.anonymizedAt) throw new BadRequestException(ANONYMIZED_CLIENT);

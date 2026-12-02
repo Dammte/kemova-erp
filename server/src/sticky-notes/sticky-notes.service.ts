@@ -36,6 +36,7 @@ export class StickyNotesService {
       this.serviceOrderRepository.manager,
       orderId,
       actor,
+      'write',
     );
 
     const stickyNote = this.stickyNotesRepository.create({
@@ -61,6 +62,7 @@ export class StickyNotesService {
       this.serviceOrderRepository.manager,
       orderId,
       actor,
+      'read',
     );
     const notes = await this.stickyNotesRepository.find({
       where: { orderService: { id: orderId } },
@@ -74,11 +76,13 @@ export class StickyNotesService {
     orderId: string,
     id: number,
     actor: AuthUser,
+    access: 'read' | 'write' = 'read',
   ): Promise<StickyNote> {
     await assertOrderVisible(
       this.serviceOrderRepository.manager,
       orderId,
       actor,
+      access,
     );
     const stickyNote = await this.stickyNotesRepository.findOne({
       where: { id, orderService: { id: orderId } },
@@ -97,13 +101,13 @@ export class StickyNotesService {
     updateStickyNoteDto: UpdateStickyNoteDto,
     actor: AuthUser,
   ): Promise<StickyNote> {
-    const stickyNote = await this.findOne(orderId, id, actor);
+    const stickyNote = await this.findOne(orderId, id, actor, 'write');
     Object.assign(stickyNote, updateStickyNoteDto);
     return this.stickyNotesRepository.save(stickyNote);
   }
 
   async remove(orderId: string, id: number, actor: AuthUser): Promise<void> {
-    const stickyNote = await this.findOne(orderId, id, actor);
+    const stickyNote = await this.findOne(orderId, id, actor, 'write');
     await this.stickyNotesRepository.remove(stickyNote);
   }
 }

@@ -54,7 +54,7 @@ export class NoticesService {
   }
 
   async list(orderId: string, actor: AuthUser): Promise<NoticeView[]> {
-    await assertOrderVisible(this.dataSource.manager, orderId, actor);
+    await assertOrderVisible(this.dataSource.manager, orderId, actor, 'read');
     const rows = await this.dataSource.getRepository(OrderNotice).find({
       where: { serviceOrderId: orderId },
       relations: { sentBy: true },
@@ -68,7 +68,7 @@ export class NoticesService {
     dto: CreateNoticeDto,
     actor: AuthUser,
   ): Promise<NoticeView> {
-    await assertOrderVisible(this.dataSource.manager, orderId, actor);
+    await assertOrderVisible(this.dataSource.manager, orderId, actor, 'write');
     const repo = this.dataSource.getRepository(OrderNotice);
     const { id } = await repo.save(
       repo.create({

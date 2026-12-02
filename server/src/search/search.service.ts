@@ -3,7 +3,11 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { Brackets, DataSource } from 'typeorm';
 import type { AuthUser } from '../auth/auth.types';
 import { Client } from '../clients/entities/client.entity';
-import { clientVisibleSql, scopedStoreId } from '../common/store-scope';
+import {
+  clientVisibleSql,
+  orderStoreIds,
+  scopedStoreId,
+} from '../common/store-scope';
 import { ServiceOrder } from '../service-order/entities/service-order.entity';
 import {
   digitsSql,
@@ -92,8 +96,9 @@ export class SearchService {
       .setParameters({ ...each.params, numeric })
       .orderBy('o.createdAt', 'DESC')
       .take(6);
-    const storeId = scopedStoreId(actor);
-    if (storeId) qb.andWhere('o.storeId = :storeId', { storeId });
+    // Also the orders of the stores granted to a store account.
+    const storeIds = orderStoreIds(actor, 'read');
+    if (storeIds) qb.andWhere('o.storeId IN (:...storeIds)', { storeIds });
     const found = await qb.getMany();
     return found.map((o) => ({
       id: o.id,

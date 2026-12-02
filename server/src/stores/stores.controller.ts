@@ -8,6 +8,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Query,
 } from '@nestjs/common';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -15,13 +16,18 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import type { AuthUser } from '../auth/auth.types';
 import { UserRole } from '../users/entities/user.entity';
 import { CreateStoreDto } from './dto/create-store.dto';
+import { SetStoreGrantDto } from './dto/set-store-grant.dto';
 import { SettleCommissionDto } from './dto/settle-commission.dto';
 import { UpdateStoreDto } from './dto/update-store.dto';
+import { StoreGrantsService } from './store-grants.service';
 import { StoresService } from './stores.service';
 
 @Controller('stores')
 export class StoresController {
-  constructor(private readonly storesService: StoresService) {}
+  constructor(
+    private readonly storesService: StoresService,
+    private readonly grants: StoreGrantsService,
+  ) {}
 
   @Get()
   findAll(@CurrentUser() actor: AuthUser) {
@@ -93,5 +99,33 @@ export class StoresController {
     @CurrentUser() actor: AuthUser,
   ) {
     return this.storesService.update(id, dto, actor.id);
+  }
+
+  /** The other stores whose orders this store may see (administrator only). */
+  @Get(':id/grants')
+  @Roles(UserRole.SUPER_ADMIN)
+  listGrants(@Param('id', ParseUUIDPipe) id: string) {
+    return this.grants.list(id);
+  }
+
+  @Put(':id/grants/:ownerId')
+  @Roles(UserRole.SUPER_ADMIN)
+  setGrant(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('ownerId', ParseUUIDPipe) ownerId: string,
+    @Body() dto: SetStoreGrantDto,
+    @CurrentUser() actor: AuthUser,
+  ) {
+    return this.grants.set(id, ownerId, dto.canEdit, actor.id);
+  }
+
+  @Delete(':id/grants/:ownerId')
+  @Roles(UserRole.SUPER_ADMIN)
+  removeGrant(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('ownerId', ParseUUIDPipe) ownerId: string,
+    @CurrentUser() actor: AuthUser,
+  ) {
+    return this.grants.remove(id, ownerId, actor.id);
   }
 }

@@ -63,7 +63,7 @@ export class ClientsController {
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.clientsService.findOne(id, user);
+    return this.clientsService.findOne(id, user, 'read');
   }
 
   /** Design 3.3: figures, devices and the last orders of the client card. */
