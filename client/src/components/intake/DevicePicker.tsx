@@ -5,7 +5,7 @@ import { CircleEllipsis, Grid3x3, Hash, Laptop, LockOpen, Plus, Smartphone, Tabl
 import { SegmentedControl, SelectCards, SelectTiles, TextField, type ChoiceOption } from "@/components/ui";
 import { API_URL, apiFetch } from "@/lib/api";
 import { DEVICE_TYPE_LABEL } from "@/components/orders/orderDetail";
-import PatternLock from "@/components/serviceOrders/PatternLock";
+import PatternLock from "@/components/ui/PatternLock";
 import { DEVICE_TYPES, EMPTY_DEVICE, UNLOCKS, cleanImei, isKnown, type KnownDevice, type NewDevice } from "./intake";
 import { ModelMatch, type KnownBrand, type KnownModel } from "./modelMatch";
 import styles from "./Intake.module.css";

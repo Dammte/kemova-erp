@@ -5,7 +5,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { Button, MoneyInput } from "@/components/ui";
 import { formatEur } from "@/lib/format";
 import { RateSearch } from "@/components/quotes/QuoteForm";
-import PatternLock from "@/components/serviceOrders/PatternLock";
+import PatternLock from "@/components/ui/PatternLock";
 import { DEVICE_TYPES, PATTERN_RE, cleanImei } from "@/components/intake/intake";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import { FAULT_LABEL, PRIORITY_LABEL } from "./orderList";

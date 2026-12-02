@@ -26,26 +26,23 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
-  typescript: {
-    ignoreBuildErrors: true,
-  },
-  eslint: {
-    ignoreDuringBuilds: true,
-  },
   reactStrictMode: true,
   poweredByHeader: false,
-  images: {
-    remotePatterns: [{
-      protocol: "https",
-      hostname: "i.ibb.co",
-      port: '',
-      pathname: "/**"
-    }],
-  },
   // Design R3 3.4: the order is edited block by block on its own page.
   async redirects() {
     return [
       { source: "/serviceOrders/:id/edit", destination: "/ordenes/:id", permanent: true },
+      // The first screens, replaced by the redesign: old links and bookmarks land on their successors.
+      { source: "/serviceOrders", destination: "/ordenes", permanent: true },
+      { source: "/serviceOrders/newServiceOrder", destination: "/ordenes/nueva", permanent: true },
+      { source: "/serviceOrders/intake", destination: "/ordenes/nueva", permanent: true },
+      { source: "/serviceOrders/:id", destination: "/ordenes/:id", permanent: true },
+      { source: "/clients", destination: "/clientes", permanent: true },
+      { source: "/clients/newClients", destination: "/clientes", permanent: true },
+      { source: "/clients/:id", destination: "/clientes?cliente=:id", permanent: true },
+      { source: "/devices", destination: "/clientes", permanent: true },
+      { source: "/services", destination: "/tarifas", permanent: true },
+      { source: "/services/:path*", destination: "/tarifas", permanent: true },
       // The old dashboard: the Panel took its place.
       { source: "/dashboard", destination: "/panel", permanent: true },
       // The old financial reports: money lives in Dinero, legal invoicing outside the ERP.
