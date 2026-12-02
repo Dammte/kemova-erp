@@ -11,6 +11,7 @@ export interface StoreData {
   prefix: string;
   address: string | null;
   phone: string | null;
+  email: string | null;
   legalName: string | null;
   taxId: string | null;
   cashOpensAt: string;
@@ -71,6 +72,7 @@ export interface StoreDraft {
   prefix: string;
   address: string;
   phone: string;
+  email: string;
   legalName: string;
   taxId: string;
   /** "HH:MM". */
@@ -88,6 +90,7 @@ export const emptyStore = (): StoreDraft => ({
   prefix: "",
   address: "",
   phone: "",
+  email: "",
   legalName: "",
   taxId: "",
   cashOpensAt: "09:00",
@@ -104,6 +107,7 @@ export const storeDraftFrom = (s: StoreData): StoreDraft => ({
   prefix: s.prefix,
   address: s.address ?? "",
   phone: s.phone ?? "",
+  email: s.email ?? "",
   legalName: s.legalName ?? "",
   taxId: s.taxId ?? "",
   cashOpensAt: s.cashOpensAt.slice(0, 5),
@@ -129,6 +133,8 @@ export function validateStore(d: StoreDraft, isMain: boolean): StoreErrors {
   if (!HOUR.test(d.cashClosesAt)) e.cashClosesAt = "Escribe la hora como 20:00.";
   else if (HOUR.test(d.cashOpensAt) && d.cashClosesAt <= d.cashOpensAt)
     e.cashClosesAt = "La hora de cierre debe ser posterior a la de apertura.";
+  if (d.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email.trim()))
+    e.email = "Escribe un correo válido, como nombre@dominio.es.";
   if (d.cashFloat === null) e.cashFloat = "Escribe el fondo inicial, aunque sea 0,00.";
   const days = Number(d.warrantyDays);
   if (!Number.isInteger(days) || days < MIN_WARRANTY_DAYS)
@@ -152,6 +158,7 @@ export function storeBody(d: StoreDraft, original?: StoreDraft, isMain = false):
     prefix: d.prefix.trim().toUpperCase(),
     address: d.address.trim(),
     phone: d.phone.trim(),
+    email: d.email.trim(),
     legalName: d.legalName.trim(),
     taxId: d.taxId.trim(),
     cashOpensAt: d.cashOpensAt,

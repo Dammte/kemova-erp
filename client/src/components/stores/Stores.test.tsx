@@ -28,6 +28,7 @@ const store = (id: string, name: string, prefix: string, extra: Partial<StoreDat
   prefix,
   address: null,
   phone: null,
+  email: null,
   legalName: null,
   taxId: null,
   cashOpensAt: "09:00:00",
@@ -115,6 +116,11 @@ describe("store logic", () => {
       warrantyDays: "Al menos 90 días: es el mínimo legal.",
       commissionValue: "El porcentaje no puede pasar de 100.",
     });
+    const ok = { ...emptyStore(), name: "Kemova", city: "Burgos", prefix: "KM" };
+    expect(validateStore({ ...ok, email: "soporte@" }, true)).toEqual({
+      email: "Escribe un correo válido, como nombre@dominio.es.",
+    });
+    expect(validateStore({ ...ok, email: "soporte@kemova.es" }, true)).toEqual({});
   });
 });
 

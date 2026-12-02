@@ -1,5 +1,6 @@
 import { Transform } from 'class-transformer';
 import {
+  IsEmail,
   IsEnum,
   IsInt,
   IsNumber,
@@ -53,6 +54,14 @@ export class CreateStoreDto {
   @MaxLength(20)
   @IsOptional()
   phone?: string | null;
+
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim().toLowerCase() || null : value,
+  )
+  @IsEmail({}, { message: 'Escribe un correo válido (nombre@dominio.es)' })
+  @MaxLength(150)
+  @IsOptional()
+  email?: string | null;
 
   @Transform(emptyToNull)
   @IsString()

@@ -7,6 +7,7 @@ export interface ReceiptStore {
   city: string | null;
   address: string | null;
   phone: string | null;
+  email: string | null;
   legalName: string | null;
   taxId: string | null;
   warrantyDays: number;
@@ -19,12 +20,20 @@ export const QUOTE_DAYS = 30;
 
 const n = (v: string | number | null | undefined) => Number(v ?? 0);
 
-/** Header lines under the brand; empty data is left out, never printed blank. */
+/**
+ * Header lines under the brand: who provides the service (legal name and NIF,
+ * on every printout the customer takes) and how to reach it. Empty data is
+ * left out, never printed blank. The narrow ticket puts the address alone.
+ */
 export function storeLines(store: ReceiptStore | null, format: ReceiptFormat): string[] {
   if (!store) return [];
   const legal = [store.legalName, store.taxId && `NIF ${store.taxId}`].filter(Boolean).join(" · ");
-  const contact = [store.address, store.phone && `Tel. ${store.phone}`].filter(Boolean).join(" · ");
-  return [format === "a4" ? legal : "", contact].filter(Boolean);
+  const reach = [store.phone && `Tel. ${store.phone}`, store.email].filter(Boolean).join(" · ");
+  const lines =
+    format === "a4"
+      ? [legal, [store.address, reach].filter(Boolean).join(" · ")]
+      : [legal, store.address, reach];
+  return lines.filter((l): l is string => Boolean(l));
 }
 
 /** Total, what was paid on account and how, and what is still owed. */

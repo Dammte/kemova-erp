@@ -286,6 +286,7 @@ describe("QuotesPage", () => {
       city: "Medina de Pomar",
       address: "C/ Mayor 1",
       phone: "947 000 000",
+      email: null,
       legalName: null,
       taxId: null,
       warrantyDays: 90,

@@ -157,8 +157,17 @@ export function StoreForm({ store, accounts, onSaved, onCancel }: Props) {
           <legend>Impresos</legend>
           <p className={styles.muted}>Salen en el ticket, la hoja de taller y la etiqueta.</p>
           <TextField label="Dirección" value={d.address} onChange={(e) => set("address", e.target.value)} />
-          <TextField label="Teléfono" value={d.phone} inputMode="tel" onChange={(e) => set("phone", e.target.value)} />
-          <p className={styles.muted}>Datos legales · opcionales, no se imprimen si están vacíos.</p>
+          <div className={styles.pair}>
+            <TextField label="Teléfono" value={d.phone} inputMode="tel" onChange={(e) => set("phone", e.target.value)} />
+            <TextField
+              label="Correo"
+              type="email"
+              value={d.email}
+              error={errors.email}
+              onChange={(e) => set("email", e.target.value)}
+            />
+          </div>
+          <p className={styles.muted}>Datos legales · salen en el resguardo y el presupuesto; no se imprimen si están vacíos.</p>
           <div className={styles.pair}>
             <TextField label="Razón social" value={d.legalName} onChange={(e) => set("legalName", e.target.value)} />
             <TextField label="NIF" value={d.taxId} onChange={(e) => set("taxId", e.target.value.toUpperCase())} />
