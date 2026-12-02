@@ -13,6 +13,7 @@ import {
   fromSupplier,
   stockChange,
   suggestSku,
+  supplierCostLine,
   validate,
   type DraftErrors,
   type PartData,
@@ -214,6 +215,17 @@ export function PartForm({ id, suggestions, onSaved, onCancel }: Props) {
           {textField("ubication", "Ubicación", "Estante B2")}
           {listField("provider", "Proveedor", suggestions.providers)}
         </div>
+        <TextField
+          label="Referencia en el proveedor"
+          placeholder="PT1705"
+          value={draft.supplierRef}
+          error={errors.supplierRef}
+          hint={
+            (original && draft.supplierRef.trim() === (original.supplierRef ?? "") && supplierCostLine(original)) ||
+            "Con ella, «Actualizar costes» lee cada noche su precio en la web del proveedor."
+          }
+          onChange={(e) => set("supplierRef", e.target.value)}
+        />
         <div className={styles.formPair}>
           <TextField
             label={original ? "Stock" : "Stock inicial"}

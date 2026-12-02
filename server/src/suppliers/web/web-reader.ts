@@ -255,7 +255,7 @@ export function readDetail(
   return lines;
 }
 
-const sameRef = (a: string | null, b: string) =>
+export const sameRef = (a: string | null, b: string) =>
   !!a &&
   a.replace(/\s+/g, '').toUpperCase() === b.replace(/\s+/g, '').toUpperCase();
 

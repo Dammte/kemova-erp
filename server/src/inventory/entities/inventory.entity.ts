@@ -9,8 +9,26 @@ import {
   Check,
 } from 'typeorm';
 
+/** What the supplier's search said about a part's reference, the last time it was read. */
+export const SUPPLIER_COST_STATUSES = [
+  'OK',
+  'NO_ENCONTRADA',
+  'AMBIGUA',
+  'SIN_PRECIO',
+] as const;
+export type SupplierCostStatus = (typeof SUPPLIER_COST_STATUSES)[number];
+
+const decimal = {
+  to: (v?: string | null) => v,
+  from: (v: string | null) => (v === null ? v : String(Number(v))),
+};
+
 @Entity('inventory')
 @Check('CHK_inventory_stock_nonnegative', `"stock" IS NULL OR "stock" >= 0`)
+@Check(
+  'CHK_inventory_supplier_cost_status',
+  `"supplierCostStatus" IS NULL OR "supplierCostStatus" IN (${SUPPLIER_COST_STATUSES.map((s) => `'${s}'`).join(', ')})`,
+)
 export class Inventory {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -58,12 +76,32 @@ export class Inventory {
     precision: 12,
     scale: 4,
     nullable: true,
-    transformer: {
-      to: (v?: string | null) => v,
-      from: (v: string | null) => (v === null ? v : String(Number(v))),
-    },
+    transformer: decimal,
   })
   costPrice?: string;
+
+  /** Its reference at the supplier named in `provider`, read by «Actualizar costes». */
+  @Column({ type: 'varchar', length: 40, nullable: true })
+  supplierRef?: string | null;
+
+  /**
+   * What the supplier asks for it today, without VAT. Apart from costPrice,
+   * the average its purchases left, which values the stock.
+   */
+  @Column({
+    type: 'decimal',
+    precision: 12,
+    scale: 4,
+    nullable: true,
+    transformer: decimal,
+  })
+  supplierCost?: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  supplierCostAt?: Date | null;
+
+  @Column({ type: 'varchar', length: 20, nullable: true })
+  supplierCostStatus?: SupplierCostStatus | null;
 
   @Column({ length: 50, nullable: true })
   createdBy?: string;

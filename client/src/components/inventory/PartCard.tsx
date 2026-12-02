@@ -9,24 +9,11 @@ import { API_URL, apiFetch } from "@/lib/api";
 import { formatEur } from "@/lib/format";
 import { StockBadge } from "./StockBadge";
 import { MOVE_LABEL, margin, signed, skuTag, type StockLine, type StockStatus } from "./inventory";
+import { supplierCostLine, type PartData } from "./partForm";
 import styles from "./Inventory.module.css";
 
 /** GET /api/inventory/:id, the fields the card shows. */
-interface Part {
-  id: string;
-  sku: string;
-  name: string;
-  description: string | null;
-  category: string | null;
-  brand: string | null;
-  model: string | null;
-  ubication: string | null;
-  provider: string | null;
-  stock: number | null;
-  minimalStock: number | null;
-  salesPrice: string | number | null;
-  costPrice: string | null;
-}
+type Part = PartData;
 
 /** What a movement without an order or a note was. */
 const MOVE_DETAIL: Record<StockLine["kind"], string> = {
@@ -187,6 +174,15 @@ export function PartCard({
         <dd>{part.brand ?? "—"}</dd>
         <dt>Proveedor</dt>
         <dd>{part.provider ?? "—"}</dd>
+        {part.supplierRef && (
+          <>
+            <dt>Ref. proveedor</dt>
+            <dd>
+              {part.supplierRef}
+              <span className={styles.muted}> · {supplierCostLine(part)}</span>
+            </dd>
+          </>
+        )}
         <dt>Mínimo</dt>
         <dd>{min}</dd>
         {part.description && (

@@ -50,7 +50,8 @@ export type AuditAction =
   | 'SUPPLIER_WEB_TESTED'
   | 'SUPPLIER_PRODUCT_LOOKUP'
   | 'SUPPLIER_ORDERS_SYNCED'
-  | 'SUPPLIER_ORDER_STATE_CHANGED';
+  | 'SUPPLIER_ORDER_STATE_CHANGED'
+  | 'SUPPLIER_COSTS_UPDATED';
 
 export interface AuditEntry {
   action: AuditAction;

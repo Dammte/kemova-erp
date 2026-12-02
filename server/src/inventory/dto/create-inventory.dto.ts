@@ -80,6 +80,15 @@ export class CreateInventoryDto {
   @MaxLength(50)
   provider?: string;
 
+  /** Its reference at that supplier; «Actualizar costes» looks it up. Null clears it. */
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() || null : value,
+  )
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  supplierRef?: string | null;
+
   @Transform(toNumber)
   @IsOptional()
   @IsInt()
