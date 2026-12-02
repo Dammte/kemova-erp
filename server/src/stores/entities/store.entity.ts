@@ -59,6 +59,10 @@ export class Store {
   @Column({ type: 'varchar', length: 20, nullable: true })
   phone: string | null;
 
+  /** Printed with the phone; not printed when empty. */
+  @Column({ type: 'varchar', length: 150, nullable: true })
+  email: string | null;
+
   /** Legal name and tax id for the printouts; not printed when empty. */
   @Column({ type: 'varchar', length: 150, nullable: true })
   legalName: string | null;
