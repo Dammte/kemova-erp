@@ -31,6 +31,16 @@ export interface WebOrderLine {
   lineTotal: string | null;
 }
 
+/** A product as the shop's search lists it. */
+export interface WebProduct {
+  name: string;
+  ref: string | null;
+  /** «12.5», or null when the price is not shown. */
+  price: string | null;
+  url: string;
+  imageUrl: string | null;
+}
+
 /** For an input's name inside [name="…"]. */
 const quoted = (name: string) => name.replace(/["\\]/g, '\\$&');
 
@@ -224,4 +234,48 @@ export function readDetail(
     });
   }
   return lines;
+}
+
+/** The products of the shop's search results page, at most `max`. */
+export function readSearch(
+  html: string,
+  pageUrl: string,
+  config: NonNullable<SupplierWebConfig['search']>,
+  max = 5,
+): WebProduct[] {
+  const $ = load(html);
+  const products: WebProduct[] = [];
+  for (const row of select($, null, config.rowSelector).toArray()) {
+    const name = textOf($, row, config.nameSelector);
+    const url = linkOf($, row, config.linkSelector, pageUrl);
+    if (!name || !url) continue;
+    let imageUrl: string | null = null;
+    if (config.imageSelector) {
+      const img = select($, row, config.imageSelector).first();
+      const src =
+        img.attr('data-full-size-image-url') ??
+        img.attr('data-src') ??
+        img.attr('src');
+      try {
+        imageUrl =
+          src && !src.startsWith('data:')
+            ? new URL(src, pageUrl).toString()
+            : null;
+      } catch {
+        imageUrl = null;
+      }
+    }
+    products.push({
+      name: name.slice(0, 150),
+      ref:
+        textOf($, row, config.refSelector)
+          ?.replace(/^Referencia:\s*/i, '')
+          .slice(0, 40) ?? null,
+      price: parseMoney(textOf($, row, config.priceSelector)),
+      url,
+      imageUrl,
+    });
+    if (products.length === max) break;
+  }
+  return products;
 }
