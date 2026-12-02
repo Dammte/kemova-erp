@@ -8,6 +8,7 @@ import { API_URL, apiFetch } from "@/lib/api";
 import type { ReceiptStore } from "@/components/receipt/receipt";
 import styles from "@/components/receipt/ReceiptPage.module.css";
 import { QuoteDocument } from "./QuoteDocument";
+import { QuotePdfButton } from "./QuotePdfButton";
 import type { QuoteDetail } from "./quotes";
 
 async function getJson<T>(url: string): Promise<T> {
@@ -17,8 +18,8 @@ async function getJson<T>(url: string): Promise<T> {
 }
 
 /**
- * /presupuestos/:id/imprimir: the quote alone on an A4 page. «Imprimir» also
- * saves it as PDF from the print dialog, to attach it by hand (D7).
+ * /presupuestos/:id/imprimir: the quote alone on an A4 page, to print it or
+ * download it as a PDF file.
  */
 export function QuotePrintPage({ id }: { id: string }) {
   const [data, setData] = useState<{ quote: QuoteDetail; store: ReceiptStore | null } | null>(null);
@@ -57,8 +58,9 @@ export function QuotePrintPage({ id }: { id: string }) {
           disabledReason={data ? undefined : "Cargando el presupuesto…"}
           onClick={() => window.print()}
         >
-          Imprimir / PDF
+          Imprimir
         </Button>
+        {data && <QuotePdfButton quote={data.quote} store={data.store} />}
       </div>
       {failed ? (
         <p className={styles.error} role="alert">
