@@ -262,7 +262,7 @@ function Loaded({ order, payments, notes, notices, onChanged }: LoadedOrder & { 
           ) : (
             <ClientCard order={order} action={editButton("cliente")}>
               <p className={panel.actions}>
-                <Link href={`/clients/${order.client.id}`} className={panel.action}>
+                <Link href={`/clientes?cliente=${order.client.id}`} className={panel.action}>
                   Ficha del cliente
                 </Link>
               </p>

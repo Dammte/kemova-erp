@@ -884,7 +884,7 @@ describe("order helpers", () => {
       tab(NOTES_TAB);
       expect(screen.getByRole("button", { name: "Enviar aviso" })).toHaveProperty("disabled", true);
       screen.getByText("El cliente no tiene teléfono");
-      expect(screen.getByRole("link", { name: "Añadir" }).getAttribute("href")).toBe("/clients/c1");
+      expect(screen.getByRole("link", { name: "Añadir" }).getAttribute("href")).toBe("/clientes?cliente=c1");
     });
   });
 });

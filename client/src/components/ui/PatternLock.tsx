@@ -157,12 +157,12 @@ export default function PatternLock({ value, onChange }: Props) {
     }
     curRef.current = { x: -1, y: -1 };
     requestAnimationFrame(redraw);
-  }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [value]);  
 
   // Dibujo inicial
   useEffect(() => {
     requestAnimationFrame(redraw);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);  
 
   // ── Coordenadas escaladas ─────────────────────────────────────────────────
   const coords = (
