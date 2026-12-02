@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { SupplierCostsController } from './costs/supplier-costs.controller';
+import { SupplierCostsService } from './costs/supplier-costs.service';
 import { Supplier } from './entities/supplier.entity';
 import {
   SupplierOrder,
@@ -16,8 +18,17 @@ import { SupplierWebService } from './web/supplier-web.service';
   imports: [
     TypeOrmModule.forFeature([Supplier, SupplierOrder, SupplierOrderLine]),
   ],
-  controllers: [SuppliersController, SupplierOrdersController],
-  providers: [SuppliersService, SupplierWebService, SupplierOrdersService],
+  controllers: [
+    SuppliersController,
+    SupplierOrdersController,
+    SupplierCostsController,
+  ],
+  providers: [
+    SuppliersService,
+    SupplierWebService,
+    SupplierOrdersService,
+    SupplierCostsService,
+  ],
   exports: [SuppliersService, SupplierWebService, SupplierOrdersService],
 })
 export class SuppliersModule {}

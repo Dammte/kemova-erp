@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { Button } from "@/components/ui";
+import { SupplierCostsButton } from "./SupplierCostsButton";
 import { API_URL, apiFetch } from "@/lib/api";
 import { formatEur } from "@/lib/format";
 import { PartCard } from "./PartCard";
@@ -91,6 +92,7 @@ function Header({ view, onNew, summary }: { view: View; onNew?: () => void; summ
           </Button>
         </div>
       </header>
+      <SupplierCostsButton />
       <div className={styles.tabs} role="tablist" aria-label="Vista">
         {VIEWS.map(([v, label]) => (
           <button

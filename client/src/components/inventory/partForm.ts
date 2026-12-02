@@ -1,4 +1,5 @@
 /** Design 3.4 «Nuevo repuesto» / «Editar repuesto»: the form's pure logic. */
+import { formatEur } from "@/lib/format";
 
 /** GET /api/inventory/:id, the fields the form edits. */
 export interface PartData {
@@ -15,6 +16,11 @@ export interface PartData {
   minimalStock: number | null;
   salesPrice: string | number | null;
   costPrice: string | null;
+  /** Its reference at the supplier in `provider`, and what «Actualizar costes» read for it. */
+  supplierRef?: string | null;
+  supplierCost?: string | null;
+  supplierCostAt?: string | null;
+  supplierCostStatus?: "OK" | "NO_ENCONTRADA" | "AMBIGUA" | "SIN_PRECIO" | null;
 }
 
 /** What the form holds: text as typed, amounts as MoneyInput reads them. */
@@ -26,6 +32,7 @@ export interface PartDraft {
   model: string;
   ubication: string;
   provider: string;
+  supplierRef: string;
   description: string;
   stock: string;
   minimalStock: string;
@@ -57,6 +64,7 @@ export const emptyDraft = (): PartDraft => ({
   model: "",
   ubication: "",
   provider: "",
+  supplierRef: "",
   description: "",
   stock: "0",
   minimalStock: "0",
@@ -79,6 +87,7 @@ export const draftFrom = (p: PartData): PartDraft => ({
   model: p.model ?? "",
   ubication: p.ubication ?? "",
   provider: p.provider ?? "",
+  supplierRef: p.supplierRef ?? "",
   description: p.description ?? "",
   stock: String(p.stock ?? 0),
   minimalStock: String(p.minimalStock ?? 0),
@@ -119,6 +128,7 @@ export function validate(d: PartDraft): DraftErrors {
   for (const k of ["category", "brand", "model", "ubication", "provider"] as const) {
     if (d[k].trim().length > 50) e[k] = "Como mucho 50 caracteres.";
   }
+  if (d.supplierRef.trim().length > 40) e.supplierRef = "Como mucho 40 caracteres.";
   return e;
 }
 
@@ -141,6 +151,7 @@ export function bodyFor(d: PartDraft, original?: PartData): Record<string, unkno
     model: text(d.model, creating),
     ubication: text(d.ubication, creating),
     provider: text(d.provider, creating),
+    supplierRef: text(d.supplierRef, creating),
     description: text(d.description, creating),
     stock: wholeNumber(d.stock) ?? 0,
     minimalStock: wholeNumber(d.minimalStock) ?? 0,
@@ -173,7 +184,7 @@ export function stockChange(d: PartDraft, original: PartData): number | null {
 
 /**
  * A result of the supplier's search copied into the draft: its name, its
- * reference as the SKU (when none was typed), the supplier and its web price
+ * reference as the SKU (when none was typed) and as its supplier reference, the supplier and its web price
  * as the cost. The rest stays as the administrator left it.
  */
 export function fromSupplier(
@@ -187,6 +198,31 @@ export function fromSupplier(
     name: p.name.trim().slice(0, 100),
     sku: d.sku.trim() ? d.sku : sku,
     provider: supplierName.slice(0, 50) || d.provider,
+    supplierRef: p.ref?.trim().slice(0, 40) || d.supplierRef,
     costPrice: p.price === null ? d.costPrice : cents(p.price),
   };
+}
+
+const two = (n: number) => String(n).padStart(2, "0");
+const day = (iso: string) => {
+  const d = new Date(iso);
+  return `${two(d.getDate())}/${two(d.getMonth() + 1)}`;
+};
+
+/** What «Actualizar costes» last read for the part's supplier reference, said in a line. */
+export function supplierCostLine(p: PartData): string | null {
+  if (!p.supplierRef) return null;
+  const last = p.supplierCost != null ? ` Último precio leído: ${formatEur(p.supplierCost)} sin IVA.` : "";
+  switch (p.supplierCostStatus) {
+    case "OK":
+      return `En el proveedor: ${formatEur(p.supplierCost ?? 0)} sin IVA (leído el ${day(p.supplierCostAt!)}).`;
+    case "NO_ENCONTRADA":
+      return `El proveedor no tiene la referencia ${p.supplierRef}: revísala.${last}`;
+    case "AMBIGUA":
+      return `La referencia ${p.supplierRef} tiene varios precios en el proveedor.${last}`;
+    case "SIN_PRECIO":
+      return `El proveedor no muestra precio para ${p.supplierRef}.${last}`;
+    default:
+      return "Aún sin leer: «Actualizar costes» consultará su precio.";
+  }
 }

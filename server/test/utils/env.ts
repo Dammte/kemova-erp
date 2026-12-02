@@ -8,6 +8,8 @@ process.env.CORS_ORIGIN = 'http://localhost:3000';
 process.env.DEVICE_SECRET_KEY = randomBytes(32).toString('base64');
 process.env.DEVICE_SECRET_KEY_ID = 'v1';
 process.env.DEVICE_SECRET_PURGE_DISABLED = 'true';
+process.env.SUPPLIER_COST_NIGHTLY_DISABLED = 'true';
+process.env.SUPPLIER_COST_DELAY_MS = '0';
 process.env.THROTTLE_DISABLED = process.env.THROTTLE_DISABLED ?? 'true';
 process.env.DB_SSL = 'false';
 delete process.env.DB_HOST;

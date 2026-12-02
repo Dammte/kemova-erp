@@ -112,7 +112,22 @@ export class InventoryService {
         lock: { mode: 'pessimistic_write' },
       });
       if (!part) throw new NotFoundException('Repuesto no encontrado');
-      await repo.update(id, data);
+      // A new reference or supplier: what was read for the old one no longer applies.
+      const moved =
+        (data.supplierRef !== undefined &&
+          (data.supplierRef ?? null) !== (part.supplierRef ?? null)) ||
+        (data.provider !== undefined &&
+          (data.provider ?? null) !== (part.provider ?? null));
+      await repo.update(id, {
+        ...data,
+        ...(moved
+          ? {
+              supplierCost: null,
+              supplierCostAt: null,
+              supplierCostStatus: null,
+            }
+          : {}),
+      });
       if (data.stock !== undefined && data.stock !== null) {
         await recordStock(m, {
           inventoryId: id,
