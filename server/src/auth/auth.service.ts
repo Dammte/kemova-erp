@@ -7,7 +7,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { createHash, randomBytes } from 'crypto';
 import { IsNull, Not, Repository } from 'typeorm';
 import { AuditService } from '../audit/audit.service';
-import { User } from '../users/entities/user.entity';
+import { StoreGrant } from '../stores/entities/store-grant.entity';
+import { User, UserRole } from '../users/entities/user.entity';
 import {
   LOCKOUT_MS,
   MAX_FAILED_LOGINS,
@@ -15,7 +16,7 @@ import {
   SESSION_IDLE_MS,
   SESSION_TOUCH_MS,
 } from './auth.constants';
-import { AuthUser } from './auth.types';
+import { AuthUser, StoreAccess } from './auth.types';
 import { Session } from './entities/session.entity';
 import { PasswordService } from './password.service';
 
@@ -30,7 +31,7 @@ export function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
 
-export function toAuthUser(user: User): AuthUser {
+export function toAuthUser(user: User, grants: StoreAccess[] = []): AuthUser {
   return {
     id: user.id,
     email: user.email,
@@ -38,6 +39,7 @@ export function toAuthUser(user: User): AuthUser {
     role: user.role,
     storeId: user.storeId ?? null,
     mustChangePassword: user.mustChangePassword,
+    grants,
   };
 }
 
@@ -186,7 +188,23 @@ export class AuthService {
     if (now - session.lastSeenAt.getTime() > SESSION_TOUCH_MS) {
       await this.sessions.update(session.id, { lastSeenAt: new Date(now) });
     }
-    return { user: toAuthUser(session.user), sessionId: session.id };
+    return {
+      user: toAuthUser(session.user, await this.grantsOf(session.user)),
+      sessionId: session.id,
+    };
+  }
+
+  /** The other stores a store account was granted, while they are active. */
+  private async grantsOf(user: User): Promise<StoreAccess[]> {
+    if (user.role !== UserRole.STORE_ADMIN || !user.storeId) return [];
+    const rows = await this.users.manager
+      .getRepository(StoreGrant)
+      .createQueryBuilder('g')
+      .innerJoin('g.ownerStore', 's', 's."isActive"')
+      .select(['g.ownerStoreId', 'g.canEdit'])
+      .where('g.granteeStoreId = :storeId', { storeId: user.storeId })
+      .getMany();
+    return rows.map((g) => ({ storeId: g.ownerStoreId, canEdit: g.canEdit }));
   }
 
   async logout(

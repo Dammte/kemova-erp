@@ -52,6 +52,10 @@ const USERS = [
   { id: "u2", fullName: "Marta Ibáñez", role: "STORE_ADMIN", storeId: "s2", isActive: true },
 ];
 
+const GRANTS = [
+  { ownerStore: { id: "s1", name: "Medina de Pomar" }, canEdit: false, grantedBy: "Ana Rojo", createdAt: "2026-12-01T10:00:00Z" },
+];
+
 const fetchMock = vi.fn();
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
@@ -69,6 +73,13 @@ beforeEach(() => {
         { id: "h2", type: "percent", value: "15.00", createdAt: "2026-09-01T10:00:00Z", changedBy: { id: "me", fullName: "Ana Rojo" } },
         { id: "h1", type: "percent", value: "12.00", createdAt: "2026-03-10T10:00:00Z", changedBy: null },
       ]);
+    if (url === "/api/stores/s2/grants/s3" && init?.method === "PUT")
+      return json([
+        ...GRANTS,
+        { ownerStore: { id: "s3", name: "Espinosa" }, canEdit: JSON.parse(init.body as string).canEdit, grantedBy: "Ana Rojo", createdAt: "2026-12-02T10:00:00Z" },
+      ]);
+    if (url === "/api/stores/s2/grants/s1" && init?.method === "DELETE") return json([]);
+    if (url.endsWith("/grants")) return json(url.includes("/s2/") ? GRANTS : []);
     if (url.startsWith("/api/stores/")) return json({ id: url.split("/")[3] });
     return json({}, 404);
   });
@@ -209,5 +220,41 @@ describe("StoresPage", () => {
     render(<StoresPage />);
     screen.getByText("Sin permiso.");
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("grants a store to see or edit another store's orders, and takes it back", async () => {
+    params = new URLSearchParams("tienda=s2");
+    render(<StoresPage />);
+    await act(async () => {});
+    const card = screen.getByRole("complementary", { name: "Tienda Villarcayo" });
+    const granted = within(card).getByRole("list", { name: "Permisos concedidos" });
+    within(granted).getByText("Medina de Pomar");
+    expect((within(granted).getByLabelText("Permiso sobre Medina de Pomar") as HTMLSelectElement).value).toBe("view");
+    // Only the stores not granted yet, never itself.
+    const pick = within(card).getByLabelText("Tienda") as HTMLSelectElement;
+    expect([...pick.options].map((o) => o.textContent)).toEqual(["Elige una tienda…", "Espinosa"]);
+
+    fireEvent.change(pick, { target: { value: "s3" } });
+    fireEvent.change(within(card).getByLabelText("Permiso"), { target: { value: "edit" } });
+    await act(async () => {
+      fireEvent.click(within(card).getByRole("button", { name: "Conceder" }));
+    });
+    expect(sent("PUT")).toEqual(["/api/stores/s2/grants/s3", { canEdit: true }]);
+    expect((within(card).getByLabelText("Permiso sobre Espinosa") as HTMLSelectElement).value).toBe("edit");
+    // Nothing of the store's own form is touched by it.
+    expect(within(card).queryByRole("button", { name: "Guardar cambios" })).toBeNull();
+
+    await act(async () => {
+      fireEvent.click(within(card).getByRole("button", { name: "Quitar el permiso sobre Medina de Pomar" }));
+    });
+    expect(fetchMock.mock.calls.some(([u, i]) => u === "/api/stores/s2/grants/s1" && (i as RequestInit)?.method === "DELETE")).toBe(true);
+  });
+
+  it("offers no grants on the workshop", async () => {
+    params = new URLSearchParams("tienda=s1");
+    render(<StoresPage />);
+    await act(async () => {});
+    const card = screen.getByRole("complementary", { name: "Tienda Medina de Pomar" });
+    expect(within(card).queryByText("Órdenes de otras tiendas")).toBeNull();
   });
 });

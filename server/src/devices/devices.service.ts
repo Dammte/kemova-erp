@@ -7,7 +7,9 @@ import {
   assertClientVisible,
   assertDeviceVisible,
   clientVisibleSql,
+  orderStoreIds,
   scopedStoreId,
+  type OrderAccess,
 } from '../common/store-scope';
 import { Device } from './entities/device.entity';
 import { CreateDeviceDto } from './dto/create-device.dto';
@@ -65,28 +67,33 @@ export class DevicesService {
   }
 
   /** A store sees the devices of the clients it sees. */
-  assertVisible(id: string, actor: AuthUser): Promise<void> {
-    return assertDeviceVisible(this.dataSource.manager, id, actor);
+  assertVisible(
+    id: string,
+    actor: AuthUser,
+    access: OrderAccess = 'own',
+  ): Promise<void> {
+    return assertDeviceVisible(this.dataSource.manager, id, actor, access);
   }
 
   /**
    * The unlock code is more private than the device: a store reads it only for
    * a device it has had in an order (or one with no order yet). A client found
-   * by phone at another store does not bring that store's codes along.
+   * by phone at another store does not bring that store's codes along. A
+   * store granted to edit another store's orders reads the codes of those.
    */
   async assertSecretVisible(id: string, actor: AuthUser): Promise<void> {
-    await this.assertVisible(id, actor);
-    const storeId = scopedStoreId(actor);
-    if (!storeId) return;
+    await this.assertVisible(id, actor, 'write');
+    const storeIds = orderStoreIds(actor, 'write');
+    if (!storeIds) return;
     const [row] = await this.dataSource.query<{ ok: boolean }[]>(
       `SELECT NOT EXISTS (
                 SELECT 1 FROM service_orders o
                  WHERE o."deviceId" = $1 AND o."deletedAt" IS NULL)
               OR EXISTS (
                 SELECT 1 FROM service_orders o
-                 WHERE o."deviceId" = $1 AND o."storeId" = $2
+                 WHERE o."deviceId" = $1 AND o."storeId" = ANY($2::uuid[])
                    AND o."deletedAt" IS NULL) AS ok`,
-      [id, storeId],
+      [id, storeIds],
     );
     if (!row?.ok) throw new NotFoundException('Dispositivo no encontrado');
   }
@@ -106,14 +113,14 @@ export class DevicesService {
 
   /** Without an actor (internal calls) the device is not limited to a store. */
   async findOne(id: string, actor?: AuthUser): Promise<Device> {
-    if (actor) await this.assertVisible(id, actor);
+    if (actor) await this.assertVisible(id, actor, 'read');
     const device = await this.deviceRepository.findOne({ where: { id } });
     if (!device) throw new NotFoundException('Dispositivo no encontrado');
     return device;
   }
 
   async findByClientId(clientId: string, actor: AuthUser): Promise<Device[]> {
-    await assertClientVisible(this.dataSource.manager, clientId, actor);
+    await assertClientVisible(this.dataSource.manager, clientId, actor, 'read');
     return this.deviceRepository.find({
       where: { clientId },
       order: { createdAt: 'DESC' },
@@ -125,7 +132,7 @@ export class DevicesService {
     dto: UpdateDeviceDto,
     actor: AuthUser,
   ): Promise<Device> {
-    await this.assertVisible(id, actor);
+    await this.assertVisible(id, actor, 'write');
     const actorUserId = actor.id;
     const { code, pattern, ...data } = dto;
     const secret = DeviceSecretService.pick({ code, pattern });

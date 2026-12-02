@@ -38,12 +38,15 @@ export class ServiceHistoryService {
   ): Promise<ServiceHistory> {
     const { serviceOrderId, deviceId, ...rest } = dto;
 
-    const serviceOrder = await this.serviceOrderRepository.findOne({
-      where: { id: serviceOrderId, deletedAt: IsNull(), ...orderScope(actor) },
+    await assertOrderVisible(
+      this.serviceOrderRepository.manager,
+      serviceOrderId,
+      actor,
+      'write',
+    );
+    const serviceOrder = await this.serviceOrderRepository.findOneOrFail({
+      where: { id: serviceOrderId },
     });
-    if (!serviceOrder) {
-      throw new NotFoundException('Orden de servicio no encontrada');
-    }
 
     if (deviceId) {
       const device = await this.deviceRepository.findOne({
@@ -71,6 +74,7 @@ export class ServiceHistoryService {
       this.serviceOrderRepository.manager,
       serviceOrderId,
       actor,
+      'read',
     );
     const rows = await this.serviceHistoryRepository.find({
       where: { serviceOrderId },
@@ -84,7 +88,7 @@ export class ServiceHistoryService {
     const serviceHistory = await this.serviceHistoryRepository.findOne({
       where: {
         id,
-        serviceOrder: { deletedAt: IsNull(), ...orderScope(actor) },
+        serviceOrder: { deletedAt: IsNull(), ...orderScope(actor, 'read') },
       },
       relations: { performedBy: true },
     });

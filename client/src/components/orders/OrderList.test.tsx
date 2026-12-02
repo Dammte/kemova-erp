@@ -408,12 +408,37 @@ describe("OrderList", () => {
   });
 });
 
+describe("orders of other stores", () => {
+  it("offers the «Tienda» filter and labels each order with its store", async () => {
+    respond({
+      ...PAGE,
+      rows: PAGE.rows.map((r, i) => ({ ...r, storeId: i ? "s2" : "s1", storeName: i ? "Villarcayo" : "Medina" })),
+      stores: [
+        { id: "s1", name: "Medina" },
+        { id: "s2", name: "Villarcayo" },
+      ],
+    });
+    await show();
+    const filter = screen.getByLabelText("Tienda") as HTMLSelectElement;
+    expect([...filter.options].map((o) => o.textContent)).toEqual(["Todas las tiendas", "Medina", "Villarcayo"]);
+    within(screen.getAllByRole("row")[2]).getByText("Villarcayo");
+    fireEvent.change(filter, { target: { value: "s2" } });
+    expect(replace).toHaveBeenLastCalledWith("/ordenes?tienda=s2", { scroll: false });
+  });
+
+  it("shows neither when the list has a single store", async () => {
+    await show();
+    expect(screen.queryByLabelText("Tienda")).toBeNull();
+  });
+});
+
 describe("list query", () => {
   it("reads the address and ignores what it does not know", () => {
     expect(readQuery(new URLSearchParams("tab=nope&page=-3"))).toEqual({
       tab: "open",
       q: "",
       view: null,
+      store: null,
       page: 1,
     });
     const q = readQuery(new URLSearchParams("tab=cancelado&q=ana&vista=uncollected&page=4"));
@@ -422,6 +447,9 @@ describe("list query", () => {
     // The older link to «Con saldo pendiente» still works.
     expect(readQuery(new URLSearchParams("debt=true")).view).toBe("debt");
     expect(readQuery(new URLSearchParams("vista=nope")).view).toBeNull();
+    // The «Tienda» filter: Spanish in the address, the API's own name.
+    const s = readQuery(new URLSearchParams("tienda=s2"));
+    expect([queryString(s), queryString(s, true)]).toEqual(["tienda=s2", "store=s2"]);
   });
 
   it("marks days in the shop from 7 and from 30", () => {
