@@ -434,7 +434,7 @@ function OrderCard({ id, onClose, onChanged }: CardProps) {
               </tbody>
               <tfoot>
                 <tr>
-                  <td colSpan={4}>Suma de las líneas</td>
+                  <td colSpan={4}>Suma de las líneas sin IVA</td>
                   <td>{money(linesTotal(lines).toFixed(2))}</td>
                 </tr>
               </tfoot>

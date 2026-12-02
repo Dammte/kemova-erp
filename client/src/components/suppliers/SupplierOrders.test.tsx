@@ -151,7 +151,10 @@ describe("Pedidos al proveedor", () => {
     const card = within(screen.getByRole("complementary", { name: "Pedido REF1" }));
     expect(card.getByRole("link", { name: /Ver el pedido en su web/ }).getAttribute("href")).toBe("https://b2b.norte.test/pedido/1");
     expect(card.getByRole("link", { name: "Batería X" }).getAttribute("href")).toBe("https://b2b.norte.test/busqueda?s=BT0001");
-    expect(card.getByText("Suma de las líneas").nextSibling?.textContent).toMatch(/^41,04\s€$/);
+    expect(card.getByText("Suma de las líneas sin IVA").nextSibling?.textContent).toMatch(/^41,04\s€$/);
+    // The supplier's total is what it charged; lines are kept without VAT.
+    expect(card.getByText("Total con IVA")).toBeTruthy();
+    expect(card.getByRole("columnheader", { name: "Precio sin IVA" })).toBeTruthy();
     expect(card.getByRole("button", { name: "Descartar" })).toBeTruthy();
     expect(card.getByRole("link", { name: "Revisar y recibir" }).getAttribute("href")).toBe("/inventario?vista=importar&pedidoProveedor=1");
   });
