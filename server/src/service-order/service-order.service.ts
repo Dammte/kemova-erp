@@ -45,7 +45,11 @@ import { ServiceHistory } from '../service-history/entities/service-history.enti
 import { Store } from '../stores/entities/store.entity';
 import { OrderLine, OrderLineKind } from './entities/order-line.entity';
 import type { AuthUser } from '../auth/auth.types';
-import { orderScope, scopedStoreId } from '../common/store-scope';
+import {
+  assertOrderWritable,
+  orderScope,
+  scopedStoreId,
+} from '../common/store-scope';
 import { CREDIT, OrderPayment } from './entities/order-payment.entity';
 import { OrderPaymentsService } from './order-payments.service';
 import { commissionFor, NO_COMMISSION } from './commission';
@@ -785,7 +789,7 @@ export class ServiceOrderService {
     actor: AuthUser,
   ): Promise<ServiceOrder[]> {
     const orders = await this.serviceOrderRepository.find({
-      where: { clientId, deletedAt: IsNull(), ...orderScope(actor) },
+      where: { clientId, deletedAt: IsNull(), ...orderScope(actor, 'read') },
       relations: ['device', 'services', 'lines'],
       order: { createdAt: 'DESC', lines: { position: 'ASC' } },
       withDeleted: true,
@@ -808,13 +812,22 @@ export class ServiceOrderService {
     return orders;
   }
 
-  /** Without an actor (internal calls) the order is not limited to a store. */
+  /**
+   * Without an actor (internal calls) the order is not limited to a store. A
+   * store account also reaches the orders of the stores granted to it; for
+   * `write`, only those whose grant allows editing (403 otherwise).
+   */
   async findOne(
     id: string,
     actor?: AuthUser,
+    access: 'read' | 'write' = 'read',
   ): Promise<ServiceOrder & { quote: OrderQuote | null }> {
     const serviceOrder = await this.serviceOrderRepository.findOne({
-      where: { id, deletedAt: IsNull(), ...(actor ? orderScope(actor) : {}) },
+      where: {
+        id,
+        deletedAt: IsNull(),
+        ...(actor ? orderScope(actor, 'read') : {}),
+      },
       relations: [
         'client',
         'device',
@@ -831,6 +844,9 @@ export class ServiceOrderService {
       throw new NotFoundException(
         `Orden de servicio con ID ${id} no encontrada`,
       );
+    }
+    if (actor && access === 'write') {
+      assertOrderWritable(serviceOrder.storeId, actor);
     }
 
     // Only what the screens show of the original: its number.
@@ -875,7 +891,18 @@ export class ServiceOrderService {
         'Solo el administrador puede usar piezas del inventario',
       );
     }
-    const serviceOrder = await this.findOne(id, actor);
+    const serviceOrder = await this.findOne(id, actor, 'write');
+    // A granted order's money stays with its own store: its cash, its payments.
+    const own = scopedStoreId(actor);
+    if (
+      own &&
+      serviceOrder.storeId !== own &&
+      updateServiceOrderDto.amountPaid !== undefined
+    ) {
+      throw new ForbiddenException(
+        'Los cobros de esta orden los registra la tienda que la recibió.',
+      );
+    }
     if (
       expectedUpdatedAt &&
       new Date(expectedUpdatedAt).getTime() !== serviceOrder.updatedAt.getTime()

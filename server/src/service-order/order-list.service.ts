@@ -3,7 +3,8 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { Brackets, DataSource, In, SelectQueryBuilder } from 'typeorm';
 import type { AuthUser } from '../auth/auth.types';
 import { Brand } from '../brands/entities/brand.entity';
-import { scopedStoreId } from '../common/store-scope';
+import { orderStoreIds } from '../common/store-scope';
+import { Store } from '../stores/entities/store.entity';
 import {
   digitsSql,
   everyWordSql,
@@ -72,6 +73,9 @@ export interface OrderRow {
   location: string | null;
   /** The workshop's own status of a partner store's order, if it went there. */
   workshopStatus: string | null;
+  /** The store the order belongs to. */
+  storeId: string;
+  storeName: string;
 }
 
 export interface OrderList {
@@ -83,6 +87,11 @@ export interface OrderList {
   counts: Record<OrderTab, number>;
   /** Open orders in each quick view, regardless of tab and search. */
   views: Record<OrderView, number>;
+  /**
+   * The stores the actor sees orders of, for the «Tienda» filter; empty when
+   * it sees only one (a store without grants).
+   */
+  stores: { id: string; name: string }[];
 }
 
 interface RawRow {
@@ -104,6 +113,8 @@ interface RawRow {
   warrantyOf: string | null;
   location: string | null;
   workshopStatus: string | null;
+  storeId: string;
+  storeName: string;
 }
 
 /** Design 1.4: the order list with its tabs, search, filters and pages. */
@@ -113,6 +124,7 @@ export class OrderListService {
 
   async list(query: ListOrdersDto, actor: AuthUser): Promise<OrderList> {
     const page = query.page ?? 1;
+    const storeIds = orderStoreIds(actor, 'read');
     const base = () => {
       // withDeleted keeps orders of archived clients; deleted orders are
       // filtered explicitly.
@@ -121,8 +133,10 @@ export class OrderListService {
         .createQueryBuilder('o')
         .withDeleted()
         .where('o.deletedAt IS NULL');
-      const storeId = scopedStoreId(actor);
-      if (storeId) qb.andWhere('o.storeId = :storeId', { storeId });
+      // A store account also sees the orders of the stores granted to it.
+      if (storeIds) qb.andWhere('o.storeId IN (:...storeIds)', { storeIds });
+      if (query.store)
+        qb.andWhere('o.storeId = :store', { store: query.store });
       return qb;
     };
 
@@ -132,7 +146,8 @@ export class OrderListService {
       // Older devices keep the brand's id instead of its name.
       .leftJoin(Brand, 'b', 'b.id::text = d.brand')
       // The original may be in the trash: its code still marks the claim.
-      .leftJoin('service_orders', 'w', 'w.id = o."warrantyOfId"');
+      .leftJoin('service_orders', 'w', 'w.id = o."warrantyOfId"')
+      .innerJoin('o.store', 's');
     const tab = query.tab ?? 'open';
     if (tab === 'open') qb.andWhere('o.status IN (:...open)', { open: OPEN });
     else if (tab !== 'all') qb.andWhere('o.status = :tab', { tab });
@@ -192,6 +207,8 @@ export class OrderListService {
         'w.code AS "warrantyOf"',
         'o.location AS location',
         'o."workshopStatus" AS "workshopStatus"',
+        'o."storeId" AS "storeId"',
+        's.name AS "storeName"',
       ])
       .offset((page - 1) * PAGE_SIZE)
       .limit(PAGE_SIZE)
@@ -208,7 +225,21 @@ export class OrderListService {
       pageSize: PAGE_SIZE,
       counts,
       views,
+      stores: await this.storesOf(storeIds),
     };
+  }
+
+  /** The stores for the «Tienda» filter, when there is more than one. */
+  private async storesOf(
+    ids: string[] | null,
+  ): Promise<{ id: string; name: string }[]> {
+    if (ids && ids.length < 2) return [];
+    const stores = await this.dataSource.getRepository(Store).find({
+      where: ids ? { id: In(ids) } : {},
+      select: { id: true, name: true },
+      order: { isMain: 'DESC', name: 'ASC' },
+    });
+    return stores.length > 1 ? stores : [];
   }
 
   /** How many open orders each quick view holds. */
@@ -291,5 +322,7 @@ function toRow(r: RawRow, services: string[], now: number): OrderRow {
     warrantyOf: r.warrantyOf ?? null,
     location: r.location ?? null,
     workshopStatus: r.workshopStatus ?? null,
+    storeId: r.storeId,
+    storeName: r.storeName,
   };
 }

@@ -3,7 +3,11 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import type { AuthUser } from '../auth/auth.types';
 import { madridOfUtcNaive } from '../common/madrid-time';
-import { isClientVisible, scopedStoreId } from '../common/store-scope';
+import {
+  isClientVisible,
+  orderStoreIds,
+  scopedStoreId,
+} from '../common/store-scope';
 import { dismissed } from './client-merge.service';
 import {
   Bind,
@@ -178,15 +182,15 @@ export class ClientListService {
 
   /**
    * The figures, devices and order history of the client card. A store
-   * counts only its own orders.
+   * counts only its own orders and those of the stores granted to it.
    */
   async summary(id: string, actor: AuthUser): Promise<ClientSummary> {
-    if (!(await isClientVisible(this.db.manager, id, actor))) {
+    if (!(await isClientVisible(this.db.manager, id, actor, 'read'))) {
       throw new NotFoundException('Cliente no encontrado');
     }
-    const p = [id, scopedStoreId(actor)];
+    const p = [id, orderStoreIds(actor, 'read')];
     const mine = `so."clientId" = $1 AND so."deletedAt" IS NULL
-      AND ($2::uuid IS NULL OR so."storeId" = $2)`;
+      AND ($2::uuid[] IS NULL OR so."storeId" = ANY($2::uuid[]))`;
     const local = (col: string) =>
       `to_char(${madridOfUtcNaive(col)}, 'YYYY-MM-DD')`;
     const [stats] = await this.db.query<ClientSummary['stats'][]>(

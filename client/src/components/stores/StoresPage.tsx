@@ -145,6 +145,7 @@ function Stores() {
           key={`${open}-${version}`}
           store={open === "nueva" ? undefined : current}
           accounts={current ? accountsOf(current.id) : []}
+          stores={stores}
           onSaved={(id) => {
             setAttempt((a) => a + 1);
             select(id);

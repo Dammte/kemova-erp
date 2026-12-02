@@ -224,7 +224,7 @@ export default function OrderList() {
   const clearFilters = () => {
     sentQ.current = "";
     setDraft("");
-    go({ q: "", view: null });
+    go({ q: "", view: null, store: null });
   };
 
   const [finishing, setFinishing] = useState<OrderRow | null>(null);
@@ -270,7 +270,7 @@ export default function OrderList() {
       setBulkBusy(null);
     }
   };
-  const filtered = Boolean(query.q.trim()) || Boolean(query.view);
+  const filtered = Boolean(query.q.trim()) || Boolean(query.view) || Boolean(query.store);
 
   return (
     <div className={styles.page}>
@@ -307,6 +307,22 @@ export default function OrderList() {
             /
           </kbd>
         </label>
+        {/* Orders granted from other stores, or the workshop's view of all of them. */}
+        {(data?.stores?.length ?? 0) > 0 && (
+          <select
+            className={styles.storeFilter}
+            aria-label="Tienda"
+            value={query.store ?? ""}
+            onChange={(e) => go({ store: e.target.value || null })}
+          >
+            <option value="">Todas las tiendas</option>
+            {data?.stores?.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        )}
         {/* Design R3 3.1: quick views of what needs doing today. */}
         <div className={styles.views} role="group" aria-label="Vistas rápidas">
           {VIEWS.filter((v) => v.view !== "workshop" || user?.role === "SUPER_ADMIN").map(({ view, label }) => (
@@ -400,6 +416,11 @@ export default function OrderList() {
                   onFinish={() => setFinishing(row)}
                   onPay={() => setPaying(row)}
                   finishBlocked={finishBlocked(row.location, user?.role)}
+                  storeLabel={
+                    data?.stores?.length && (user?.role === "SUPER_ADMIN" || row.storeId !== user?.storeId)
+                      ? (row.storeName ?? null)
+                      : null
+                  }
                   picked={picked.has(row.id)}
                   onPick={() => togglePick(row.id)}
                 />
@@ -489,8 +510,11 @@ function Row({
   finishBlocked: blocked,
   picked,
   onPick,
+  storeLabel,
 }: {
   row: OrderRow;
+  /** The store it belongs to, when the list mixes stores. */
+  storeLabel: string | null;
   /** Picked for a batch action (design R3 B4). */
   picked: boolean;
   onPick: () => void;
@@ -540,6 +564,7 @@ function Row({
         )}
       </td>
       <td className={styles.client}>
+        {storeLabel && <span className={styles.storeTag}>{storeLabel}</span>}
         <span className={styles.strong}>{row.clientName}</span>
         {row.phoneNumber && <span className={styles.muted}>{row.phoneNumber}</span>}
       </td>

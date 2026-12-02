@@ -169,6 +169,27 @@ describe("OrderPage", () => {
     screen.getByText("Taller: Recibido");
   });
 
+  it("an order granted by another store: «Ver» is read only, «Ver y editar» edits but does not charge", async () => {
+    authUser = { id: "u2", role: "STORE_ADMIN", storeId: "s2", grants: [{ storeId: "s1", canEdit: false }] };
+    serve({ storeId: "s1" } as Partial<OrderDetail>);
+    await open();
+    screen.getByText("Orden de otra tienda: solo puedes verla.");
+    expect(screen.queryByRole("button", { name: /^Editar / })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Finalizar…" })).toBeNull();
+    expect(screen.queryByLabelText("Nueva nota interna")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Enviar aviso" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Registrar cobro" })).toBeNull();
+    cleanup();
+
+    authUser = { ...authUser, grants: [{ storeId: "s1", canEdit: true }] };
+    await open();
+    screen.getByText("Orden de otra tienda: puedes editarla, pero los cobros los registra su tienda.");
+    expect(screen.getAllByRole("button", { name: /^Editar / }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: "Cobrar" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Registrar cobro" })).toBeNull();
+    screen.getByLabelText("Nueva nota interna");
+  });
+
   it("says when the order does not exist or is another store's", async () => {
     serve({}, 404);
     await open();

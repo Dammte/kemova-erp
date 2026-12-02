@@ -170,3 +170,23 @@ export function stockChange(d: PartDraft, original: PartData): number | null {
   const diff = now - (original.stock ?? 0);
   return diff === 0 ? null : diff;
 }
+
+/**
+ * A result of the supplier's search copied into the draft: its name, its
+ * reference as the SKU (when none was typed), the supplier and its web price
+ * as the cost. The rest stays as the administrator left it.
+ */
+export function fromSupplier(
+  d: PartDraft,
+  p: { name: string; ref: string | null; price: string | null },
+  supplierName: string,
+): PartDraft {
+  const sku = (p.ref ?? "").toUpperCase().replace(/\s+/g, "-").slice(0, 20);
+  return {
+    ...d,
+    name: p.name.trim().slice(0, 100),
+    sku: d.sku.trim() ? d.sku : sku,
+    provider: supplierName.slice(0, 50) || d.provider,
+    costPrice: p.price === null ? d.costPrice : cents(p.price),
+  };
+}

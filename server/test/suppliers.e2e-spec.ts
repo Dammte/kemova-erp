@@ -247,6 +247,9 @@ describe('Proveedores', () => {
           if (u.searchParams.get('controller') === 'order-detail') {
             return new Response(page('order-detail.html'));
           }
+          if (u.searchParams.get('controller') === 'search') {
+            return new Response(page('search.html'));
+          }
           return new Response('no', { status: 404 });
         };
 
@@ -313,6 +316,47 @@ describe('Proveedores', () => {
         await send('put', sa, `/api/suppliers/${id}/connection`, CONNECTION);
       });
 
+      it('finds a part by the supplier reference, only reading', async () => {
+        const res = await t
+          .http()
+          .get(
+            `/api/suppliers/${id}/lookup?ref=${encodeURIComponent(' PT0013 ')}`,
+          )
+          .set('Cookie', sa);
+        expect(res.status).toBe(200);
+        expect(res.body.products[0]).toEqual({
+          name: 'Pantalla iPhone 13 OLED',
+          ref: 'PT0013',
+          price: '89.9',
+          url: `${BASE}/pantallas/501-pantalla-iphone-13-oled.html`,
+          imageUrl: `${BASE}/1201-large_default/pantalla-iphone-13-oled.jpg`,
+        });
+        expect(res.body.products).toHaveLength(2);
+        const search = calls.find((c) => c.url.includes('controller=search'));
+        expect(search).toMatchObject({
+          method: 'GET',
+          url: `${BASE}/busqueda?controller=search&s=PT0013`,
+        });
+        expect(
+          calls.filter((c) => c.method !== 'GET').map((c) => c.url),
+        ).toEqual([`${BASE}/iniciar-sesion?back=history`]);
+
+        const short = await t
+          .http()
+          .get(`/api/suppliers/${id}/lookup?ref=x`)
+          .set('Cookie', sa);
+        expect(short.status).toBe(400);
+        const store = await t.login(t.storeAdmin.email);
+        expect(
+          (
+            await t
+              .http()
+              .get(`/api/suppliers/${id}/lookup?ref=PT0013`)
+              .set('Cookie', store)
+          ).status,
+        ).toBe(403);
+      });
+
       it('needs a saved connection and credentials', async () => {
         const bare = (
           await send('post', sa, '/api/suppliers', { name: 'Épsilon' })
@@ -345,6 +389,7 @@ describe('Proveedores', () => {
         'SUPPLIER_CONNECTION_UPDATED',
         'SUPPLIER_WEB_TESTED',
         'SUPPLIER_CONNECTION_UPDATED',
+        'SUPPLIER_PRODUCT_LOOKUP',
         'SUPPLIER_CREDENTIALS_CLEARED',
       ]);
     });

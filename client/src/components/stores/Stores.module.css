@@ -269,3 +269,36 @@
     padding-right: var(--k-space-4);
   }
 }
+/* «Órdenes de otras tiendas». */
+.grants {
+  display: grid;
+  gap: var(--k-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.grants li {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+.grantAdd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+.select {
+  height: 32px;
+  padding: 0 var(--k-space-2);
+  border: var(--k-border-w) solid var(--k-border-strong);
+  border-radius: var(--k-radius-md);
+  background: var(--k-surface);
+  color: var(--k-text);
+  font: var(--k-text-sm);
+}
+.select:focus-visible {
+  outline: none;
+  box-shadow: var(--k-focus-ring);
+}

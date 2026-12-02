@@ -74,7 +74,7 @@ export class OrderPaymentsService {
   constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
 
   async list(orderId: string, actor: AuthUser): Promise<ListedPayment[]> {
-    await assertOrderVisible(this.dataSource.manager, orderId, actor);
+    await assertOrderVisible(this.dataSource.manager, orderId, actor, 'read');
     const rows = await this.dataSource.getRepository(OrderPayment).find({
       where: { orderId },
       relations: { createdBy: true },

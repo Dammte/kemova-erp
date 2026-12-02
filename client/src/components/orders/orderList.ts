@@ -27,6 +27,9 @@ export interface OrderRow {
   location?: OrderLocation | null;
   /** The workshop's own status of a partner store's order. */
   workshopStatus?: WorkshopStatus | null;
+  /** The store the order belongs to. */
+  storeId?: string;
+  storeName?: string;
 }
 
 /** Quick views of the list (design R3 3.1). */
@@ -56,12 +59,16 @@ export interface OrderListPage {
   counts: Record<OrderTab, number>;
   /** Open orders in each quick view. */
   views?: Record<OrderView, number>;
+  /** The stores for the «Tienda» filter; empty when only one is seen. */
+  stores?: { id: string; name: string }[];
 }
 
 export interface ListQuery {
   tab: OrderTab;
   q: string;
   view: OrderView | null;
+  /** Only this store's orders (?tienda=). */
+  store: string | null;
   page: number;
 }
 
@@ -135,17 +142,19 @@ export function readQuery(params: URLSearchParams): ListQuery {
     q: params.get("q") ?? "",
     // ?debt=true is the older link to «Con saldo».
     view: VIEW_VALUES.has(view) ? (view as OrderView) : params.get("debt") === "true" ? "debt" : null,
+    store: params.get("tienda") || null,
     page: Number.isInteger(page) && page > 1 ? page : 1,
   };
 }
 
 /** Query string for both the address bar and the API; defaults are left out. */
-export function queryString({ tab, q, view, page }: ListQuery, api = false): string {
+export function queryString({ tab, q, view, store, page }: ListQuery, api = false): string {
   const params = new URLSearchParams();
   if (tab !== "open") params.set("tab", tab);
   if (q.trim()) params.set("q", q.trim());
   // The address speaks Spanish; the API keeps its own names.
   if (view) params.set(api ? "view" : "vista", view);
+  if (store) params.set(api ? "store" : "tienda", store);
   if (page > 1) params.set("page", String(page));
   return params.toString();
 }
