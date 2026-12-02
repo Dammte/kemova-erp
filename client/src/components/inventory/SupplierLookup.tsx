@@ -42,9 +42,7 @@ export function SupplierLookup({ onUse }: Props) {
       const res = await apiFetch(`${API_URL}/suppliers`);
       if (!res.ok) throw new Error(String(res.status));
       const all = (await res.json()) as SupplierData[];
-      const connected = all.filter(
-        (s) => s.active && s.connection && s.credentialsUpdatedAt,
-      );
+      const connected = all.filter((s) => s.active && s.connection && s.credentialsUpdatedAt);
       setSuppliers(connected);
       setSupplierId(connected[0]?.id ?? "");
     } catch {
@@ -63,25 +61,19 @@ export function SupplierLookup({ onUse }: Props) {
     setProblem(null);
     setResults(null);
     try {
-      const res = await apiFetch(
-        `${API_URL}/suppliers/${supplierId}/lookup?ref=${encodeURIComponent(r)}`,
-      );
+      const res = await apiFetch(`${API_URL}/suppliers/${supplierId}/lookup?ref=${encodeURIComponent(r)}`);
       const body = (await res.json().catch(() => ({}))) as {
         products?: SupplierProduct[];
         message?: string | string[];
       };
       if (!res.ok) {
-        const msg = Array.isArray(body.message)
-          ? body.message.join(". ")
-          : body.message;
+        const msg = Array.isArray(body.message) ? body.message.join(". ") : body.message;
         setProblem(msg ?? "No se ha podido buscar en la web del proveedor.");
         return;
       }
       setResults(body.products ?? []);
     } catch {
-      setProblem(
-        "No se ha podido buscar. Comprueba la conexión e inténtalo de nuevo.",
-      );
+      setProblem("No se ha podido buscar. Comprueba la conexión e inténtalo de nuevo.");
     } finally {
       setSearching(false);
     }
@@ -109,8 +101,7 @@ export function SupplierLookup({ onUse }: Props) {
         <p className={styles.muted}>Cargando proveedores…</p>
       ) : suppliers.length === 0 ? (
         <p className={styles.muted}>
-          {problem ??
-            "Ningún proveedor tiene su web conectada. Se conecta en Configuración › Proveedores."}
+          {problem ?? "Ningún proveedor tiene su web conectada. Se conecta en Configuración › Proveedores."}
         </p>
       ) : (
         <>
@@ -118,11 +109,7 @@ export function SupplierLookup({ onUse }: Props) {
             {suppliers.length > 1 && (
               <label className={styles.lookupSupplier}>
                 <span className={styles.muted}>Proveedor</span>
-                <select
-                  className={styles.select}
-                  value={supplierId}
-                  onChange={(e) => setSupplierId(e.target.value)}
-                >
+                <select className={styles.select} value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
                   {suppliers.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.name}
@@ -132,21 +119,13 @@ export function SupplierLookup({ onUse }: Props) {
               </label>
             )}
             <TextField
-              label={
-                suppliers.length > 1
-                  ? "Referencia del proveedor"
-                  : `Referencia en ${supplierName}`
-              }
+              label={suppliers.length > 1 ? "Referencia del proveedor" : `Referencia en ${supplierName}`}
               value={ref}
               maxLength={40}
               onChange={(e) => setRef(e.target.value)}
               onKeyDown={onKey}
             />
-            <Button
-              onClick={search}
-              loading={searching}
-              loadingText="Buscando…"
-            >
+            <Button onClick={search} loading={searching} loadingText="Buscando…">
               Buscar
             </Button>
           </div>
@@ -155,9 +134,7 @@ export function SupplierLookup({ onUse }: Props) {
               {problem}
             </p>
           )}
-          {results?.length === 0 && (
-            <p className={styles.muted}>No aparece nada con esa referencia.</p>
-          )}
+          {results?.length === 0 && <p className={styles.muted}>No aparece nada con esa referencia.</p>}
           {results && results.length > 0 && (
             <ul className={styles.lookupResults}>
               {results.map((p) => (
@@ -165,21 +142,11 @@ export function SupplierLookup({ onUse }: Props) {
                   <div>
                     <strong>{p.name}</strong>
                     <span className={styles.muted}>
-                      {[
-                        p.ref,
-                        p.price === null
-                          ? "sin precio"
-                          : formatEur(Number(p.price)),
-                      ]
+                      {[p.ref, p.price === null ? "sin precio" : formatEur(Number(p.price))]
                         .filter(Boolean)
                         .join(" · ")}
                       {" · "}
-                      <a
-                        className={styles.link}
-                        href={p.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
+                      <a className={styles.link} href={p.url} target="_blank" rel="noopener noreferrer">
                         Ver en su web
                       </a>
                     </span>
@@ -193,11 +160,7 @@ export function SupplierLookup({ onUse }: Props) {
           )}
         </>
       )}
-      <button
-        type="button"
-        className={styles.linkButton}
-        onClick={() => setOpen(false)}
-      >
+      <button type="button" className={styles.linkButton} onClick={() => setOpen(false)}>
         Cerrar la búsqueda
       </button>
     </section>

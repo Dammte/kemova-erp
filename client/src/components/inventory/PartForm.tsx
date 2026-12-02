@@ -39,9 +39,7 @@ interface Props {
 /** Design 3.4: new or edit part, in the side card, without leaving the list. */
 export function PartForm({ id, suggestions, onSaved, onCancel }: Props) {
   const [original, setOriginal] = useState<PartData | null>(null);
-  const [draft, setDraft] = useState<PartDraft | null>(
-    id ? null : emptyDraft(),
-  );
+  const [draft, setDraft] = useState<PartDraft | null>(id ? null : emptyDraft());
   const [errors, setErrors] = useState<DraftErrors>({});
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -93,9 +91,7 @@ export function PartForm({ id, suggestions, onSaved, onCancel }: Props) {
   const body = bodyFor(draft, original ?? undefined);
   const nothingChanged = Boolean(original) && Object.keys(body).length === 0;
   const diff = original ? stockChange(draft, original) : null;
-  const categories = [
-    ...new Set([...suggestions.categories, ...BASE_CATEGORIES]),
-  ];
+  const categories = [...new Set([...suggestions.categories, ...BASE_CATEGORIES])];
 
   // A supplier result fills the draft; the administrator still reviews and saves it.
   const applyProduct = (p: SupplierProduct, supplierName: string) => {
@@ -118,40 +114,24 @@ export function PartForm({ id, suggestions, onSaved, onCancel }: Props) {
         body: JSON.stringify(body),
       });
       if (res.status === 409) {
-        setErrors({
-          sku: `Ya hay un repuesto con el SKU ${draft.sku.trim()}.`,
-        });
+        setErrors({ sku: `Ya hay un repuesto con el SKU ${draft.sku.trim()}.` });
         return;
       }
       if (!res.ok) {
-        const msg = (
-          (await res.json().catch(() => ({}))) as {
-            message?: string | string[];
-          }
-        ).message;
-        setProblem(
-          Array.isArray(msg)
-            ? msg.join(". ")
-            : (msg ?? "No se ha podido guardar. Inténtalo de nuevo."),
-        );
+        const msg = ((await res.json().catch(() => ({}))) as { message?: string | string[] }).message;
+        setProblem(Array.isArray(msg) ? msg.join(". ") : (msg ?? "No se ha podido guardar. Inténtalo de nuevo."));
         return;
       }
       const saved = (await res.json()) as { id: string };
       onSaved(saved.id);
     } catch {
-      setProblem(
-        "No se ha podido guardar. Comprueba la conexión e inténtalo de nuevo.",
-      );
+      setProblem("No se ha podido guardar. Comprueba la conexión e inténtalo de nuevo.");
     } finally {
       setSaving(false);
     }
   };
 
-  const textField = (
-    k: "model" | "ubication",
-    fieldLabel: string,
-    placeholder: string,
-  ) => (
+  const textField = (k: "model" | "ubication", fieldLabel: string, placeholder: string) => (
     <TextField
       label={fieldLabel}
       placeholder={placeholder}
@@ -160,11 +140,7 @@ export function PartForm({ id, suggestions, onSaved, onCancel }: Props) {
       onChange={(e) => set(k, e.target.value)}
     />
   );
-  const listField = (
-    k: "category" | "brand" | "provider",
-    fieldLabel: string,
-    options: string[],
-  ) => (
+  const listField = (k: "category" | "brand" | "provider", fieldLabel: string, options: string[]) => (
     <>
       <TextField
         label={fieldLabel}
@@ -186,16 +162,9 @@ export function PartForm({ id, suggestions, onSaved, onCancel }: Props) {
       <header className={styles.cardHead}>
         <div className={styles.cardTitle}>
           <h2>{original ? original.name : label}</h2>
-          {original && (
-            <p className={styles.muted}>Editar repuesto · {original.sku}</p>
-          )}
+          {original && <p className={styles.muted}>Editar repuesto · {original.sku}</p>}
         </div>
-        <button
-          type="button"
-          className={styles.close}
-          aria-label="Cerrar sin guardar"
-          onClick={onCancel}
-        >
+        <button type="button" className={styles.close} aria-label="Cerrar sin guardar" onClick={onCancel}>
           <X size={18} aria-hidden />
         </button>
       </header>
@@ -204,8 +173,7 @@ export function PartForm({ id, suggestions, onSaved, onCancel }: Props) {
         {!original && <SupplierLookup onUse={applyProduct} />}
         {filledFrom && (
           <p className={styles.muted} role="status">
-            Rellenado con {filledFrom} del proveedor. Revísalo antes de crear el
-            repuesto.
+            Rellenado con {filledFrom} del proveedor. Revísalo antes de crear el repuesto.
           </p>
         )}
         <TextField
@@ -230,9 +198,7 @@ export function PartForm({ id, suggestions, onSaved, onCancel }: Props) {
                 <button
                   type="button"
                   className={styles.linkButton}
-                  onClick={() =>
-                    set("sku", suggestSku(draft.category, draft.name))
-                  }
+                  onClick={() => set("sku", suggestSku(draft.category, draft.name))}
                 >
                   Sugerir
                 </button>
@@ -273,19 +239,11 @@ export function PartForm({ id, suggestions, onSaved, onCancel }: Props) {
           />
         </div>
         <div className={styles.formPair}>
-          <MoneyInput
-            label="Precio de venta"
-            value={draft.salesPrice}
-            onChange={(v) => set("salesPrice", v)}
-          />
+          <MoneyInput label="Precio de venta" value={draft.salesPrice} onChange={(v) => set("salesPrice", v)} />
           <MoneyInput
             label="Coste"
             value={draft.costPrice}
-            hint={
-              original
-                ? "Las facturas lo recalculan como coste medio."
-                : undefined
-            }
+            hint={original ? "Las facturas lo recalculan como coste medio." : undefined}
             onChange={(v) => set("costPrice", v)}
           />
         </div>

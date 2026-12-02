@@ -101,15 +101,10 @@ export function suggestSku(category: string, name: string): string {
     // The category is already in the prefix: «Pantalla iPhone 13» → «IPHONE-13».
     .filter((w, i) => !(i === 0 && prefix && w.startsWith(prefix)))
     .join("-");
-  return [prefix, rest]
-    .filter(Boolean)
-    .join("-")
-    .slice(0, 20)
-    .replace(/-$/, "");
+  return [prefix, rest].filter(Boolean).join("-").slice(0, 20).replace(/-$/, "");
 }
 
-const wholeNumber = (s: string): number | null =>
-  /^\d{1,7}$/.test(s.trim()) ? Number(s.trim()) : null;
+const wholeNumber = (s: string): number | null => (/^\d{1,7}$/.test(s.trim()) ? Number(s.trim()) : null);
 
 /** What stops the form from saving, said per field. */
 export function validate(d: PartDraft): DraftErrors {
@@ -118,27 +113,17 @@ export function validate(d: PartDraft): DraftErrors {
   else if (d.name.trim().length > 100) e.name = "Como mucho 100 caracteres.";
   if (!d.sku.trim()) e.sku = "Escribe un SKU o pulsa «Sugerir».";
   else if (d.sku.trim().length > 20) e.sku = "Como mucho 20 caracteres.";
-  if (wholeNumber(d.stock) === null)
-    e.stock = "Escribe un número entero, 0 o más.";
-  if (wholeNumber(d.minimalStock) === null)
-    e.minimalStock = "Escribe un número entero, 0 o más.";
-  if (d.description.length > 150)
-    e.description = `Como mucho 150 caracteres (llevas ${d.description.length}).`;
-  for (const k of [
-    "category",
-    "brand",
-    "model",
-    "ubication",
-    "provider",
-  ] as const) {
+  if (wholeNumber(d.stock) === null) e.stock = "Escribe un número entero, 0 o más.";
+  if (wholeNumber(d.minimalStock) === null) e.minimalStock = "Escribe un número entero, 0 o más.";
+  if (d.description.length > 150) e.description = `Como mucho 150 caracteres (llevas ${d.description.length}).`;
+  for (const k of ["category", "brand", "model", "ubication", "provider"] as const) {
     if (d[k].trim().length > 50) e[k] = "Como mucho 50 caracteres.";
   }
   return e;
 }
 
 /** Empty text is sent as null on edit so a field can be cleared; on create it is left out. */
-const text = (s: string, creating: boolean) =>
-  s.trim() ? s.trim() : creating ? undefined : null;
+const text = (s: string, creating: boolean) => (s.trim() ? s.trim() : creating ? undefined : null);
 
 /**
  * POST body for a new part, or PATCH body with only what changed. The stock goes
@@ -146,10 +131,7 @@ const text = (s: string, creating: boolean) =>
  * correction; the cost goes only when it changed, so the 4-decimal average
  * cost the invoices keep is not rounded away by opening and saving.
  */
-export function bodyFor(
-  d: PartDraft,
-  original?: PartData,
-): Record<string, unknown> {
+export function bodyFor(d: PartDraft, original?: PartData): Record<string, unknown> {
   const creating = !original;
   const all: Record<string, unknown> = {
     name: d.name.trim(),
@@ -165,10 +147,7 @@ export function bodyFor(
     salesPrice: d.salesPrice ?? (creating ? undefined : 0),
     costPrice: d.costPrice === null ? undefined : String(d.costPrice),
   };
-  if (creating)
-    return Object.fromEntries(
-      Object.entries(all).filter(([, v]) => v !== undefined),
-    );
+  if (creating) return Object.fromEntries(Object.entries(all).filter(([, v]) => v !== undefined));
 
   const before = draftFrom(original);
   const changed: Record<string, unknown> = {};
