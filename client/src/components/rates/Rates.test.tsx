@@ -200,8 +200,62 @@ describe("RatesPage", () => {
       inventoryId: null,
       price: 45,
     });
-    expect(screen.queryByRole("form")).toBeNull();
+    expect(screen.queryByRole("form", { name: /^Editar/ })).toBeNull();
     expect(fetchMock.mock.calls.filter((c) => String(c[0]).includes("/services/rates/all")).length).toBe(2);
+  });
+
+  it("suggests the price from the part's cost and bench time, and shows the margin", async () => {
+    const detail = { id: "r3", name: "Conector de carga Galaxy A54", category: "Conector de carga", price: "45.00", estimatedTime: "1 h", modelId: null, quality: null, inventoryId: "p1", labourMinutes: null };
+    const RULE = { labourPerHour: 30, partMarkupPct: 30, minMarginPct: 25 };
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (init?.method === "PATCH") return new Response(JSON.stringify(detail));
+      if (url.endsWith("/services/r3")) return new Response(JSON.stringify(detail));
+      if (url.endsWith("/services/pricing")) return new Response(JSON.stringify(RULE));
+      if (url.endsWith("/models") || url.endsWith("/brands")) return new Response("[]");
+      if (url.endsWith("/inventory")) return new Response(JSON.stringify([{ id: "p1", sku: "CON-A54", name: "Conector A54", costPrice: "8" }]));
+      return new Response(JSON.stringify([{ ...CONNECTOR, model: null, margin: { amount: 29.19, pct: 78, low: false } }]));
+    });
+    await show();
+    screen.getByText("Precio sugerido y margen");
+    fireEvent.click(within(matrix()).getByRole("button", { name: /^Conector de carga general/ }));
+    screen.getByText(/^Margen 29,19\s€ \(78 %\)$/);
+    fireEvent.click(screen.getByRole("button", { name: "Editar Conector de carga Galaxy A54" }));
+    await act(async () => {});
+    const form = screen.getByRole("form", { name: "Editar Conector de carga Galaxy A54" });
+    const pricing = within(form).getByLabelText("Precio sugerido");
+    // 8 × 1.3 × 1.21 = 12.58 → 19.
+    expect(pricing.textContent).toContain("Sugerido 19,00\u00a0€");
+    fireEvent.change(within(form).getByRole("textbox", { name: /^Minutos de trabajo/ }), { target: { value: "30" } });
+    // (10.40 + 15) × 1.21 = 30.73 → 39.
+    expect(pricing.textContent).toContain("Sugerido 39,00\u00a0€");
+    fireEvent.click(within(pricing).getByRole("button", { name: "Usar" }));
+    // 39 / 1.21 = 32.23; minus 8 = 24.23, 75 %.
+    expect(pricing.textContent).toContain("Margen 24,23\u00a0€ (75 %)");
+    await act(async () => {
+      fireEvent.click(within(form).getByRole("button", { name: "Guardar" }));
+    });
+    const patch = fetchMock.mock.calls.find((c) => (c[1] as RequestInit | undefined)?.method === "PATCH");
+    expect(JSON.parse(String((patch?.[1] as RequestInit).body))).toMatchObject({ price: 39, labourMinutes: 30 });
+  });
+
+  it("lets the owner change the pricing rule and counts the rates under the minimum", async () => {
+    const RULE = { labourPerHour: 30, partMarkupPct: 30, minMarginPct: 25 };
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/services/pricing"))
+        return new Response(init?.method === "PUT" ? String(init.body) : JSON.stringify(RULE));
+      return new Response(JSON.stringify([{ ...CONNECTOR, margin: { amount: 2, pct: 5, low: true } }]));
+    });
+    await show();
+    screen.getByText(/1 tarifa con margen bajo/);
+    expect(within(matrix()).getByText("margen bajo")).toBeTruthy();
+    const form = screen.getByRole("form", { name: "Regla del precio sugerido" });
+    fireEvent.change(within(form).getByRole("textbox", { name: /^Margen mínimo/ }), { target: { value: "30" } });
+    await act(async () => {
+      fireEvent.click(within(form).getByRole("button", { name: "Guardar la regla" }));
+    });
+    const put = fetchMock.mock.calls.find((c) => (c[1] as RequestInit | undefined)?.method === "PUT");
+    expect(JSON.parse(String((put?.[1] as RequestInit).body))).toEqual({ labourPerHour: 30, partMarkupPct: 30, minMarginPct: 30 });
+    screen.getByRole("status");
   });
 
   it("lets a partner change prices in the matrix itself (decision 08)", async () => {

@@ -126,6 +126,10 @@ export class Service {
   })
   inventory?: Inventory | null;
 
+  /** Bench time of the repair, for the suggested price («Coste y margen»). */
+  @Column({ type: 'int', nullable: true })
+  labourMinutes: number | null;
+
   @ManyToMany(() => ServiceOrder, (serviceOrder) => serviceOrder.services)
   serviceOrders: ServiceOrder[];
 

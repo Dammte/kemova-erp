@@ -9,6 +9,8 @@ import {
   IsIn,
   IsUUID,
   ValidateIf,
+  IsInt,
+  Max,
 } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
@@ -109,4 +111,15 @@ export class CreateServiceDto {
     nullable: true,
   })
   inventoryId?: string | null;
+
+  @ValidateIf((_, v) => v !== null && v !== undefined)
+  @IsInt({ message: 'Los minutos de trabajo deben ser un número entero' })
+  @Min(0, { message: 'Los minutos de trabajo no pueden ser negativos' })
+  @Max(1440, { message: 'Los minutos de trabajo no pueden pasar de 1440' })
+  @ApiProperty({
+    description: 'Minutos de trabajo de la reparación, para el precio sugerido',
+    required: false,
+    nullable: true,
+  })
+  labourMinutes?: number | null;
 }

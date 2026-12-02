@@ -11,6 +11,8 @@ export interface RateRow {
   model: { id: string; name: string; brand: string | null } | null;
   /** Only for partners; null when hidden or no part is linked. */
   stock: { units: number; low: boolean } | null;
+  /** Only for the owner: what is left after VAT and the part; null without a cost. */
+  margin?: { amount: number; pct: number; low: boolean } | null;
 }
 
 /** One repair for one model, with its compatible and original prices. */

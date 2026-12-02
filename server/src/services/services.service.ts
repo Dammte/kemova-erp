@@ -10,6 +10,16 @@ import { Service } from './entities/service.entity';
 import { CreateServiceDto } from './dto/create-service.dto';
 import { UpdateServiceDto } from './dto/update-service.dto';
 import { foldSql, likeTerms } from '../common/text-search';
+import { PricingSettings } from './entities/pricing-settings.entity';
+import { PricingSettingsDto } from './dto/pricing-settings.dto';
+import { marginOf } from './pricing';
+
+/** GET /services/pricing: the rule, as numbers. */
+export interface PricingRuleView {
+  labourPerHour: number;
+  partMarkupPct: number;
+  minMarginPct: number;
+}
 
 /** One row of the price list, as the counter screen shows it. */
 export interface RateRow {
@@ -22,6 +32,11 @@ export interface RateRow {
   model: { id: string; name: string; brand: string | null } | null;
   /** Only for SUPER_ADMIN; null when hidden or when no part is linked. */
   stock: { units: number; low: boolean } | null;
+  /**
+   * Only for SUPER_ADMIN: what is left once VAT and the part's cost are paid;
+   * null when hidden or the part has no cost.
+   */
+  margin: { amount: number; pct: number; low: boolean } | null;
 }
 
 /** One service of the catalog (design 3.5). */
@@ -49,7 +64,34 @@ export class ServicesService implements OnApplicationBootstrap {
   constructor(
     @InjectRepository(Service)
     private servicesRepository: Repository<Service>,
+    @InjectRepository(PricingSettings)
+    private readonly pricingRepository: Repository<PricingSettings>,
   ) {}
+
+  /** The rule behind the suggested prices; its defaults if the row is missing. */
+  async pricing(): Promise<PricingRuleView> {
+    const row =
+      (await this.pricingRepository.findOne({ where: { id: 1 } })) ??
+      this.pricingRepository.create({ id: 1 });
+    return {
+      labourPerHour: Number(row.labourPerHour ?? 30),
+      partMarkupPct: row.partMarkupPct ?? 30,
+      minMarginPct: row.minMarginPct ?? 25,
+    };
+  }
+
+  async setPricing(dto: PricingSettingsDto): Promise<PricingRuleView> {
+    await this.pricingRepository.upsert(
+      {
+        id: 1,
+        labourPerHour: dto.labourPerHour.toFixed(2),
+        partMarkupPct: dto.partMarkupPct,
+        minMarginPct: dto.minMarginPct,
+      },
+      ['id'],
+    );
+    return this.pricing();
+  }
 
   async create(createServiceDto: CreateServiceDto): Promise<Service> {
     try {
@@ -123,9 +165,11 @@ export class ServicesService implements OnApplicationBootstrap {
       .addOrderBy('s.name', 'ASC')
       .limit(limit)
       .getMany();
+    const rule = withStock ? await this.pricing() : null;
 
     return rows.map((s) => {
       const part = withStock ? s.inventory : null;
+      const cost = part?.costPrice != null ? Number(part.costPrice) : null;
       const units = part ? (part.stock ?? 0) : 0;
       return {
         id: s.id,
@@ -147,6 +191,10 @@ export class ServicesService implements OnApplicationBootstrap {
               low: part.minimalStock != null && units <= part.minimalStock,
             }
           : null,
+        margin:
+          rule && cost != null && cost > 0
+            ? marginOf(Number(s.price), cost, rule)
+            : null,
       };
     });
   }
