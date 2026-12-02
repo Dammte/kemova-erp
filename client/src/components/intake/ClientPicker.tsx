@@ -3,17 +3,13 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { UserPlus } from "lucide-react";
 import { Button, TextField } from "@/components/ui";
-import { API_URL, apiFetch } from "@/lib/api";
 import { DOC_LABEL, documentProblem } from "@/components/clients/clients";
 import field from "@/components/ui/Field.module.css";
 import { isKnown, newClientFrom, type FoundClient, type NewClient } from "./intake";
 import styles from "./Intake.module.css";
+import { clientFullName, useClientSearch } from "./useClientSearch";
 
-/** Design 1.3: results from 2 characters, after 150 ms without typing. */
-export const SEARCH_DELAY_MS = 150;
-
-const fullName = (c: { firstName: string; lastName: string | null }) =>
-  [c.firstName, c.lastName].filter(Boolean).join(" ");
+export { SEARCH_DELAY_MS } from "./useClientSearch";
 
 /**
  * Block 1 of the intake: find the client by name, phone, email or DNI, or
@@ -28,8 +24,7 @@ export function ClientPicker({
   onChange: (client: FoundClient | NewClient | null) => void;
 }) {
   const [q, setQ] = useState("");
-  const [found, setFound] = useState<FoundClient[]>([]);
-  const [loading, setLoading] = useState(false);
+  const { found, loading } = useClientSearch(q);
   const [active, setActive] = useState(0);
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -37,31 +32,8 @@ export function ClientPicker({
     if (value === null) searchRef.current?.focus();
   }, [value]);
 
-  useEffect(() => {
-    const term = q.trim();
-    if (term.length < 2) {
-      setFound([]);
-      setLoading(false);
-      return;
-    }
-    const controller = new AbortController();
-    setLoading(true);
-    const timer = setTimeout(() => {
-      apiFetch(`${API_URL}/clients/search?q=${encodeURIComponent(term)}`, { signal: controller.signal })
-        .then(async (res) => (res.ok ? ((await res.json()) as FoundClient[]) : []))
-        .catch(() => [])
-        .then((list) => {
-          if (controller.signal.aborted) return;
-          setFound(list.slice(0, 6));
-          setActive(0);
-          setLoading(false);
-        });
-    }, SEARCH_DELAY_MS);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [q]);
+  // A new list starts on its first row.
+  useEffect(() => setActive(0), [found]);
 
   if (value && isKnown<FoundClient>(value)) {
     return (
@@ -71,7 +43,7 @@ export function ClientPicker({
           {value.lastName?.[0] ?? ""}
         </span>
         <span className={styles.chosenText}>
-          <strong>{fullName(value)}</strong>
+          <strong>{clientFullName(value)}</strong>
           <span className={styles.muted}>
             {[value.phoneNumber, value.dni && `${value.dniType ?? ""} ${value.dni}`.trim()].filter(Boolean).join(" · ")}
           </span>
@@ -172,7 +144,7 @@ export function ClientPicker({
           {found.map((c, i) => (
             <li key={c.id} role="option" aria-selected={i === active}>
               <button type="button" className={styles.result} onClick={() => pick(i)} onMouseEnter={() => setActive(i)}>
-                <strong>{fullName(c)}</strong>
+                <strong>{clientFullName(c)}</strong>
                 <span className={styles.muted}>
                   {[c.phoneNumber, c.dni && `${c.dniType ?? ""} ${c.dni}`.trim()].filter(Boolean).join(" · ")}
                 </span>

@@ -8,6 +8,7 @@ import { formatEur } from "@/lib/format";
 import { FAULT_LABEL } from "@/components/orders/orderList";
 import type { OrderDetail } from "@/components/orders/orderDetail";
 import { linesTotal, QUALITY_LABEL, type Quality, type QuoteDetail } from "./quotes";
+import { QuoteClient, type QuoteClientValue } from "./QuoteClient";
 import styles from "./Quotes.module.css";
 
 interface DraftLine {
@@ -109,8 +110,12 @@ export function QuoteForm({
   onSaved: (q: QuoteDetail) => void;
   onCancel: () => void;
 }) {
-  const [clientName, setClientName] = useState(quote?.clientName ?? "");
-  const [clientPhone, setClientPhone] = useState(quote?.clientPhone ?? "");
+  const [client, setClient] = useState<QuoteClientValue>({
+    clientId: quote?.clientId ?? null,
+    clientName: quote?.clientName ?? "",
+    clientPhone: quote?.clientPhone ?? "",
+  });
+  const { clientName, clientPhone } = client;
   const [brand, setBrand] = useState(quote?.brand ?? "");
   const [model, setModel] = useState(quote?.model ?? "");
   const [fault, setFault] = useState(quote?.fault ?? "");
@@ -134,8 +139,11 @@ export function QuoteForm({
         }
         const o = (await res.json()) as OrderDetail;
         setOrderCode(o.code);
-        setClientName([o.client.firstName, o.client.lastName].filter(Boolean).join(" "));
-        setClientPhone(o.client.phoneNumber ?? "");
+        setClient({
+          clientId: o.client.id,
+          clientName: [o.client.firstName, o.client.lastName].filter(Boolean).join(" "),
+          clientPhone: o.client.phoneNumber ?? "",
+        });
         setBrand(o.device?.brand ?? "");
         setModel(o.device?.model ?? "");
         setFault([...o.reportedFaults.map((f) => FAULT_LABEL[f] ?? f), o.faultNotes].filter(Boolean).join(", ").slice(0, 300));
@@ -184,6 +192,8 @@ export function QuoteForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...(orderId && !quote ? { orderId } : {}),
+          // The order's quote keeps the order's client.
+          ...(orderId || quote?.order ? {} : { clientId: client.clientId }),
           clientName,
           clientPhone,
           brand: brand || null,
@@ -228,8 +238,7 @@ export function QuoteForm({
         <legend>
           Cliente <span className={styles.muted}>· basta nombre y teléfono</span>
         </legend>
-        <TextField label="Nombre" required value={clientName} onChange={(e) => setClientName(e.target.value)} />
-        <TextField label="Teléfono" required type="tel" value={clientPhone} onChange={(e) => setClientPhone(e.target.value)} />
+        <QuoteClient value={client} onChange={setClient} locked={Boolean(orderId || quote?.order)} />
       </fieldset>
       <fieldset className={styles.fields}>
         <legend>Dispositivo</legend>

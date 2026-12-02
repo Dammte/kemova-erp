@@ -243,11 +243,15 @@ export function IntakeForm() {
     };
     (async () => {
       const quote = await get<QuoteForIntake>(`${API_URL}/quotes/${encodeURIComponent(id)}`);
+      // The quote's registered client, or else a client with exactly that
+      // phone, is reused instead of creating a twin.
+      const linked = quote.clientId
+        ? await get<FoundClient>(`${API_URL}/clients/${encodeURIComponent(quote.clientId)}`).catch(() => null)
+        : null;
       const phone = quote.clientPhone.replace(/\D/g, "");
-      // A client with exactly that phone is reused instead of creating a twin.
-      const found = await get<FoundClient[]>(`${API_URL}/clients/search?q=${phone}`).catch(() => []);
+      const found = linked ? [] : await get<FoundClient[]>(`${API_URL}/clients/search?q=${phone}`).catch(() => []);
       const same = found.filter((c) => (c.phoneNumber ?? "").replace(/\D/g, "") === phone);
-      setS((prev) => fromQuote(prev, quote, same.length === 1 ? same[0] : null));
+      setS((prev) => fromQuote(prev, quote, linked ?? (same.length === 1 ? same[0] : null)));
       setDetails(true);
     })().catch(() => {
       if (!controller.signal.aborted) setProblem("No se ha podido cargar el presupuesto. Puedes dar de alta igualmente.");
