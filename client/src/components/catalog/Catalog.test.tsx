@@ -8,7 +8,7 @@ import {
   within,
 } from "@testing-library/react";
 import type { SessionUser } from "@/components/auth/AuthProvider";
-import { CatalogPage } from "./CatalogPage";
+import { CATALOG_PAGE, CatalogPage } from "./CatalogPage";
 import {
   duplicateGroups,
   filterModels,
@@ -101,6 +101,22 @@ const sent = () =>
     ]);
 
 describe("CatalogPage", () => {
+  it("shows 50 models a page, and a search starts again at page 1", async () => {
+    const many = Array.from({ length: 120 }, (_, i) => model(`x${i}`, `Galaxy A${String(i).padStart(3, "0")}`));
+    fetchMock.mockImplementation(async () => json(many));
+    await show();
+    expect(screen.getAllByRole("row")).toHaveLength(CATALOG_PAGE + 1);
+    const pager = within(screen.getByRole("navigation", { name: "Páginas" }));
+    pager.getByText("Página 1 de 3 · 120 modelos");
+    fireEvent.click(pager.getByRole("button", { name: "Siguiente" }));
+    screen.getByText("Galaxy A050");
+    expect(screen.queryByText("Galaxy A000")).toBeNull();
+    screen.getByText("Página 2 de 3 · 120 modelos");
+    fireEvent.change(screen.getByLabelText("Buscar marca o modelo"), { target: { value: "A00" } });
+    expect(screen.getAllByRole("row")).toHaveLength(10 + 1);
+    expect(screen.queryByRole("navigation", { name: "Páginas" })).toBeNull();
+  });
+
   it("lists the models with their type, devices and rates, and marks duplicates", async () => {
     await show();
     const rows = screen.getAllByRole("row").slice(1);
