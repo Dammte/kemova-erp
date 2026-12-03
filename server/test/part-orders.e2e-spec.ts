@@ -6,6 +6,8 @@ interface Row {
   orderStatus: string;
   partName: string;
   provider: string | null;
+  supplierRef: string | null;
+  supplierUrl: string | null;
   quantity: number;
   orderedAt: string;
   expectedAt: string | null;
@@ -192,6 +194,46 @@ describe('Part orders (/api/part-orders)', () => {
       partName: 'x',
     });
     expect(res.status).toBe(400);
+  });
+
+  it('keeps the real part at the supplier: its reference and its page', async () => {
+    const orderId = await newOrder();
+    const res = await post('/api/part-orders', {
+      orderId,
+      partName: 'Pantalla OLED iPhone 12 (Service Pack)',
+      provider: 'rphone',
+      supplierRef: ' RP-12OLED ',
+      supplierUrl: 'https://proveedor.example/es/pantallas/123-oled.html',
+    });
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({
+      supplierRef: 'RP-12OLED',
+      supplierUrl: 'https://proveedor.example/es/pantallas/123-oled.html',
+    });
+
+    // Only a web page: no other scheme reaches the screen as a link.
+    for (const supplierUrl of ['javascript:alert(1)', 'http://x.example/a']) {
+      const bad = await post('/api/part-orders', {
+        orderId,
+        partName: 'x',
+        supplierUrl,
+      });
+      expect(bad.status).toBe(400);
+    }
+
+    // A stock part brings its own reference.
+    await t.db.query(
+      `UPDATE inventory SET "supplierRef" = 'RP-13' WHERE id = $1`,
+      [partId],
+    );
+    const stock = await post('/api/part-orders', {
+      orderId,
+      inventoryId: partId,
+    });
+    expect(stock.body).toMatchObject({
+      supplierRef: 'RP-13',
+      supplierUrl: null,
+    });
   });
 
   it('is for the partners only', async () => {

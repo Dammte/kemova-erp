@@ -55,6 +55,14 @@ export class PartOrder {
   @Column({ type: 'varchar', length: 100, nullable: true })
   provider: string | null;
 
+  /** Its reference at the supplier, to buy it there by hand. */
+  @Column({ type: 'varchar', length: 40, nullable: true })
+  supplierRef: string | null;
+
+  /** Its page on the supplier's website, read by «Buscar en el proveedor». */
+  @Column({ type: 'varchar', length: 500, nullable: true })
+  supplierUrl: string | null;
+
   @Column({ type: 'int', default: 1 })
   quantity: number;
 

@@ -221,6 +221,7 @@ export function OrderActions({
     body = (
       <PartOrderForm
         orderId={order.id}
+        device={order.device}
         movesStatus={status !== "pendiente_piezas"}
         onCancel={() => setStep("idle")}
         onDone={() => {

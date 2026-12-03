@@ -42,6 +42,9 @@ export interface PartOrderRow {
   inventoryId: string | null;
   partName: string;
   provider: string | null;
+  /** Its reference and page at the supplier, when known. */
+  supplierRef: string | null;
+  supplierUrl: string | null;
   quantity: number;
   orderedAt: string;
   expectedAt: string | null;
@@ -72,6 +75,8 @@ export class PartOrdersService {
     return this.dataSource.query<PartOrderRow[]>(
       `SELECT p.id, p."orderId", o.code AS "orderCode", o.status AS "orderStatus",
               o."assignedTo", p."inventoryId", p."partName", p.provider,
+              COALESCE(p."supplierRef", i."supplierRef") AS "supplierRef",
+              p."supplierUrl",
               p.quantity, to_char(p."orderedAt", 'YYYY-MM-DD') AS "orderedAt",
               to_char(p."expectedAt", 'YYYY-MM-DD') AS "expectedAt",
               p."receivedAt", u."fullName" AS "receivedBy",
@@ -83,6 +88,7 @@ export class PartOrdersService {
          FROM part_orders p
          JOIN service_orders o ON o.id = p."orderId"
          LEFT JOIN users u ON u.id = p."receivedById"
+         LEFT JOIN inventory i ON i.id = p."inventoryId"
         WHERE ${where.join(' AND ')}
         ORDER BY (p."receivedAt" IS NULL) DESC, p."orderedAt" ASC,
                  p."receivedAt" DESC, p."createdAt" ASC
@@ -112,11 +118,12 @@ export class PartOrdersService {
     if (dto.inventoryId) {
       const part = await this.dataSource.getRepository(Inventory).findOne({
         where: { id: dto.inventoryId, deletedAt: IsNull() },
-        select: { id: true, name: true, provider: true },
+        select: { id: true, name: true, provider: true, supplierRef: true },
       });
       if (!part) throw new NotFoundException('Repuesto no encontrado');
       partName ??= part.name;
       dto.provider ??= part.provider ?? null;
+      dto.supplierRef ??= part.supplierRef ?? null;
     }
     const today = todayInSpain();
     if (dto.expectedAt && dto.expectedAt < today) {
@@ -130,6 +137,8 @@ export class PartOrdersService {
       inventoryId: dto.inventoryId ?? null,
       partName: (partName ?? '').slice(0, 150),
       provider: dto.provider ?? null,
+      supplierRef: dto.supplierRef ?? null,
+      supplierUrl: dto.supplierUrl ?? null,
       quantity: dto.quantity ?? 1,
       orderedAt: today,
       expectedAt: dto.expectedAt ?? null,

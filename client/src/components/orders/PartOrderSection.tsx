@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui";
+import { SupplierLookup, type SupplierProduct } from "@/components/inventory/SupplierLookup";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import styles from "./OrderPanel.module.css";
 
@@ -12,6 +13,8 @@ export interface OrderPartLine {
   inventoryId: string | null;
   partName: string;
   provider: string | null;
+  supplierRef?: string | null;
+  supplierUrl?: string | null;
   quantity: number;
   expectedAt: string | null;
   receivedAt: string | null;
@@ -26,6 +29,15 @@ interface StockPart {
   name: string;
   stock: number | null;
   provider: string | null;
+  model?: string | null;
+  supplierRef?: string | null;
+}
+
+/** A part found on the supplier's website, not in the inventory. */
+interface WebPart {
+  name: string;
+  ref: string | null;
+  url: string;
 }
 
 const SHOWN = 6;
@@ -94,6 +106,15 @@ export function PartOrderList({ rows, onReceived }: { rows: OrderPartLine[]; onR
               {p.partName}
               {p.quantity > 1 ? ` × ${p.quantity}` : ""}
               <span className={p.late ? styles.error : styles.muted}> · {partState(p)}</span>
+              {p.supplierRef && <span className={styles.muted}> · ref. {p.supplierRef}</span>}
+              {p.supplierUrl && (
+                <>
+                  {" · "}
+                  <a className={styles.link} href={p.supplierUrl} target="_blank" rel="noopener noreferrer">
+                    Ver en su web
+                  </a>
+                </>
+              )}
             </span>
             {!p.receivedAt && (
               <Button size="sm" loading={busy === p.id} onClick={() => receive(p.id)}>
@@ -118,11 +139,14 @@ export function PartOrderList({ rows, onReceived }: { rows: OrderPartLine[]; onR
  */
 export function PartOrderForm({
   orderId,
+  device,
   movesStatus,
   onCancel,
   onDone,
 }: {
   orderId: string;
+  /** The order's device: its parts are suggested first. */
+  device?: { brand: string; model: string } | null;
   /** The order is not in «Pendiente de piezas» yet: creating moves it there. */
   movesStatus: boolean;
   onCancel: () => void;
@@ -131,6 +155,7 @@ export function PartOrderForm({
   const [parts, setParts] = useState<StockPart[] | null>(null);
   const [query, setQuery] = useState("");
   const [part, setPart] = useState<StockPart | null>(null);
+  const [webPart, setWebPart] = useState<WebPart | null>(null);
   const [provider, setProvider] = useState("");
   const [expected, setExpected] = useState("");
   const [quantity, setQuantity] = useState(1);
@@ -151,13 +176,33 @@ export function PartOrderForm({
     return parts.filter((p) => fold(p.name).includes(q) || fold(p.sku).includes(q)).slice(0, SHOWN);
   }, [query, parts, part]);
 
+  // «Sugerir la pieza real» (Daniel, 2026-12-03): the stock parts for this model.
+  const suggested = useMemo(() => {
+    const model = fold(device?.model?.trim() ?? "");
+    if (!model || !parts || part || webPart || query.trim()) return [];
+    return parts.filter((p) => p.model && fold(p.model).includes(model)).slice(0, SHOWN);
+  }, [device, parts, part, webPart, query]);
+
   const choose = (p: StockPart) => {
     setPart(p);
+    setWebPart(null);
     setQuery("");
     if (!provider.trim() && p.provider) setProvider(p.provider);
   };
 
-  const missing = !part && !query.trim() ? "Indica la pieza que falta." : undefined;
+  // The supplier's product: the stock part with its reference if there is one, so receiving it refills the stock.
+  const useWeb = (product: SupplierProduct, supplierName: string) => {
+    const known = product.ref ? parts?.find((p) => p.supplierRef === product.ref) : undefined;
+    if (known) {
+      choose(known);
+      return;
+    }
+    setWebPart({ name: product.name, ref: product.ref, url: product.url });
+    setQuery("");
+    if (supplierName) setProvider(supplierName);
+  };
+
+  const missing = !part && !webPart && !query.trim() ? "Indica la pieza que falta." : undefined;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -170,7 +215,11 @@ export function PartOrderForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           orderId,
-          ...(part ? { inventoryId: part.id } : { partName: query.trim() }),
+          ...(part
+            ? { inventoryId: part.id }
+            : webPart
+              ? { partName: webPart.name.slice(0, 150), supplierRef: webPart.ref?.slice(0, 40) ?? null, supplierUrl: webPart.url }
+              : { partName: query.trim() }),
           provider: provider.trim() || null,
           quantity,
           expectedAt: expected || null,
@@ -204,6 +253,22 @@ export function PartOrderForm({
             </button>
           </li>
         </ul>
+      ) : webPart ? (
+        <ul className={styles.lines}>
+          <li>
+            <span>
+              {webPart.name}
+              {webPart.ref && <span className={styles.muted}> · ref. {webPart.ref}</span>}
+              {" · "}
+              <a className={styles.link} href={webPart.url} target="_blank" rel="noopener noreferrer">
+                Ver en su web
+              </a>
+            </span>
+            <button type="button" className={styles.close} aria-label={`Quitar ${webPart.name}`} onClick={() => setWebPart(null)}>
+              <X size={16} aria-hidden />
+            </button>
+          </li>
+        </ul>
       ) : (
         <>
           <input
@@ -214,6 +279,16 @@ export function PartOrderForm({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
+          {suggested.length > 0 && (
+            <div className={styles.chips} role="group" aria-label={`En stock para ${device?.model}`}>
+              <span className={styles.muted}>Para este {device?.model}:</span>
+              {suggested.map((p) => (
+                <button key={p.id} type="button" className={styles.chip} onClick={() => choose(p)}>
+                  {p.name} · stock {p.stock ?? 0}
+                </button>
+              ))}
+            </div>
+          )}
           {matches.length > 0 && (
             <div className={styles.chips}>
               {matches.map((p) => (
@@ -226,6 +301,12 @@ export function PartOrderForm({
           {query.trim() && parts && matches.length === 0 && (
             <p className={styles.muted}>No está en el inventario: se pedirá como «{query.trim()}», sin sumar stock.</p>
           )}
+          <SupplierLookup
+            onUse={useWeb}
+            initialRef={query.trim() || [device?.brand, device?.model].filter(Boolean).join(" ")}
+            openLabel="Buscar la pieza en la web del proveedor"
+            refLabel="Buscar"
+          />
         </>
       )}
 
