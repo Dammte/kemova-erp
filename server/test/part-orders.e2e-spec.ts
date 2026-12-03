@@ -236,6 +236,53 @@ describe('Part orders (/api/part-orders)', () => {
     });
   });
 
+  it('lists what is still to buy, and «Comprada» takes it off', async () => {
+    const orderId = await newOrder();
+    const { id } = (
+      await post('/api/part-orders', {
+        orderId,
+        partName: 'Flex de carga Redmi 9',
+        provider: 'rphone',
+        supplierRef: 'RP-FLEX9',
+      })
+    ).body as Row;
+    const toBuy = async () =>
+      ((await get('/api/part-orders?toBuy=true')).body as Row[]).map(
+        (r) => r.id,
+      );
+    expect(await toBuy()).toContain(id);
+
+    const bought = await post(`/api/part-orders/${id}/purchased`, {
+      purchased: true,
+    });
+    expect(bought.status).toBe(200);
+    expect(bought.body.purchasedAt).toEqual(expect.any(String));
+    expect(await toBuy()).not.toContain(id);
+    // Still on its way: the order keeps showing it until it arrives.
+    expect(
+      ((await get('/api/part-orders?pending=true')).body as Row[]).map(
+        (r) => r.id,
+      ),
+    ).toContain(id);
+
+    const undone = await post(`/api/part-orders/${id}/purchased`, {
+      purchased: false,
+    });
+    expect(undone.body.purchasedAt).toBeNull();
+    expect(await toBuy()).toContain(id);
+
+    expect(
+      (await post(`/api/part-orders/${id}/purchased`, { purchased: 'si' }))
+        .status,
+    ).toBe(400);
+    await post(`/api/part-orders/${id}/receive`);
+    expect(
+      (await post(`/api/part-orders/${id}/purchased`, { purchased: true }))
+        .status,
+    ).toBe(409);
+    expect(await toBuy()).not.toContain(id);
+  });
+
   it('is for the partners only', async () => {
     const store = await t.login(t.storeAdmin.email);
     expect(

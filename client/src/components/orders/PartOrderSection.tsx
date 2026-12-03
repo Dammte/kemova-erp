@@ -17,6 +17,8 @@ export interface OrderPartLine {
   supplierUrl?: string | null;
   quantity: number;
   expectedAt: string | null;
+  /** Bought by hand on the supplier's website («Por comprar»). */
+  purchasedAt?: string | null;
   receivedAt: string | null;
   waitingDays: number;
   late: boolean;
@@ -57,6 +59,7 @@ const today = () =>
 export function partState(p: OrderPartLine): string {
   const who = p.provider ? `${p.provider} · ` : "";
   if (p.receivedAt) return `${who}recibida ${day(p.receivedAt)}`;
+  if (!p.expectedAt && p.purchasedAt) return `${who}comprada ${day(p.purchasedAt)}${p.late ? " · retrasada" : ""}`;
   if (!p.expectedAt) return `${who}pedida hace ${p.waitingDays} ${p.waitingDays === 1 ? "día" : "días"}${p.late ? " · retrasada" : ""}`;
   return p.late ? `${who}llegaba ${day(p.expectedAt)} · retrasada` : `${who}llega ${day(p.expectedAt)}`;
 }

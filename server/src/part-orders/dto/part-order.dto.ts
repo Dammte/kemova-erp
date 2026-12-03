@@ -81,4 +81,17 @@ export class ListPartOrdersDto {
   )
   @IsBoolean()
   pending?: boolean;
+
+  /** Only those not bought yet nor received: the list to buy. */
+  @IsOptional()
+  @Transform(
+    ({ value }: { value: unknown }) => value === 'true' || value === true,
+  )
+  @IsBoolean()
+  toBuy?: boolean;
+}
+
+export class MarkPurchasedDto {
+  @IsBoolean()
+  purchased: boolean;
 }

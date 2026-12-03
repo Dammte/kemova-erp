@@ -1,0 +1,85 @@
+/* «Por comprar»: the parts ordered for repairs, still to buy on each supplier's website. */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-3);
+  min-height: 100%;
+  padding: var(--k-space-6);
+  background: var(--k-bg);
+  color: var(--k-text);
+  font: var(--k-text-base);
+}
+.page p {
+  margin: 0;
+}
+.title {
+  margin: 0;
+  font: var(--k-text-xl);
+}
+.muted {
+  color: var(--k-text-muted);
+  font: var(--k-text-sm);
+}
+.error {
+  color: var(--k-danger);
+  font: var(--k-text-sm);
+}
+.ok {
+  color: var(--k-success);
+  font: var(--k-text-sm);
+}
+.group {
+  border: var(--k-border-w) solid var(--k-border);
+  border-radius: var(--k-radius-lg);
+  background: var(--k-surface);
+}
+.groupHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-space-2);
+  padding: var(--k-space-3) var(--k-space-4);
+  border-bottom: var(--k-border-w) solid var(--k-border);
+}
+.groupTitle {
+  margin: 0;
+  font: var(--k-text-base);
+  font-weight: 600;
+}
+.parts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.parts li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-space-2);
+  padding: var(--k-space-3) var(--k-space-4);
+}
+.parts li + li {
+  border-top: var(--k-border-w) solid var(--k-border);
+}
+.part {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.link {
+  color: var(--k-accent);
+  font-weight: 500;
+  text-decoration: none;
+}
+.link:hover {
+  text-decoration: underline;
+}
+.empty {
+  padding: var(--k-space-6);
+  border: var(--k-border-w) dashed var(--k-border-strong);
+  border-radius: var(--k-radius-lg);
+  background: var(--k-surface);
+}
