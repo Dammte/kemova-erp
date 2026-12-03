@@ -274,6 +274,13 @@ describe("IntakeForm", () => {
     expect(added.textContent).toContain("Protector de cristal");
     expect(added.textContent).not.toContain("Funda");
 
+    // The total is the sum, but it can be changed: the difference is an «Ajuste».
+    const totalField = screen.getByLabelText("Total de la orden") as HTMLInputElement;
+    expect(totalField.value).toBe("149,00");
+    fireEvent.change(totalField, { target: { value: "140" } });
+    expect(totalField.closest("label, div")?.parentElement?.textContent).toMatch(/Suma de los servicios 149,00\s€: la orden lleva un descuento de 9,00\s€\./);
+    expect(within(screen.getByRole("complementary", { name: "Resumen" })).getByText("Total").nextElementSibling?.textContent).toMatch(/140,00\s€/);
+
     fireEvent.change(screen.getByLabelText(/^Anticipo/), { target: { value: "200" } });
     expect(screen.getByText(/El anticipo no puede superar el total/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Anticipo mayor que el total" })).toBeTruthy();
@@ -281,7 +288,7 @@ describe("IntakeForm", () => {
     fireEvent.change(screen.getByLabelText(/^Anticipo/), { target: { value: "59" } });
     expect(screen.getByRole("button", { name: "Forma de pago del anticipo" })).toBeTruthy();
     fireEvent.click(screen.getByLabelText("Tarjeta"));
-    expect(within(screen.getByRole("complementary", { name: "Resumen" })).getByText("Pendiente").nextElementSibling?.textContent).toMatch(/90,00\s€/);
+    expect(within(screen.getByRole("complementary", { name: "Resumen" })).getByText("Pendiente").nextElementSibling?.textContent).toMatch(/81,00\s€/);
 
     await act(async () => {
       fireEvent.click(create());
@@ -291,6 +298,7 @@ describe("IntakeForm", () => {
         { description: "Cambio de pantalla", unitPrice: 129 },
         { description: "Protector de cristal", unitPrice: 20 },
       ],
+      totalPrice: 140,
       amountPaid: 59,
       paymentMethod: "card",
     });

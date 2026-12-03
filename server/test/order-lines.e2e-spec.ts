@@ -117,6 +117,24 @@ describe('Priced order lines', () => {
     expect(sum(res.body.lines)).toBeCloseTo(100);
   });
 
+  it('keeps a total agreed at intake apart from the typed lines, as an adjustment', async () => {
+    const res = await send('post', '/api/service-orders', {
+      clientId,
+      lines: [
+        { description: 'Cambio de pantalla', unitPrice: 129 },
+        { description: 'Protector', unitPrice: 20 },
+      ],
+      totalPrice: 140,
+    });
+    expect(res.status).toBe(201);
+    expect(Number(res.body.totalPrice)).toBe(140);
+    expect(linesOf(res.body)).toEqual([
+      ['service', 'Cambio de pantalla', '129.00'],
+      ['service', 'Protector', '20.00'],
+      ['adjustment', 'Ajuste', '-9.00'],
+    ]);
+  });
+
   it('keeps the lines written by hand when the total changes', async () => {
     const o = (
       await send('post', '/api/service-orders', {

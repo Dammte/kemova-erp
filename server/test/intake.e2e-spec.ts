@@ -8,6 +8,7 @@ describe('One-screen intake (POST /service-orders/intake)', () => {
     t.http().post(url).set('Cookie', cookie).set('Origin', ORIGIN).send(body);
   interface IntakeBody {
     balance: string;
+    totalPrice: string;
     paymentStatus: string;
     client: { id: string };
     device: { id: string };
@@ -132,7 +133,7 @@ describe('One-screen intake (POST /service-orders/intake)', () => {
     ]);
   });
 
-  it('refuses lines without a concept, a total that differs, or lines and rates together', async () => {
+  it('refuses lines without a concept, or lines and rates together', async () => {
     const base = {
       client: { ...newClient, phoneNumber: '600111298' },
       device: newDevice,
@@ -140,11 +141,14 @@ describe('One-screen intake (POST /service-orders/intake)', () => {
     const lines = [{ description: 'Batería', unitPrice: 50 }];
     for (const order of [
       { lines: [{ description: '  ', unitPrice: 50 }] },
-      { lines, totalPrice: 60 },
       { lines, serviceIds: ['00000000-0000-4000-8000-000000000000'] },
     ]) {
       expect((await intake({ ...base, order })).status).toBe(400);
     }
+    // A total agreed apart from the lines is kept; the difference is an «Ajuste».
+    const agreed = await intake({ ...base, order: { lines, totalPrice: 45 } });
+    expect(agreed.status).toBe(201);
+    expect(Number(agreed.body.totalPrice)).toBe(45);
   });
 
   it('stores an unlock pattern encrypted, like the PIN', async () => {
