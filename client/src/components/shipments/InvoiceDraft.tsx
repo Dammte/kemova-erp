@@ -3,7 +3,7 @@
 import { BILLING_LABEL, type BillingPeriod } from "@/components/stores/stores";
 import { formatEur } from "@/lib/format";
 import type { CommissionMonth } from "./Commissions";
-import { VAT_PCT, euros, invoiceDrafts } from "./invoiceDraft";
+import { VAT_PCT, euros, invoiceDrafts } from "./invoiceDraftModel";
 import styles from "./Shipments.module.css";
 
 interface Props {

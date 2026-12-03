@@ -8,7 +8,7 @@ import {
   within,
 } from "@testing-library/react";
 import { NewShipment } from "./NewShipment";
-import { FAULT_LABEL } from "@/components/orders/orderList";
+import { FAULT_LABEL } from "@/components/orders/orderListModel";
 import { faultText, ShipmentSheet } from "./ShipmentSheet";
 import type { Shipment, ShipmentCandidate } from "./shipments";
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ReceiptStore } from "@/components/receipt/receipt";
+import type { ReceiptStore } from "@/components/receipt/receiptModel";
 import { quoteBlocks, quoteFileName, quotePdf } from "./quotePdf";
 import type { QuoteDetail } from "./quotes";
 

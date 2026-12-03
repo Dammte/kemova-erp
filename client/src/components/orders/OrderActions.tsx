@@ -9,7 +9,7 @@ import { DeliverForm } from "./DeliverForm";
 import { CancelForm } from "./CancelForm";
 import { awayReason, finishBlocked, type OrderDetail, type OrderPayment } from "./orderDetail";
 import { FinishForm } from "./FinishForm";
-import { FAULT_LABEL } from "./orderList";
+import { FAULT_LABEL } from "./orderListModel";
 import { PartOrderForm, PartOrderList, usePartOrders } from "./PartOrderSection";
 import styles from "./OrderPanel.module.css";
 

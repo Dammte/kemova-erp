@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Maximize2, Printer, Tag, X } from "lucide-react";
 import { Button, StatusChip } from "@/components/ui";
-import { PRIORITY_LABEL } from "./orderList";
+import { PRIORITY_LABEL } from "./orderListModel";
 import { OrderActions } from "./OrderActions";
 import {
   Card,

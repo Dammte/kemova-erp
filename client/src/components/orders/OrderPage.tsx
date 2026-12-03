@@ -6,7 +6,7 @@ import { ArrowLeft, Pencil, Printer, Tag } from "lucide-react";
 import { ClientEditForm, DeviceEditForm, FaultEditForm, LinesEditForm } from "./OrderEditForms";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { Button, StatusChip } from "@/components/ui";
-import { PRIORITY_LABEL } from "./orderList";
+import { PRIORITY_LABEL } from "./orderListModel";
 import { OrderActions } from "./OrderActions";
 import {
   Card,

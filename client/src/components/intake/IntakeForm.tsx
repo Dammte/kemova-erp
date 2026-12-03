@@ -19,7 +19,7 @@ import { useRouter } from "next/navigation";
 import { Button, SegmentedControl, SelectChips, TagInput } from "@/components/ui";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import { formatEur } from "@/lib/format";
-import { FAULT_LABEL } from "@/components/orders/orderList";
+import { FAULT_LABEL } from "@/components/orders/orderListModel";
 import { ClientPicker } from "./ClientPicker";
 import { DevicePicker } from "./DevicePicker";
 import { ImeiWarning } from "./ImeiWarning";

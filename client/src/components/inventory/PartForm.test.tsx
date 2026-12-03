@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { PartForm } from "./PartForm";
-import { bodyFor, draftFrom, emptyDraft, suggestSku, validate, type PartData } from "./partForm";
+import { bodyFor, draftFrom, emptyDraft, suggestSku, validate, type PartData } from "./partFormModel";
 
 const fetchMock = vi.fn();
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });

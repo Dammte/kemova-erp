@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SupplierCostsButton } from "./SupplierCostsButton";
 import { costRunLine, type CostStatus } from "./supplierCosts";
-import { supplierCostLine, bodyFor, emptyDraft, fromSupplier, type PartData } from "./partForm";
+import { supplierCostLine, bodyFor, emptyDraft, fromSupplier, type PartData } from "./partFormModel";
 
 const RUN = {
   trigger: "manual" as const,

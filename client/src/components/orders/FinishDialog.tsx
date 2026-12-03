@@ -6,7 +6,7 @@ import { Button } from "@/components/ui";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import { FinishForm, type finishPayload } from "./FinishForm";
-import type { OrderRow } from "./orderList";
+import type { OrderRow } from "./orderListModel";
 import { ListDialog } from "./ListDialog";
 import styles from "./OrderList.module.css";
 

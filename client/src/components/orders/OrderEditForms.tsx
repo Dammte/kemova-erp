@@ -8,7 +8,7 @@ import { RateSearch } from "@/components/quotes/QuoteForm";
 import PatternLock from "@/components/ui/PatternLock";
 import { DEVICE_TYPES, PATTERN_RE, cleanImei } from "@/components/intake/intake";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
-import { FAULT_LABEL, PRIORITY_LABEL } from "./orderList";
+import { FAULT_LABEL, PRIORITY_LABEL } from "./orderListModel";
 import { CONTACT_LABEL, type OrderDetail } from "./orderDetail";
 import styles from "./OrderPanel.module.css";
 

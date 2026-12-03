@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { FileDown, Share2 } from "lucide-react";
 import { Button } from "@/components/ui";
 import { API_URL, apiFetch } from "@/lib/api";
-import type { ReceiptStore } from "@/components/receipt/receipt";
+import type { ReceiptStore } from "@/components/receipt/receiptModel";
 import type { QuoteDetail } from "./quotes";
 import { quoteFileName, quotePdf, sendFile } from "./quotePdf";
 import styles from "./Quotes.module.css";

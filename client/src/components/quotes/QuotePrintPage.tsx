@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, Printer } from "lucide-react";
 import { Button } from "@/components/ui";
 import { API_URL, apiFetch } from "@/lib/api";
-import type { ReceiptStore } from "@/components/receipt/receipt";
+import type { ReceiptStore } from "@/components/receipt/receiptModel";
 import styles from "@/components/receipt/ReceiptPage.module.css";
 import { QuoteDocument } from "./QuoteDocument";
 import { QuotePdfButton } from "./QuotePdfButton";

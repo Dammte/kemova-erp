@@ -18,7 +18,7 @@ import {
   type DraftErrors,
   type PartData,
   type PartDraft,
-} from "./partForm";
+} from "./partFormModel";
 import { SupplierLookup, type SupplierProduct } from "./SupplierLookup";
 import styles from "./Inventory.module.css";
 

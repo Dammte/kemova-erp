@@ -9,7 +9,7 @@ import { PaymentsBlock, useOrder, type MoneyStep } from "./OrderBlocks";
 import { METHODS, type Charged } from "./ChargeForm";
 import { ListDialog } from "./ListDialog";
 import type { OrderDetail } from "./orderDetail";
-import type { OrderRow } from "./orderList";
+import type { OrderRow } from "./orderListModel";
 import styles from "./OrderList.module.css";
 
 const METHOD_NAME = Object.fromEntries(METHODS) as Record<Charged["method"], string>;

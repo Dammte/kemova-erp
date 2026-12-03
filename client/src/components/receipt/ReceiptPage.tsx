@@ -8,7 +8,7 @@ import { API_URL, apiFetch } from "@/lib/api";
 import type { OrderDetail, OrderPayment } from "@/components/orders/orderDetail";
 import { Label } from "./Label";
 import { Receipt } from "./Receipt";
-import type { ReceiptFormat, ReceiptStore } from "./receipt";
+import type { ReceiptFormat, ReceiptStore } from "./receiptModel";
 import styles from "./ReceiptPage.module.css";
 
 const FORMAT_KEY = "kenova.receiptFormat";

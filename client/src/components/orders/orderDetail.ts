@@ -1,5 +1,5 @@
 import type { OrderStatus } from "@/components/ui";
-import type { OrderRow } from "./orderList";
+import type { OrderRow } from "./orderListModel";
 
 /** Where a device received at a partner store is, apart from its status (server OrderLocation). */
 export type OrderLocation = "at_store" | "to_workshop" | "at_workshop" | "to_store" | "ready_at_store";

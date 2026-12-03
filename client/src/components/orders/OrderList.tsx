@@ -20,7 +20,7 @@ import {
   type ListQuery,
   type OrderListPage,
   type OrderRow,
-} from "./orderList";
+} from "./orderListModel";
 import { Toast } from "@/components/feedback/Toast";
 import OrderPanel from "./OrderPanel";
 import { QUICK_STATUSES, StatusMenu } from "./StatusMenu";
