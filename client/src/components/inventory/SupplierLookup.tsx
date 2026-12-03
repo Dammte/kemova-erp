@@ -19,6 +19,12 @@ export interface SupplierProduct {
 interface Props {
   /** Fills the new part's form; the administrator still reviews and saves it. */
   onUse: (product: SupplierProduct, supplierName: string) => void;
+  /** What the search box starts with when it opens. */
+  initialRef?: string;
+  /** The link that opens it. */
+  openLabel?: string;
+  /** The search box's label, after «… en <proveedor>». */
+  refLabel?: string;
 }
 
 /**
@@ -26,7 +32,12 @@ interface Props {
  * reference, read only, and offers the results. It opens on demand, so the
  * form makes no call until it is asked to.
  */
-export function SupplierLookup({ onUse }: Props) {
+export function SupplierLookup({
+  onUse,
+  initialRef = "",
+  openLabel = "Rellenar desde el proveedor por su referencia",
+  refLabel = "Referencia",
+}: Props) {
   const [open, setOpen] = useState(false);
   const [suppliers, setSuppliers] = useState<SupplierData[] | null>(null);
   const [supplierId, setSupplierId] = useState("");
@@ -38,6 +49,7 @@ export function SupplierLookup({ onUse }: Props) {
   const start = async () => {
     setOpen(true);
     setProblem(null);
+    setRef(initialRef.slice(0, 40));
     try {
       const res = await apiFetch(`${API_URL}/suppliers`);
       if (!res.ok) throw new Error(String(res.status));
@@ -89,7 +101,7 @@ export function SupplierLookup({ onUse }: Props) {
   if (!open) {
     return (
       <button type="button" className={styles.linkButton} onClick={start}>
-        Rellenar desde el proveedor por su referencia
+        {openLabel}
       </button>
     );
   }
@@ -119,7 +131,7 @@ export function SupplierLookup({ onUse }: Props) {
               </label>
             )}
             <TextField
-              label={suppliers.length > 1 ? "Referencia del proveedor" : `Referencia en ${supplierName}`}
+              label={suppliers.length > 1 ? `${refLabel} del proveedor` : `${refLabel} en ${supplierName}`}
               value={ref}
               maxLength={40}
               onChange={(e) => setRef(e.target.value)}
