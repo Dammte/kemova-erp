@@ -118,6 +118,9 @@ export interface PartExport {
   costPrice: string | null;
   ubication: string | null;
   provider: string | null;
+  supplierRef?: string | null;
+  supplierCost?: string | null;
+  supplierCostAt?: string | null;
 }
 
 const toNumber = (v: string | number | null) => (v === null || v === "" || Number.isNaN(Number(v)) ? "" : Number(v));
@@ -128,7 +131,7 @@ const toNumber = (v: string | number | null) => (v === null || v === "" || Numbe
  */
 export function partsSheet(parts: PartExport[]): (string | number)[][] {
   return [
-    ["SKU", "Repuesto", "Categoría", "Marca", "Compatible", "Stock", "Mínimo", "Venta (€)", "Coste (€)", "Ubicación", "Proveedor"],
+    ["SKU", "Repuesto", "Categoría", "Marca", "Compatible", "Stock", "Mínimo", "Venta (€)", "Coste (€)", "Ubicación", "Proveedor", "Ref. proveedor", "Coste proveedor hoy (€)", "Coste leído"],
     ...parts.map((p) => [
       p.sku,
       p.name,
@@ -141,9 +144,16 @@ export function partsSheet(parts: PartExport[]): (string | number)[][] {
       toNumber(p.costPrice),
       p.ubication ?? "",
       p.provider ?? "",
+      p.supplierRef ?? "",
+      toNumber(p.supplierCost ?? null),
+      p.supplierCostAt ? dayLabel(p.supplierCostAt) : "",
     ]),
   ];
 }
+
+/** «27/11/2026», the day in Madrid. */
+const dayLabel = (iso: string) =>
+  new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(iso));
 
 /** «Inventario_2026-11-27.xlsx». */
 export const partsFileName = (today: Date) =>

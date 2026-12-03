@@ -8,6 +8,7 @@ export interface StoreExportOrder {
   code: string;
   createdAt: string;
   status: string;
+  workshopStatus: string | null;
   clientName: string;
   clientPhone: string | null;
   clientDni: string | null;
@@ -69,7 +70,7 @@ export class StoreExportService {
           [storeId],
         );
         const orders = await m.query<StoreExportOrder[]>(
-          `SELECT o.code, o."createdAt", o.status,
+          `SELECT o.code, o."createdAt", o.status, o."workshopStatus",
                   trim(concat_ws(' ', c."firstName", c."lastName")) AS "clientName",
                   c."phoneNumber" AS "clientPhone", c.dni AS "clientDni",
                   d.type AS "deviceType", d.brand AS "deviceBrand",

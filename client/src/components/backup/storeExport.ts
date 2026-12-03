@@ -1,6 +1,6 @@
 import { DOC_LABEL } from "@/components/clients/clients";
 import { FAULT_LABEL, PAYMENT_LABEL } from "@/components/orders/orderList";
-import { formatDateTime } from "@/components/orders/orderDetail";
+import { WORKSHOP_LABEL, formatDateTime } from "@/components/orders/orderDetail";
 import { STATUS_LABEL, type OrderStatus } from "@/components/ui";
 
 /** POST /api/backup/store-export: a store's own orders and clients. */
@@ -11,6 +11,7 @@ export interface StoreExport {
     code: string;
     createdAt: string;
     status: string;
+    workshopStatus: string | null;
     clientName: string;
     clientPhone: string | null;
     clientDni: string | null;
@@ -59,11 +60,12 @@ export function storeFileName(data: StoreExport): string {
 /** The «Órdenes» sheet: as the screens name things, not as the database does. */
 export function orderSheet(orders: StoreExport["orders"]): Cell[][] {
   return [
-    ["Código", "Fecha", "Estado", "Cliente", "Teléfono", "DNI", "Tipo", "Marca", "Modelo", "IMEI", "Avería", "Notas de la avería", "Trabajo hecho", "Total (€)", "Pagado (€)", "Pendiente (€)", "Pago", "Finalizada", "Entregada"],
+    ["Código", "Fecha", "Estado", "En el taller", "Cliente", "Teléfono", "DNI", "Tipo", "Marca", "Modelo", "IMEI", "Avería", "Notas de la avería", "Trabajo hecho", "Total (€)", "Pagado (€)", "Pendiente (€)", "Pago", "Finalizada", "Entregada"],
     ...orders.map((o) => [
       o.code,
       when(o.createdAt),
       STATUS_LABEL[o.status as OrderStatus] ?? o.status,
+      o.workshopStatus ? (WORKSHOP_LABEL[o.workshopStatus as keyof typeof WORKSHOP_LABEL] ?? o.workshopStatus) : null,
       o.clientName,
       o.clientPhone,
       o.clientDni,
