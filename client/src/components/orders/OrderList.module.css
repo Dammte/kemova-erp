@@ -400,12 +400,16 @@
   background: var(--k-border-strong);
 }
 
-/* Phone: each order is a card. */
 @media (max-width: 640px) {
   .page {
     padding: var(--k-space-4);
     padding-bottom: calc(var(--k-bottom-bar-h) + var(--k-space-4));
   }
+}
+
+/* Phone and tablet in portrait: each order is a card. Below 900 px the eight
+   columns no longer fit and the table ran off the right edge. */
+@media (max-width: 900px) {
   .tableWrap {
     border: 0;
     background: none;

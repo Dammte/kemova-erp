@@ -4,6 +4,7 @@
   flex-shrink: 0;
   width: var(--k-sidebar-w);
   height: 100vh;
+  height: 100dvh;
   padding: var(--k-space-4) var(--k-space-3);
   gap: var(--k-space-4);
   background: var(--k-surface);
