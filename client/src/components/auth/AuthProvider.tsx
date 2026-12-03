@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { API_URL, apiFetch } from "@/lib/api";
+import { API_URL, apiFetch, noteSessionEnds } from "@/lib/api";
 
 export type Role = "SUPER_ADMIN" | "STORE_ADMIN";
 
@@ -61,6 +61,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       if (res.ok) {
+        noteSessionEnds(res);
         const data = await res.json();
         setFailures(0);
         setUser(data.user);

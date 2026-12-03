@@ -169,7 +169,7 @@ export class AuthService {
   /** Resolves a session token to its user, or null if it is not valid any more. */
   async validateSession(
     token: string,
-  ): Promise<{ user: AuthUser; sessionId: string } | null> {
+  ): Promise<{ user: AuthUser; sessionId: string; endsAt: Date } | null> {
     if (!token || token.length > 128) return null;
     const session = await this.sessions.findOne({
       where: { tokenHash: hashToken(token), revokedAt: IsNull() },
@@ -185,12 +185,18 @@ export class AuthService {
     ) {
       return null;
     }
-    if (now - session.lastSeenAt.getTime() > SESSION_TOUCH_MS) {
+    let lastSeen = session.lastSeenAt.getTime();
+    if (now - lastSeen > SESSION_TOUCH_MS) {
       await this.sessions.update(session.id, { lastSeenAt: new Date(now) });
+      lastSeen = now;
     }
     return {
       user: toAuthUser(session.user, await this.grantsOf(session.user)),
       sessionId: session.id,
+      // Whichever comes first: the absolute limit or the idle one.
+      endsAt: new Date(
+        Math.min(session.expiresAt.getTime(), lastSeen + SESSION_IDLE_MS),
+      ),
     };
   }
 

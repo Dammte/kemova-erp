@@ -1,4 +1,5 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { SESSION_ENDS_HEADER } from '../auth/auth.constants';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import cookieParser = require('cookie-parser');
 import helmet from 'helmet';
@@ -23,6 +24,7 @@ export function setupApp(app: INestApplication) {
     origin: allowedOrigins(),
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
     credentials: true,
+    exposedHeaders: [SESSION_ENDS_HEADER],
   });
   app.useGlobalPipes(
     new ValidationPipe({
