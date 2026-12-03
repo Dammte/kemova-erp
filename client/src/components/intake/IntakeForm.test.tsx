@@ -294,6 +294,34 @@ describe("IntakeForm", () => {
     });
   });
 
+  it("adds a written service when the user moves on without pressing «Añadir»", async () => {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url.includes("/services")) return json(SERVICES);
+      return json({});
+    });
+    render(<IntakeForm />);
+    await act(async () => {});
+    const entry = screen.getByLabelText("Servicio") as HTMLInputElement;
+    const price = screen.getByLabelText("Importe");
+    fireEvent.change(entry, { target: { value: "Cambio de batería" } });
+    fireEvent.change(price, { target: { value: "59" } });
+    // Going from the service to its amount keeps it in the row.
+    fireEvent.blur(entry, { relatedTarget: price });
+    expect(screen.queryByRole("list", { name: "Servicios añadidos" })).toBeNull();
+    // Leaving the row puts it on the list and says so.
+    fireEvent.blur(price, { relatedTarget: screen.getByLabelText(/^Anticipo/) });
+    expect(screen.getByRole("list", { name: "Servicios añadidos" }).textContent).toMatch(/Cambio de batería59,00\s€/);
+    expect(screen.getByRole("status").textContent).toBe("«Cambio de batería» se ha añadido a la lista.");
+    expect(entry.value).toBe("");
+    // An amount that cannot be read is not added as 0.
+    fireEvent.change(entry, { target: { value: "Funda" } });
+    expect(screen.queryByRole("status")).toBeNull();
+    fireEvent.change(price, { target: { value: "abc" } });
+    fireEvent.blur(price, { relatedTarget: null });
+    expect(entry.value).toBe("Funda");
+    expect(screen.getByRole("list", { name: "Servicios añadidos" }).textContent).not.toContain("Funda");
+  });
+
   it("warns about an open order with the same IMEI without blocking", async () => {
     fetchMock.mockImplementation(async (url: string) => {
       if (url.includes("/clients/search")) return json([LUCIA]);
