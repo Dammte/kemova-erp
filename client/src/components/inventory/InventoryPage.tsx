@@ -125,7 +125,7 @@ function ExportButton() {
       // Loaded on demand: the library is large and only this button needs it.
       const XLSX = await import("xlsx");
       const ws = XLSX.utils.aoa_to_sheet(partsSheet(parts));
-      ws["!cols"] = [16, 36, 14, 12, 22, 8, 8, 10, 10, 10, 16].map((wch) => ({ wch }));
+      ws["!cols"] = [16, 36, 14, 12, 22, 8, 8, 10, 10, 10, 16, 14, 12, 12].map((wch) => ({ wch }));
       const book = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(book, ws, "Inventario");
       XLSX.writeFile(book, partsFileName(new Date()));

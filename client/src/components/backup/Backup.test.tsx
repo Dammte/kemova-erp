@@ -166,6 +166,7 @@ const STORE: StoreExport = {
       code: "MP-0007",
       createdAt: "2026-12-01T09:15:00Z",
       status: "entregado",
+      workshopStatus: "repaired",
       clientName: "Iker Sáez",
       clientPhone: "611000111",
       clientDni: "12345678Z",
@@ -208,9 +209,11 @@ describe("storeExport", () => {
     expect(row[0]).toBe("MP-0007");
     expect(row[1]).toMatch(/^01\/12\/2026 \d\d:15$/);
     expect(row[2]).toBe("Entregado");
-    expect(row[10]).toBe("Batería, Cámara");
-    expect(row.slice(13, 17)).toEqual([59.9, 59.9, 0, "Pagado"]);
-    expect(row[17]).toBeNull();
+    expect(row[3]).toBe("Reparado");
+    expect(orderSheet([{ ...STORE.orders[0], workshopStatus: null }])[1][3]).toBeNull();
+    expect(row[11]).toBe("Batería, Cámara");
+    expect(row.slice(14, 18)).toEqual([59.9, 59.9, 0, "Pagado"]);
+    expect(row[18]).toBeNull();
     const [cHead, client] = clientSheet(STORE.clients);
     expect(cHead).toHaveLength(client.length);
     expect(client.slice(0, 4)).toEqual(["Iker", "Sáez", "NIE", "X1234567L"]);

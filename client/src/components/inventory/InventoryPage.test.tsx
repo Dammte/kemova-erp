@@ -209,8 +209,13 @@ describe("InventoryPage", () => {
     expect(written[0].name).toMatch(/^Inventario_\d{4}-\d{2}-\d{2}\.xlsx$/);
     expect(written[0].rows[1].slice(7, 9)).toEqual([59, 18.5]);
     expect(partsSheet([{ ...PAGE.rows[0], salesPrice: "59", costPrice: null, category: null }])[1]).toEqual([
-      "BAT-IP13", "Batería iPhone 13", "", "Apple", "iPhone 13", 2, 3, 59, "", "Estante B2", "MovilParts",
+      "BAT-IP13", "Batería iPhone 13", "", "Apple", "iPhone 13", 2, 3, 59, "", "Estante B2", "MovilParts", "", "", "",
     ]);
+    const [head, withSupplier] = partsSheet([
+      { ...PAGE.rows[0], salesPrice: "59", costPrice: "18.5", supplierRef: "RB-1042", supplierCost: "17.9", supplierCostAt: "2026-12-02T23:30:00Z" },
+    ]);
+    expect(head).toHaveLength(withSupplier.length);
+    expect(withSupplier.slice(11)).toEqual(["RB-1042", 17.9, "03/12/2026"]);
     expect(partsFileName(new Date(2026, 10, 27, 23, 30))).toBe("Inventario_2026-11-27.xlsx");
   });
 

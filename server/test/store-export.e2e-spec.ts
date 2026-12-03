@@ -74,6 +74,7 @@ describe('Excel de una tienda', () => {
       deviceBrand: 'Apple',
       deviceModel: 'iPhone 12',
       reportedFaults: ['battery'],
+      workshopStatus: null,
     });
     expect(
       res.body.clients.map((c: { firstName: string }) => c.firstName),
