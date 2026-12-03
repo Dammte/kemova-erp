@@ -124,6 +124,28 @@ describe("Pedidos al proveedor", () => {
     expect(asked).toBe("/api/supplier-orders?state=PENDIENTE&q=bt0001");
   });
 
+  it("shows one page of 20 at a time with numbered pages, not an endless list", async () => {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url === "/api/suppliers") return json([SUPPLIER]);
+      if (url.startsWith("/api/supplier-orders?")) {
+        const page = Number(new URLSearchParams(url.split("?")[1]).get("page") ?? 1);
+        return json({ items: [order(String(page))], total: 45, page, pageSize: 20, counts: { PENDIENTE: 45 } });
+      }
+      return json({}, 404);
+    });
+    await show();
+    const pager = within(screen.getByRole("navigation", { name: "Páginas" }));
+    expect(pager.getByText("Página 1 de 3 · 45 pedidos")).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(pager.getByRole("button", { name: "Siguiente" }));
+    });
+    expect(fetchMock.mock.calls.map(([u]) => u as string)).toContain("/api/supplier-orders?page=2");
+    // The next page replaces the list instead of growing it.
+    expect(screen.queryByText("REF1")).toBeNull();
+    expect(screen.getByText("REF2")).toBeTruthy();
+    expect(screen.getByText("Página 2 de 3 · 45 pedidos")).toBeTruthy();
+  });
+
   it("«Sincronizar ahora» reads the website and says what it added", async () => {
     await show();
     await act(async () => {

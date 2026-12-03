@@ -265,10 +265,14 @@ describe('Pedidos del proveedor', () => {
     expect(none.body.total).toBe(0);
   });
 
-  it('pages of 50, newest first', async () => {
+  it('pages of 20, newest first', async () => {
     const res = await get(`/api/supplier-orders?supplierId=${id}`);
-    expect(res.body.pageSize).toBe(50);
-    expect(res.body.items.at(-1).reference).toBe('REFDIEZ');
+    expect(res.body.pageSize).toBe(20);
+    expect(res.body.items).toHaveLength(20);
+    // The oldest order is on the last page.
+    const last = await get(`/api/supplier-orders?supplierId=${id}&page=2`);
+    expect(last.body.items).toHaveLength(res.body.total - 20);
+    expect(last.body.items.at(-1).reference).toBe('REFDIEZ');
     expect(
       (await get(`/api/supplier-orders?supplierId=${id}&page=0`)).status,
     ).toBe(400);
