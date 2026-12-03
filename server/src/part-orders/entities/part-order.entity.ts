@@ -72,6 +72,10 @@ export class PartOrder {
   @Column({ type: 'date', nullable: true })
   expectedAt: string | null;
 
+  /** Bought on the supplier's website by hand: off the list still to buy. */
+  @Column({ type: 'timestamptz', nullable: true })
+  purchasedAt: Date | null;
+
   @Column({ type: 'timestamptz', nullable: true })
   receivedAt: Date | null;
 

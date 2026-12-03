@@ -48,6 +48,7 @@ export interface PartOrderRow {
   quantity: number;
   orderedAt: string;
   expectedAt: string | null;
+  purchasedAt: Date | null;
   receivedAt: Date | null;
   receivedBy: string | null;
   /** Days since it was ordered. */
@@ -72,6 +73,9 @@ export class PartOrdersService {
       where.push(`p."orderId" = $${params.length}`);
     }
     if (query.pending) where.push('p."receivedAt" IS NULL');
+    if (query.toBuy) {
+      where.push('p."receivedAt" IS NULL AND p."purchasedAt" IS NULL');
+    }
     return this.dataSource.query<PartOrderRow[]>(
       `SELECT p.id, p."orderId", o.code AS "orderCode", o.status AS "orderStatus",
               o."assignedTo", p."inventoryId", p."partName", p.provider,
@@ -79,7 +83,7 @@ export class PartOrdersService {
               p."supplierUrl",
               p.quantity, to_char(p."orderedAt", 'YYYY-MM-DD') AS "orderedAt",
               to_char(p."expectedAt", 'YYYY-MM-DD') AS "expectedAt",
-              p."receivedAt", u."fullName" AS "receivedBy",
+              p."purchasedAt", p."receivedAt", u."fullName" AS "receivedBy",
               ($1::date - p."orderedAt") AS "waitingDays",
               (p."receivedAt" IS NULL AND COALESCE(
                  p."expectedAt" < $1::date,
@@ -208,6 +212,17 @@ export class PartOrdersService {
   }
 
   /** Only a part not received yet; the order keeps its status. */
+  /** «Comprada» on the list to buy, or undone. */
+  async markPurchased(id: string, purchased: boolean): Promise<PartOrderRow> {
+    await this.dataSource.transaction(async (m) => {
+      await this.lockPending(m, id);
+      await m
+        .getRepository(PartOrder)
+        .update(id, { purchasedAt: purchased ? new Date() : null });
+    });
+    return this.row(id);
+  }
+
   async remove(id: string): Promise<void> {
     await this.dataSource.transaction(async (m) => {
       await this.lockPending(m, id);

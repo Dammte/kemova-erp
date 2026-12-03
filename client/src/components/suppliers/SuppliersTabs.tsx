@@ -2,18 +2,21 @@ import Link from "next/link";
 import styles from "./Suppliers.module.css";
 
 /**
- * Design R3 3.6: one «Proveedores» section with two tabs. «Pedidos» first
- * (daily use: what was bought and what is still to arrive), then the
- * suppliers' directory with their data and web connection.
+ * Design R3 3.6: one «Proveedores» section. «Pedidos» first (daily use: what
+ * was bought and what is still to arrive), «Por comprar» (the parts the
+ * repairs wait for, to buy by hand), then the suppliers' directory.
  */
 export function SuppliersTabs({
   current,
   pending,
+  toBuy,
   suppliers,
 }: {
-  current: "pedidos" | "directorio";
+  current: "pedidos" | "por-comprar" | "directorio";
   /** Orders waiting to be received, when known. */
   pending?: number;
+  /** Parts ordered for repairs and not bought yet, when known. */
+  toBuy?: number;
   /** Suppliers in the directory, when known. */
   suppliers?: number;
 }) {
@@ -26,6 +29,7 @@ export function SuppliersTabs({
   return (
     <nav className={styles.tabs} aria-label="Proveedores">
       {tab("pedidos", "/proveedores/pedidos", "Pedidos", pending)}
+      {tab("por-comprar", "/proveedores/por-comprar", "Por comprar", toBuy)}
       {tab("directorio", "/proveedores", "Proveedores", suppliers)}
     </nav>
   );
