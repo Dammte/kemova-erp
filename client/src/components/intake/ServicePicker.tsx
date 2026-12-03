@@ -1,6 +1,6 @@
 "use client";
 
-import type { KeyboardEvent } from "react";
+import { useState, type FocusEvent, type KeyboardEvent } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Button, MoneyInput, TextField } from "@/components/ui";
 import { formatEur } from "@/lib/format";
@@ -20,6 +20,8 @@ const focus = (name: string) =>
  * Block "Servicios y precio": one row to write a service and its amount,
  * «Añadir» puts it on the list below, where a mistake is removed with one
  * tap. Suggestions only write the text. The total is the list's sum.
+ * Leaving the row with a service written adds it, so a forgotten «Añadir»
+ * does not lose it.
  */
 export function ServicePicker({
   value,
@@ -39,14 +41,26 @@ export function ServicePicker({
 }) {
   const { lines, draft } = value;
   const ready = draftReady(draft);
+  /** Said once a service went on the list without pressing «Añadir». */
+  const [autoAdded, setAutoAdded] = useState<string | null>(null);
 
+  // An amount that could not be read keeps its message instead of becoming 0.
+  const unreadPrice = () =>
+    draft.price === null && Boolean(document.querySelector<HTMLInputElement>('[name="service-price"]')?.value.trim());
+  const put = () => onChange({ lines: [...lines, newLine(draft.description, draft.price ?? 0)], draft: EMPTY_DRAFT });
   const add = () => {
     if (!ready) return focus("service-entry");
-    // An amount that could not be read keeps its message instead of becoming 0.
-    if (draft.price === null && document.querySelector<HTMLInputElement>('[name="service-price"]')?.value.trim())
-      return focus("service-price");
-    onChange({ lines: [...lines, newLine(draft.description, draft.price ?? 0)], draft: EMPTY_DRAFT });
+    if (unreadPrice()) return focus("service-price");
+    put();
+    setAutoAdded(null);
     focus("service-entry");
+  };
+  // Focus going to another part of the form (or anywhere else) adds what was written.
+  const onLeave = (e: FocusEvent<HTMLDivElement>) => {
+    if (e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)) return;
+    if (!ready || unreadPrice()) return;
+    put();
+    setAutoAdded(draft.description.trim());
   };
   // Enter adds the service instead of sending the whole form.
   const onKey = (e: KeyboardEvent) => {
@@ -70,14 +84,17 @@ export function ServicePicker({
 
   return (
     <>
-      <div className={styles.entryRow} onKeyDown={onKey}>
+      <div className={styles.entryRow} onKeyDown={onKey} onBlur={onLeave}>
         <TextField
           name="service-entry"
           label="Servicio"
           placeholder="Qué se va a hacer"
           maxLength={150}
           value={draft.description}
-          onChange={(e) => onChange({ draft: { ...draft, description: e.target.value } })}
+          onChange={(e) => {
+            setAutoAdded(null);
+            onChange({ draft: { ...draft, description: e.target.value } });
+          }}
         />
         <MoneyInput
           name="service-price"
@@ -91,6 +108,11 @@ export function ServicePicker({
           Añadir
         </Button>
       </div>
+      {autoAdded && (
+        <p className={styles.muted} role="status">
+          «{autoAdded}» se ha añadido a la lista.
+        </p>
+      )}
 
       {rates.length > 0 && (
         <div className={styles.group}>
