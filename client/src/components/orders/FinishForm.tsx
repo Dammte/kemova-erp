@@ -45,10 +45,16 @@ export function FinishForm({
   initialWork,
   saving,
   withParts,
+  framed = false,
+  reported,
   onCancel,
   onSubmit,
 }: {
   initialWork: string;
+  /** In the order's panel it is a card of its own; a dialog already frames it. */
+  framed?: boolean;
+  /** What the customer reported, to have it in view while writing the work done. */
+  reported?: string | null;
   saving: boolean;
   /** Only the partners see and use stock. */
   withParts: boolean;
@@ -76,34 +82,32 @@ export function FinishForm({
   const toggle = (t: Test) => setTests((s) => (s.includes(t) ? s.filter((x) => x !== t) : [...s, t]));
 
   return (
-    <form className={styles.finish} onSubmit={submit}>
-      <label className={styles.label} htmlFor="finish-work">
-        Trabajo realizado <span className={styles.muted}>(sale en el resguardo de entrega)</span>
-      </label>
-      <textarea
-        id="finish-work"
-        className={styles.textarea}
-        value={work}
-        maxLength={1000}
-        autoFocus
-        onChange={(e) => setWork(e.target.value)}
-      />
+    <form className={`${styles.finish} ${framed ? styles.finishCard : ""}`} onSubmit={submit} aria-label="Finalizar orden">
+      {framed && (
+        <header className={styles.finishHead}>
+          <h3 className={styles.finishTitle}>Finalizar orden</h3>
+          {reported && <p className={styles.muted}>Avería declarada: {reported}</p>}
+        </header>
+      )}
 
-      <fieldset className={styles.group}>
-        <legend className={styles.label}>Pruebas hechas</legend>
-        <div className={styles.chips}>
-          {TESTS.map(([t, label]) => (
-            <label key={t} className={styles.chip}>
-              <input type="checkbox" checked={tests.includes(t)} onChange={() => toggle(t)} />
-              {label}
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <section className={styles.finishSection}>
+        <label className={styles.label} htmlFor="finish-work">
+          Trabajo realizado <span className={styles.muted}>· sale en el resguardo de entrega</span>
+        </label>
+        <textarea
+          id="finish-work"
+          className={styles.textarea}
+          value={work}
+          maxLength={1000}
+          rows={3}
+          autoFocus
+          onChange={(e) => setWork(e.target.value)}
+        />
+      </section>
 
-      <fieldset className={styles.group}>
+      <fieldset className={`${styles.group} ${styles.finishSection}`}>
         <legend className={styles.label}>Resultado</legend>
-        <div className={styles.chips}>
+        <div className={styles.segmented}>
           <label className={styles.chip}>
             <input type="radio" name="result" checked={result === "repaired"} onChange={() => setResult("repaired")} />
             Reparado
@@ -118,33 +122,50 @@ export function FinishForm({
             No reparado
           </label>
         </div>
+        {result === "not_repaired" && (
+          <>
+            <label className={styles.label} htmlFor="finish-reason">
+              Por qué no se repara
+            </label>
+            <input
+              id="finish-reason"
+              className={styles.input}
+              value={reason}
+              maxLength={300}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          </>
+        )}
       </fieldset>
-      {withParts && <PartsPicker used={used} onChange={setUsed} />}
 
-      {result === "not_repaired" && (
-        <>
-          <label className={styles.label} htmlFor="finish-reason">
-            Por qué no se repara
-          </label>
-          <input
-            id="finish-reason"
-            className={styles.input}
-            value={reason}
-            maxLength={300}
-            onChange={(e) => setReason(e.target.value)}
-          />
-        </>
+      <fieldset className={`${styles.group} ${styles.finishSection}`}>
+        <legend className={styles.label}>
+          Pruebas hechas <span className={styles.muted}>· {tests.length} de {TESTS.length}</span>
+        </legend>
+        <div className={styles.chips}>
+          {TESTS.map(([t, label]) => (
+            <label key={t} className={styles.chip}>
+              <input type="checkbox" checked={tests.includes(t)} onChange={() => toggle(t)} />
+              {label}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      {withParts && (
+        <section className={styles.finishSection}>
+          <PartsPicker used={used} onChange={setUsed} />
+        </section>
       )}
 
-      <p className={styles.actions}>
-        <Button type="submit" variant="primary" loading={saving} disabledReason={missing}>
-          Finalizar orden
-        </Button>
+      <footer className={styles.finishFoot}>
         <Button variant="ghost" onClick={onCancel}>
           Volver
         </Button>
-      </p>
+        <Button type="submit" variant="primary" loading={saving} disabledReason={missing}>
+          Finalizar orden
+        </Button>
+      </footer>
     </form>
   );
 }
-

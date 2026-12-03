@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import OrderPanel from "./OrderPanel";
 import { canQuote, shopDays, whatsappHref, type OrderDetail, type OrderNote, type OrderPayment } from "./orderDetail";
 import { sortNotes } from "./OrderNotes";
@@ -568,6 +568,16 @@ describe("OrderPanel parts used", () => {
     await act(async () => {});
     fireEvent.change(screen.getByLabelText(/Trabajo realizado/), { target: { value: "Pantalla cambiada" } });
   };
+
+  it("is a card of its own, with what the customer reported in view", async () => {
+    await startFinish();
+    const card = screen.getByRole("form", { name: "Finalizar orden" });
+    within(card).getByRole("heading", { name: "Finalizar orden" });
+    within(card).getByText("Avería declarada: Pantalla");
+    within(card).getByText("· 0 de 6");
+    fireEvent.click(within(card).getByLabelText("Carga"));
+    within(card).getByText("· 1 de 6");
+  });
 
   it("a store finishes without seeing stock", async () => {
     await startFinish();
