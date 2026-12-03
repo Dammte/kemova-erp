@@ -1,4 +1,5 @@
 import { Transform } from 'class-transformer';
+import { asName, asSentence } from '../../common/text-format';
 import {
   IsBoolean,
   IsEmail,
@@ -64,7 +65,7 @@ export class CreateClientDto {
   @IsOptional()
   phoneNumber?: string | null;
 
-  @Transform(emptyToNull)
+  @Transform(asName)
   @IsString()
   @MaxLength(255)
   @IsOptional()
@@ -76,7 +77,7 @@ export class CreateClientDto {
   @IsOptional()
   postalCode?: string | null;
 
-  @Transform(emptyToNull)
+  @Transform(asName)
   @IsString()
   @MaxLength(50)
   @IsOptional()
@@ -87,6 +88,7 @@ export class CreateClientDto {
   @IsOptional()
   preferredContact?: ContactMethod;
 
+  @Transform(asSentence)
   @IsString()
   @MaxLength(2000)
   @IsOptional()

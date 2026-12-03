@@ -61,6 +61,24 @@ describe('Only the first name of a client is required', () => {
     });
   });
 
+  it('writes names and addresses with capitals, the email as typed', async () => {
+    const res = await post('/api/clients', {
+      firstName: 'MARÍA JOSÉ',
+      lastName: 'de la fuente garcía-lópez',
+      email: 'Maria.Jose@Example.com',
+      address: 'c/ GRAN VÍA 12, 3ºB',
+      city: 'san sebastián de los reyes',
+    });
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({
+      firstName: 'María José',
+      lastName: 'De la Fuente García-López',
+      email: 'maria.jose@example.com',
+      address: 'C/ Gran Vía 12, 3ºB',
+      city: 'San Sebastián de los Reyes',
+    });
+  });
+
   it('finds clients without last name by first name', async () => {
     const res = await t
       .http()

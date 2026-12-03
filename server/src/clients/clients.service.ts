@@ -1,3 +1,4 @@
+import { nameCase } from '../common/text-format';
 import {
   BadRequestException,
   Injectable,
@@ -58,10 +59,7 @@ export class ClientsService {
   ) {}
 
   private toTitleCase(str: string): string {
-    return str
-      .trim()
-      .toLowerCase()
-      .replace(/(?:^|\s|-|')\S/g, (char) => char.toUpperCase());
+    return nameCase(str);
   }
 
   /**

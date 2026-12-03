@@ -1,4 +1,5 @@
 import { Transform } from 'class-transformer';
+import { asName } from '../../common/text-format';
 import {
   IsEmail,
   IsEnum,
@@ -25,7 +26,7 @@ export class CreateUserDto {
   })
   username: string;
 
-  @Transform(trim)
+  @Transform(asName)
   @IsString()
   @Length(3, 100)
   fullName: string;

@@ -1,4 +1,5 @@
 import { Transform, Type } from 'class-transformer';
+import { asSentence, sentenceCase } from '../../common/text-format';
 import {
   ArrayMaxSize,
   ArrayUnique,
@@ -29,8 +30,6 @@ const lower = ({ value }) =>
   typeof value === 'string' ? value.trim().toLowerCase() : value;
 const blankToUndefined = ({ value }) =>
   value === '' || value === null ? undefined : value;
-const trimToNull = ({ value }) =>
-  typeof value === 'string' ? value.trim() || null : value;
 
 /** A line typed at intake: what will be done and what it costs. */
 export class OrderLineInputDto {
@@ -95,6 +94,9 @@ export class CreateServiceOrderDto {
   @IsOptional()
   paymentMethod?: PaymentMethod;
 
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? sentenceCase(value) : value,
+  )
   @IsString()
   @MaxLength(5000)
   @IsOptional()
@@ -123,19 +125,19 @@ export class CreateServiceOrderDto {
   @IsOptional()
   reportedFaults?: OrderFault[];
 
-  @Transform(trimToNull)
+  @Transform(asSentence)
   @IsString()
   @MaxLength(500)
   @IsOptional()
   faultNotes?: string | null;
 
-  @Transform(trimToNull)
+  @Transform(asSentence)
   @IsString()
   @MaxLength(500)
   @IsOptional()
   physicalCondition?: string | null;
 
-  @Transform(trimToNull)
+  @Transform(asSentence)
   @IsString()
   @MaxLength(300)
   @IsOptional()

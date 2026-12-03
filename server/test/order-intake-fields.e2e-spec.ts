@@ -27,18 +27,19 @@ describe('What the customer reports and leaves at intake', () => {
       device: { type: 'movil', brand: 'Apple', model: 'iPhone 12' },
       order: {
         reportedFaults: ['broken_screen', 'battery'],
-        faultNotes: '  Se apaga al 30 % ',
-        physicalCondition: 'Arañazos en la tapa',
-        accessories: 'Funda, cargador',
+        faultNotes: '  se apaga al 30 % ',
+        physicalCondition: 'arañazos en la tapa',
+        accessories: 'funda, cargador del iPhone',
         waivesQuote: true,
       },
     });
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({
       reportedFaults: ['broken_screen', 'battery'],
+      // Notes start with a capital; the rest is kept as typed («iPhone»).
       faultNotes: 'Se apaga al 30 %',
       physicalCondition: 'Arañazos en la tapa',
-      accessories: 'Funda, cargador',
+      accessories: 'Funda, cargador del iPhone',
       waivesQuote: true,
     });
   });

@@ -1,4 +1,5 @@
 import { Transform } from 'class-transformer';
+import { asName } from '../../common/text-format';
 import {
   IsEmail,
   IsEnum,
@@ -30,7 +31,7 @@ export class CreateStoreDto {
   @Length(2, 80)
   name: string;
 
-  @Transform(trim)
+  @Transform(asName)
   @IsString()
   @Length(2, 80)
   city: string;
@@ -43,7 +44,7 @@ export class CreateStoreDto {
   })
   prefix: string;
 
-  @Transform(emptyToNull)
+  @Transform(asName)
   @IsString()
   @MaxLength(150)
   @IsOptional()
