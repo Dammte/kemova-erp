@@ -26,6 +26,7 @@ import { ImeiWarning } from "./ImeiWarning";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { ServicePicker } from "./ServicePicker";
 import { useModelRates } from "./modelRates";
+import { agoText, clearDraft, loadDraft, restore, saveDraft, type IntakeDraft } from "./intakeDraft";
 import {
   ACCESSORY_CHIPS,
   CONDITION_CHIPS,
@@ -155,6 +156,12 @@ function summaryOf(s: IntakeState) {
   return { client: client || "—", device: device || "—", fault: fault || "—" };
 }
 
+/** «Lucía Fernández · Apple iPhone 13 · Batería»: what the offered draft is about. */
+const offerLine = (s: IntakeState) =>
+  Object.values(summaryOf(s))
+    .filter((v) => v !== "—")
+    .join(" · ");
+
 /** «Más detalles» folded: what it holds, or what was filled in. */
 function detailsLine(s: IntakeState) {
   const filled = [
@@ -182,6 +189,24 @@ export function IntakeForm() {
   const formRef = useRef<HTMLFormElement>(null);
 
   const set = (patch: Partial<IntakeState>) => setS((prev) => ({ ...prev, ...patch }));
+
+  // An unfinished order of this user, offered once (not when the intake comes
+  // prefilled from Tarifas, a client or a quote). Until it is answered nothing
+  // is saved, so the old draft is not overwritten.
+  const userId = user?.id;
+  const [offer, setOffer] = useState<IntakeDraft | null>(null);
+  const [asked, setAsked] = useState(false);
+  useEffect(() => {
+    if (!userId || asked) return;
+    setAsked(true);
+    const preset = ["servicio", "cliente", "presupuesto"].some((k) => new URLSearchParams(window.location.search).has(k));
+    if (!preset) setOffer(loadDraft(window.localStorage, userId));
+  }, [userId, asked]);
+  useEffect(() => {
+    if (!userId || !asked || offer || saving) return;
+    const t = setTimeout(() => saveDraft(window.localStorage, userId, s), 800);
+    return () => clearTimeout(t);
+  }, [s, userId, asked, offer, saving]);
   // The price list's rates for the device's model, offered in «Servicios y precio».
   const rates = useModelRates(s.device?.brand ?? "", s.device?.model ?? "");
 
@@ -282,6 +307,7 @@ export function IntakeForm() {
         return;
       }
       const order = (await res.json()) as { id: string };
+      if (userId) clearDraft(window.localStorage, userId);
       // «creada» puts the focus on «Imprimir resguardo»: one Enter prints it.
       router.push(`/ordenes?orden=${order.id}&creada=1`);
     } catch {
@@ -359,6 +385,37 @@ export function IntakeForm() {
           </ul>
         )}
       </nav>
+      {offer && (
+        <div className={`${styles.fromQuote} ${styles.draftOffer}`} role="region" aria-label="Orden sin terminar">
+          <p>
+            Tienes una orden sin terminar de {agoText(offer.savedAt)}
+            {offerLine(offer.state) && ` (${offerLine(offer.state)})`}
+            . El PIN o patrón de desbloqueo no se guarda.
+          </p>
+          <div className={styles.warningActions}>
+            <Button
+              size="sm"
+              variant="primary"
+              onClick={() => {
+                setS(restore(offer));
+                setOffer(null);
+              }}
+            >
+              Continuar
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                if (userId) clearDraft(window.localStorage, userId);
+                setOffer(null);
+              }}
+            >
+              Descartar
+            </Button>
+          </div>
+        </div>
+      )}
       {s.quote && (
         <p role="status" className={styles.fromQuote}>
           Desde el presupuesto {s.quote.code}: completa desbloqueo, accesorios y estado. Al crear la orden, el

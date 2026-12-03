@@ -786,3 +786,13 @@ li[aria-selected="true"] > .result {
 .rateChip strong {
   font-variant-numeric: tabular-nums;
 }
+
+/* «Tienes una orden sin terminar…»: Continuar / Descartar. */
+.draftOffer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-2);
+}
+.draftOffer p {
+  margin: 0;
+}
