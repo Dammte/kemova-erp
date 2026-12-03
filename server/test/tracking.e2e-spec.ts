@@ -25,7 +25,7 @@ describe('Localiza mi reparación (POST /api/tracking)', () => {
         order: {
           status: 'en_progreso',
           reportedFaults: ['battery'],
-          totalPrice: 59,
+          totalPrice: 4321,
         },
       });
     expect(res.status).toBe(201);
@@ -50,7 +50,7 @@ describe('Localiza mi reparación (POST /api/tracking)', () => {
       expect.any(String),
     );
     const text = JSON.stringify(res.body);
-    for (const secret of ['Lucía', 'Gómez', '611', 'totalPrice', '59']) {
+    for (const secret of ['Lucía', 'Gómez', '611 22', 'totalPrice', '4321']) {
       expect(text).not.toContain(secret);
     }
   });

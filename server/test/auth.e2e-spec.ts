@@ -34,6 +34,8 @@ describe('Authentication and sessions', () => {
       'get /api/auth/password-reset/available',
       'post /api/auth/password-reset/request',
       'post /api/auth/password-reset/confirm',
+      // «Localiza mi reparación»: the customer has no account.
+      'post /api/tracking',
     ]);
     const uuid = '00000000-0000-4000-8000-000000000000';
     for (const r of routes) {
