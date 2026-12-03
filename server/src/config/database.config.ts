@@ -49,5 +49,9 @@ export function buildDatabaseOptions(): DataSourceOptions {
     migrationsRun: false,
     // Query logging would print parameters (DNI, phone numbers...) to the logs.
     logging: false,
+    // Every session in UTC, whatever the server's default (a PostgreSQL
+    // installed on a Spanish Windows starts in Europe/Madrid). Dates are shown
+    // in Madrid time by the app and the queries that need it say so.
+    extra: { options: '-c TimeZone=UTC' },
   };
 }
