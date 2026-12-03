@@ -1,4 +1,5 @@
 import { OmitType, PartialType } from '@nestjs/mapped-types';
+import { asSentence } from '../../common/text-format';
 import { Transform, Type } from 'class-transformer';
 import { CreateDeviceDto } from '../../devices/dto/create-device.dto';
 import {
@@ -28,9 +29,6 @@ import {
 } from '../entities/service-order.entity';
 import { ConsumedPartDto } from './consume-parts.dto';
 import { CreateServiceOrderDto } from './create-service-order.dto';
-
-const trimToNull = ({ value }: { value: unknown }) =>
-  typeof value === 'string' ? value.trim() || null : value;
 
 /**
  * Design R3 3.4: one line of «Servicios y piezas» as the order page edits it.
@@ -94,13 +92,13 @@ export class UpdateServiceOrderDto extends PartialType(
   deviceId?: string | null;
 
   /** Only stored when the order is (or becomes) cancelled. */
-  @Transform(trimToNull)
+  @Transform(asSentence)
   @IsString()
   @MaxLength(300)
   @IsOptional()
   cancelReason?: string | null;
 
-  @Transform(trimToNull)
+  @Transform(asSentence)
   @IsString()
   @MaxLength(1000)
   @IsOptional()
@@ -119,14 +117,14 @@ export class UpdateServiceOrderDto extends PartialType(
   result?: OrderResult | null;
 
   /** Required when the result is "not repaired". */
-  @Transform(trimToNull)
+  @Transform(asSentence)
   @IsString()
   @MaxLength(300)
   @IsOptional()
   notRepairedReason?: string | null;
 
   /** "Garantía no procede": only on a warranty claim; null clears it. */
-  @Transform(trimToNull)
+  @Transform(asSentence)
   @IsString()
   @MaxLength(300)
   @IsOptional()
@@ -136,7 +134,7 @@ export class UpdateServiceOrderDto extends PartialType(
    * Why the order is handed over with money still owed. Not a column: it only
    * goes to the history when the order becomes delivered with a balance.
    */
-  @Transform(trimToNull)
+  @Transform(asSentence)
   @IsString()
   @MaxLength(300)
   @IsOptional()
