@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import OrderPanel from "./OrderPanel";
 import { canQuote, shopDays, whatsappHref, type OrderDetail, type OrderNote, type OrderPayment } from "./orderDetail";
 import { sortNotes } from "./OrderNotes";
@@ -661,6 +661,90 @@ describe("OrderPanel part orders", () => {
       fireEvent.click(screen.getByRole("button", { name: "Crear pedido y pasar a Pendiente de piezas" }));
     });
     expect(posted("/api/part-orders")[0]).toMatchObject({ partName: "Flex home iPad 9", provider: null, expectedAt: null });
+  });
+
+  it("suggests the parts of the device's model and finds the real one on the supplier's web", async () => {
+    role = "SUPER_ADMIN";
+    const stock = [
+      { ...INVENTORY[0], model: "iPhone 13", provider: "RPhone B2B", supplierRef: "RP-13SCR" },
+      { ...INVENTORY[1], model: "Galaxy A54" },
+    ];
+    const products = [
+      { name: "Pantalla OLED iPhone 13 (Service Pack)", ref: "RP-13OLED", price: "89.50", url: "https://proveedor.example/p/1", imageUrl: null },
+      { name: "Pantalla iPhone 13 Incell", ref: "RP-13SCR", price: "39.00", url: "https://proveedor.example/p/2", imageUrl: null },
+    ];
+    const supplier = { id: "s1", name: "RPhone B2B", active: true, connection: {}, credentialsUpdatedAt: "2026-12-01T00:00:00Z" };
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === "/api/part-orders?orderId=o1") return new Response("[]");
+      if (url === "/api/inventory") return new Response(JSON.stringify(stock));
+      if (url === "/api/suppliers") return new Response(JSON.stringify([supplier]));
+      if (url.startsWith("/api/suppliers/s1/lookup")) return new Response(JSON.stringify({ products }));
+      if (url === "/api/part-orders" && init?.method === "POST") return new Response(JSON.stringify(LINE), { status: 201 });
+      if (url.endsWith("/payments")) return new Response(JSON.stringify(PAYMENTS));
+      if (url.endsWith("/sticky-notes")) return new Response(JSON.stringify(NOTES));
+      return new Response(JSON.stringify(ORDER));
+    });
+    render(<OrderPanel id="o1" code="MP-0142" fullHref="/serviceOrders/o1" onClose={onClose} onChanged={onChanged} />);
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("button", { name: "Pedir pieza…" }));
+    await act(async () => {});
+    // Only the stock parts of this iPhone 13.
+    const forModel = screen.getByRole("group", { name: "En stock para iPhone 13" });
+    expect(within(forModel).getAllByRole("button").map((b) => b.textContent)).toEqual(["Pantalla iPhone 13 · stock 3"]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Buscar la pieza en la web del proveedor" }));
+    await act(async () => {});
+    const box = screen.getByLabelText("Buscar en RPhone B2B") as HTMLInputElement;
+    expect(box.value).toBe("Apple iPhone 13");
+    fireEvent.change(box, { target: { value: "pantalla iphone 13" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Buscar" }));
+    });
+    const lookups = fetchMock.mock.calls.map(([u]) => String(u)).filter((u) => u.includes("/lookup"));
+    expect(lookups).toEqual(["/api/suppliers/s1/lookup?ref=pantalla%20iphone%2013"]);
+
+    // A reference the inventory already has is that stock part.
+    fireEvent.click(screen.getAllByRole("button", { name: "Usar" })[1]);
+    screen.getByRole("button", { name: "Quitar Pantalla iPhone 13" });
+    fireEvent.click(screen.getByRole("button", { name: "Quitar Pantalla iPhone 13" }));
+
+    // Any other is ordered by name, with its reference and page.
+    fireEvent.click(screen.getByRole("button", { name: "Buscar la pieza en la web del proveedor" }));
+    await act(async () => {});
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Buscar" }));
+    });
+    fireEvent.click(screen.getAllByRole("button", { name: "Usar" })[0]);
+    expect(screen.getByRole("link", { name: "Ver en su web" }).getAttribute("href")).toBe("https://proveedor.example/p/1");
+    expect((screen.getByLabelText("Proveedor") as HTMLInputElement).value).toBe("RPhone B2B");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Crear pedido y pasar a Pendiente de piezas" }));
+    });
+    expect(posted("/api/part-orders")).toEqual([
+      {
+        orderId: "o1",
+        partName: "Pantalla OLED iPhone 13 (Service Pack)",
+        supplierRef: "RP-13OLED",
+        supplierUrl: "https://proveedor.example/p/1",
+        provider: "RPhone B2B",
+        quantity: 1,
+        expectedAt: null,
+      },
+    ]);
+  });
+
+  it("shows the supplier's reference and page of each part ordered", async () => {
+    role = "SUPER_ADMIN";
+    serve({
+      "/api/service-orders/o1": new Response(JSON.stringify({ ...ORDER, status: "pendiente_piezas" })),
+      "/api/part-orders?orderId=o1": new Response(
+        JSON.stringify([{ ...LINE, supplierRef: "RP-A54", supplierUrl: "https://proveedor.example/p/9" }]),
+      ),
+    });
+    render(<OrderPanel id="o1" code="MP-0142" fullHref="/serviceOrders/o1" onClose={onClose} onChanged={onChanged} />);
+    await act(async () => {});
+    screen.getByText(/ref\. RP-A54/);
+    expect(screen.getByRole("link", { name: "Ver en su web" }).getAttribute("href")).toBe("https://proveedor.example/p/9");
   });
 
   it("receives the part, then offers to go back to work", async () => {

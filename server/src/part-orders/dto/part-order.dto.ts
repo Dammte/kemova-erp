@@ -5,6 +5,7 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  IsUrl,
   IsUUID,
   Matches,
   Max,
@@ -38,6 +39,23 @@ export class CreatePartOrderDto {
   @IsString()
   @MaxLength(100)
   provider?: string | null;
+
+  /** The supplier's reference; a stock part brings its own. */
+  @Transform(trim)
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  supplierRef?: string | null;
+
+  /** The part's page on the supplier's website (https only). */
+  @Transform(trim)
+  @IsOptional()
+  @IsUrl(
+    { protocols: ['https'], require_protocol: true },
+    { message: 'Enlace del proveedor no válido' },
+  )
+  @MaxLength(500)
+  supplierUrl?: string | null;
 
   @IsOptional()
   @IsInt({ message: 'La cantidad es un número entero' })
