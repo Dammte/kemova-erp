@@ -75,6 +75,20 @@ describe("withClient", () => {
   });
 });
 
+describe("agreed total", () => {
+  it("follows the sum unless it was changed, and sends it only when it differs", () => {
+    const lines = [newLine("Pantalla", 129), newLine("Cristal", 20)];
+    const s = { ...BASE, client: LUCIA, device: IPHONE, faults: ["battery"], lines };
+    expect(orderTotal(s)).toBe(149);
+    expect("totalPrice" in intakePayload(s).order).toBe(false);
+    expect(intakePayload({ ...s, agreedTotal: 149 }).order).not.toHaveProperty("totalPrice");
+    expect(intakePayload({ ...s, agreedTotal: 140 }).order).toMatchObject({ totalPrice: 140 });
+    expect(orderTotal({ ...s, agreedTotal: 140 })).toBe(140);
+    // Without services, the total alone.
+    expect(intakePayload({ ...s, lines: [], agreedTotal: 50 }).order).toMatchObject({ totalPrice: 50 });
+  });
+});
+
 describe("intakePayload", () => {
   it("references a known client and device", () => {
     const p = intakePayload({ ...BASE, client: LUCIA, device: IPHONE, faults: ["other", "battery"], faultNotes: " " });

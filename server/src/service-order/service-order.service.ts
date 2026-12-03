@@ -735,16 +735,8 @@ export class ServiceOrderService {
     const calculatedTotal =
       (typedLines ?? []).reduce((sum, l) => sum + cents(l.unitPrice), 0) / 100 +
       services.reduce((sum, s) => sum + Number(s.price), 0);
-    // Typed lines are the price: a different total would hide an "Ajuste".
-    if (
-      typedLines?.length &&
-      orderData.totalPrice !== undefined &&
-      cents(orderData.totalPrice) !== cents(calculatedTotal)
-    ) {
-      throw new BadRequestException(
-        'El total no coincide con la suma de las líneas',
-      );
-    }
+    // A total agreed apart from the lines (Daniel, 2026-12-03) is kept, and
+    // syncLines writes the difference as an «Ajuste» line, so it never hides.
     const totalPrice = orderData.totalPrice ?? calculatedTotal;
     const amountPaid = orderData.amountPaid ?? 0;
 

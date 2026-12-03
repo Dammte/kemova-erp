@@ -120,6 +120,12 @@ export interface IntakeState {
   observations: string;
   /** What will be done and its price; the total is their sum. */
   lines: IntakeLine[];
+  /**
+   * The total agreed with the customer when it is not the sum (a discount or
+   * a rounding); the order keeps the difference as an «Ajuste» line. Null:
+   * the sum.
+   */
+  agreedTotal?: number | null;
   /** The service being written in the entry row. */
   draft: ServiceDraft;
   /** Paid on account at intake. */
@@ -248,9 +254,17 @@ export const cleanImei = (s: string) => s.replace(/[\s-]/g, "");
 
 const cents = (n: number | string) => Math.round(Number(n) * 100);
 
-/** The order total: the sum of the lines, in euros. */
-export const orderTotal = (s: Pick<IntakeState, "lines">) =>
+/** The sum of the lines, in euros. */
+export const linesTotal = (s: Pick<IntakeState, "lines">) =>
   s.lines.reduce((sum, l) => sum + cents(l.price), 0) / 100;
+
+/** The order total: the one agreed with the customer, or else the sum of the lines. */
+export const orderTotal = (s: Pick<IntakeState, "lines" | "agreedTotal">) =>
+  s.agreedTotal ?? linesTotal(s);
+
+/** Agreed total minus the sum, in euros: negative for a discount; 0 when there is none. */
+export const totalAdjustment = (s: Pick<IntakeState, "lines" | "agreedTotal">) =>
+  s.agreedTotal == null ? 0 : (cents(s.agreedTotal) - cents(linesTotal(s))) / 100;
 
 /** What still stops the order from being created, in screen order. */
 export function missing(s: IntakeState): { field: string; text: string }[] {
@@ -330,6 +344,7 @@ export function intakePayload(s: IntakeState) {
       accessories: orNull(s.accessories),
       ...(s.observations.trim() ? { observations: s.observations.trim() } : {}),
       ...(s.lines.length ? { lines: s.lines.map((l) => ({ description: l.description, unitPrice: l.price })) } : {}),
+      ...(totalAdjustment(s) !== 0 ? { totalPrice: s.agreedTotal } : {}),
       ...(s.deposit ? { amountPaid: s.deposit, paymentMethod: s.method } : {}),
       ...(s.waivesQuote ? { waivesQuote: true } : {}),
       ...(s.warrantyOf ? { warrantyOfId: s.warrantyOf.id } : {}),

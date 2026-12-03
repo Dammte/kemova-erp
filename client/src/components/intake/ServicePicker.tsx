@@ -5,13 +5,13 @@ import { Plus, Trash2 } from "lucide-react";
 import { Button, MoneyInput, TextField } from "@/components/ui";
 import { formatEur } from "@/lib/format";
 import { METHODS } from "@/components/orders/ChargeForm";
-import { EMPTY_DRAFT, QUICK_SERVICES, draftReady, newLine, orderTotal, type IntakeState } from "./intake";
+import { EMPTY_DRAFT, QUICK_SERVICES, draftReady, linesTotal, newLine, orderTotal, totalAdjustment, type IntakeState } from "./intake";
 import type { ModelRate } from "./modelRates";
 import styles from "./Intake.module.css";
 
 const QUALITY: Record<string, string> = { compatible: "compatible", original: "original" };
 
-type Money = Pick<IntakeState, "lines" | "draft" | "deposit" | "method">;
+type Money = Pick<IntakeState, "lines" | "draft" | "deposit" | "method" | "agreedTotal">;
 
 const focus = (name: string) =>
   requestAnimationFrame(() => document.querySelector<HTMLInputElement>(`[name="${name}"]`)?.focus());
@@ -47,7 +47,7 @@ export function ServicePicker({
   // An amount that could not be read keeps its message instead of becoming 0.
   const unreadPrice = () =>
     draft.price === null && Boolean(document.querySelector<HTMLInputElement>('[name="service-price"]')?.value.trim());
-  const put = () => onChange({ lines: [...lines, newLine(draft.description, draft.price ?? 0)], draft: EMPTY_DRAFT });
+  const put = () => onChange({ lines: [...lines, newLine(draft.description, draft.price ?? 0)], draft: EMPTY_DRAFT, agreedTotal: null });
   const add = () => {
     if (!ready) return focus("service-entry");
     if (unreadPrice()) return focus("service-price");
@@ -79,7 +79,7 @@ export function ServicePicker({
   const rateText = (r: ModelRate) => (r.quality ? `${r.name.trim()} (${QUALITY[r.quality]})` : r.name.trim());
   const added = (r: ModelRate) => lines.some((l) => l.description === rateText(r));
   const addRate = (r: ModelRate) => {
-    if (!added(r)) onChange({ lines: [...lines, newLine(rateText(r), Number(r.price))] });
+    if (!added(r)) onChange({ lines: [...lines, newLine(rateText(r), Number(r.price))], agreedTotal: null });
   };
 
   return (
@@ -168,7 +168,7 @@ export function ServicePicker({
                   type="button"
                   className={styles.remove}
                   aria-label={`Quitar ${l.description}`}
-                  onClick={() => onChange({ lines: lines.filter((x) => x.key !== l.key) })}
+                  onClick={() => onChange({ lines: lines.filter((x) => x.key !== l.key), agreedTotal: null })}
                 >
                   <Trash2 size={16} aria-hidden />
                 </button>
@@ -181,6 +181,14 @@ export function ServicePicker({
           Sin servicios todavía. Puedes crear la orden solo con la avería y presupuestar después.
         </p>
       )}
+
+      <MoneyInput
+        name="total"
+        label="Total de la orden"
+        hint={totalHint(value)}
+        value={total}
+        onChange={(v) => onChange({ agreedTotal: v === null || v === linesTotal(value) ? null : v })}
+      />
 
       <MoneyInput
         name="deposit"
@@ -206,4 +214,12 @@ export function ServicePicker({
       )}
     </>
   );
+}
+
+/** Under «Total de la orden»: where the total comes from, and the difference when it was changed. */
+export function totalHint(s: Pick<IntakeState, "lines" | "agreedTotal">): string {
+  const diff = totalAdjustment(s);
+  if (diff === 0) return s.lines.length ? "La suma de los servicios. Puedes cambiarlo." : "Puedes escribirlo aunque no haya servicios.";
+  const kind = diff < 0 ? `descuento de ${formatEur(-diff)}` : `ajuste de ${formatEur(diff)}`;
+  return `Suma de los servicios ${formatEur(linesTotal(s))}: la orden lleva un ${kind}.`;
 }
