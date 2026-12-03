@@ -205,6 +205,19 @@ describe("OrderList", () => {
     expect(document.activeElement).toBe(screen.getByRole("link", { name: "Imprimir resguardo" }));
   });
 
+  it("says once that the new order went without an unlock code", async () => {
+    search = "orden=o1&creada=1&sincodigo=1";
+    fetchMock.mockImplementation(async (url: string) =>
+      url.startsWith("/api/service-orders/list")
+        ? new Response(JSON.stringify(PAGE))
+        : new Response("{}", { status: 500 }),
+    );
+    await show();
+    screen.getByText("Orden creada sin código de desbloqueo: queda como que no tiene.");
+    expect(replace).toHaveBeenCalledWith("/ordenes?orden=o1&creada=1", { scroll: false });
+    expect(document.activeElement).toBe(screen.getByRole("link", { name: "Imprimir resguardo" }));
+  });
+
   it("asks for what the address says and changes tab from page 1", async () => {
     search = "tab=finalizado&vista=debt&page=2";
     await show();

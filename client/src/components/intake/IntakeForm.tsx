@@ -43,6 +43,7 @@ import {
   newLine,
   orderTotal,
   shortName,
+  sinCodigo,
   stepOf,
   suggestedServices,
   type FoundClient,
@@ -309,7 +310,7 @@ export function IntakeForm() {
       const order = (await res.json()) as { id: string };
       if (userId) clearDraft(window.localStorage, userId);
       // «creada» puts the focus on «Imprimir resguardo»: one Enter prints it.
-      router.push(`/ordenes?orden=${order.id}&creada=1`);
+      router.push(`/ordenes?orden=${order.id}&creada=1${sinCodigo(s) ? "&sincodigo=1" : ""}`);
     } catch {
       setProblem("No se ha podido crear la orden. Comprueba la conexión; los datos siguen aquí.");
     } finally {

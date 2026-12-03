@@ -15,6 +15,7 @@ import {
   orderTotal,
   suggestedServices,
   type IntakeState,
+  sinCodigo,
 } from "./intake";
 import { dashDots } from "./DevicePicker";
 import { withClient } from "./IntakeForm";
@@ -232,9 +233,10 @@ describe("unlock", () => {
   const NEW = { ...EMPTY_DEVICE, brand: "Samsung", model: "A54" };
   const READY = { ...BASE, client: LUCIA, faults: ["battery"] };
 
-  it("asks for the chosen secret only", () => {
+  it("lets the order go without a secret, and stops only a short pattern", () => {
     expect(missing({ ...READY, device: NEW })).toEqual([]);
-    expect(missing({ ...READY, device: { ...NEW, unlock: "code" } }).map((m) => m.field)).toEqual(["device-code"]);
+    expect(missing({ ...READY, device: { ...NEW, unlock: "code" } })).toEqual([]);
+    expect(missing({ ...READY, device: { ...NEW, unlock: "pattern" } })).toEqual([]);
     expect(missing({ ...READY, device: { ...NEW, unlock: "pattern", pattern: "1-2-3" } }).map((m) => m.field)).toEqual([
       "device-pattern",
     ]);
@@ -244,6 +246,20 @@ describe("unlock", () => {
     const p = intakePayload({ ...READY, device: { ...NEW, unlock: "pattern", code: "1234", pattern: "1-5-9-6" } });
     expect("device" in p && p.device).toMatchObject({ pattern: "1-5-9-6" });
     expect("device" in p && p.device).not.toHaveProperty("code");
+  });
+  it("saves an empty PIN or pattern as «no tiene» and flags it for the toast", () => {
+    for (const device of [
+      NEW,
+      { ...NEW, unlock: "code" as const, code: "  " },
+      { ...NEW, unlock: "pattern" as const },
+    ]) {
+      const p = intakePayload({ ...READY, device });
+      expect("device" in p && p.device).not.toHaveProperty("code");
+      expect("device" in p && p.device).not.toHaveProperty("pattern");
+      expect(sinCodigo({ ...READY, device })).toBe(true);
+    }
+    expect(sinCodigo({ ...READY, device: { ...NEW, unlock: "code", code: "1234" } })).toBe(false);
+    expect(sinCodigo({ ...READY, device: { ...NEW, unlock: "pattern", pattern: "1-5-9-6" } })).toBe(false);
   });
   it("turns typed dots into the stored format", () => {
     expect(dashDots("1596")).toBe("1-5-9-6");
