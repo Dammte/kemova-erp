@@ -2,6 +2,7 @@ import { ORIGIN, TestContext, createTestApp } from './utils/harness';
 
 interface Page {
   total: number;
+  fuzzy: boolean;
   rows: {
     sku: string;
     stock: number;
@@ -142,6 +143,23 @@ describe('Parts list (GET /api/inventory/list)', () => {
     expect(apple.summary.parts).toBe(5);
     expect(skus(await list('?out=true'))).toEqual(['PAN-IP13-OLED']);
     expect(skus(await list('?provider=Amazon'))).toEqual(['ADH-UNIV-01']);
+    expect(apple.fuzzy).toBe(false);
+  });
+
+  it('finds a part whatever the accents, word order or a typing mistake', async () => {
+    // Every word, in any order, without the accent.
+    expect(skus(await list('?q=iphone%20bateria'))).toEqual(['BAT-IP13']);
+    expect(skus(await list('?q=PAN%20ip13'))).toEqual(['PAN-IP13-OLED']);
+    // Nothing has every word: the closest spellings, best first.
+    const typo = await list(`?q=${encodeURIComponent('bateria ipone 13')}`);
+    expect(typo.fuzzy).toBe(true);
+    expect(skus(typo)[0]).toBe('BAT-IP13');
+    expect((await list('?q=pantaya%20iphone%2012')).rows[0]?.sku).toBe(
+      'PAN-IP12-OLED',
+    );
+    // Too far from anything: nothing, not everything.
+    const none = await list('?q=zzzzqqq');
+    expect(none.rows).toEqual([]);
   });
 
   it('leaves out deleted parts and pages by 50', async () => {

@@ -2,6 +2,13 @@ import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { ListInventoryDto } from './dto/list-inventory.dto';
+import {
+  FUZZY_THRESHOLD,
+  plain,
+  plainSql,
+  wordSimilarityFn,
+} from '../clients/client-match';
+import { fold, foldSql } from '../common/text-search';
 
 export const INVENTORY_PAGE_SIZE = 50;
 
@@ -27,6 +34,11 @@ export interface InventoryRow {
 
 export interface InventoryPage {
   total: number;
+  /**
+   * Nothing had every word typed, so these are the closest spellings
+   * («bateria iphon 13» → «Batería iPhone 13»).
+   */
+  fuzzy: boolean;
   page: number;
   pageSize: number;
   rows: InventoryRow[];
@@ -51,6 +63,12 @@ const STOCK = `coalesce(i.stock, 0)`;
 const MIN = `coalesce(i."minimalStock", 0)`;
 /** Out of stock, or under the minimum that was set. */
 const LOW = `(${STOCK} = 0 OR ${STOCK} < ${MIN})`;
+/** What a search looks through, as one text for the close-spelling match. */
+const PART_TEXT = plainSql(
+  `i.name || ' ' || coalesce(i.model, '') || ' ' || coalesce(i.brand, '') || ' ' || i.sku`,
+);
+/** Most words a search looks at; the rest are ignored. */
+const MAX_WORDS = 5;
 
 /**
  * Design 3.4 «Repuestos»: the parts list with its filters. Stock is the
@@ -68,15 +86,43 @@ export class InventoryListService {
     };
     // Search, brand and provider narrow everything, the chips included.
     const base: string[] = [`i."deletedAt" IS NULL`];
-    const q = dto.q?.trim();
-    if (q) {
-      const like = p(`%${q.replace(/[\\%_]/g, '\\$&')}%`);
-      base.push(
-        `(i.sku ILIKE ${like} OR i.name ILIKE ${like} OR i.model ILIKE ${like} OR i.brand ILIKE ${like})`,
-      );
-    }
     if (dto.brand) base.push(`i.brand = ${p(dto.brand)}`);
     if (dto.provider) base.push(`i.provider = ${p(dto.provider)}`);
+    // Every word in the SKU, name, model or brand, in any order and whatever
+    // the accents; when none has them all, the closest spellings (Daniel,
+    // 2026-12-03: typing mistakes should still find the part).
+    let order = 'i.name, i.sku';
+    let fuzzy = false;
+    const q = dto.q?.trim().slice(0, 100);
+    if (q) {
+      // The words' values are dropped again if the close spelling is used.
+      const mark = params.length;
+      const words = [...new Set(fold(q).split(/\s+/).filter(Boolean))]
+        .slice(0, MAX_WORDS)
+        .map((w) => {
+          const like = p(`%${w.replace(/[\\%_]/g, '\\$&')}%`);
+          const bare = w.replace(/[^a-z0-9]/g, '');
+          const fields = ['i.sku', 'i.name', 'i.model', 'i.brand'].map(
+            (f) => `${foldSql(f)} LIKE ${like}`,
+          );
+          if (bare) fields.push(`${plainSql('i.sku')} LIKE ${p(`%${bare}%`)}`);
+          return `(${fields.join(' OR ')})`;
+        });
+      const exact = `(${words.join(' AND ')})`;
+      const [{ found }] = await this.db.query<{ found: boolean }[]>(
+        `SELECT EXISTS (SELECT 1 FROM inventory i WHERE ${[...base, exact].join(' AND ')}) AS found`,
+        params,
+      );
+      const similarity = found ? null : await wordSimilarityFn(this.db);
+      const text = plain(q);
+      if (similarity && text.replace(/[^a-z]/g, '').length >= 3) {
+        params.length = mark;
+        const score = `${similarity}(${p(text)}, ${PART_TEXT})`;
+        base.push(`${score} >= ${p(FUZZY_THRESHOLD)}`);
+        order = `${score} DESC, i.name, i.sku`;
+        fuzzy = true;
+      } else base.push(exact);
+    }
     const where = base.join(' AND ');
     const baseParams = [...params];
 
@@ -96,7 +142,7 @@ export class InventoryListService {
                 i."costPrice"::numeric(12,2)::text AS "costPrice"
            FROM inventory i
           WHERE ${listWhere}
-          ORDER BY i.name, i.sku
+          ORDER BY ${order}
           LIMIT ${INVENTORY_PAGE_SIZE} OFFSET ${(page - 1) * INVENTORY_PAGE_SIZE}`,
         params,
       ),
@@ -138,6 +184,7 @@ export class InventoryListService {
     }
     return {
       total,
+      fuzzy,
       page,
       pageSize: INVENTORY_PAGE_SIZE,
       rows,

@@ -327,6 +327,11 @@ function PartsList() {
         )}
         {data && data.total > 0 && (
           <>
+            {data.fuzzy && (
+              <p className={styles.muted} role="status">
+                Ninguno tiene exactamente «{q.trim()}». Estos son los más parecidos.
+              </p>
+            )}
             <table className={styles.table}>
               <thead>
                 <tr>
