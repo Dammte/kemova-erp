@@ -959,6 +959,7 @@ button.chip:focus-visible {
 .finishSection .chips,
 .finishSection .segmented {
   margin-top: 0;
+}
 
 /* «Ver en su web»: a part's page at the supplier. */
 .link {
