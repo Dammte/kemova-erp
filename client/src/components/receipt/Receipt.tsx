@@ -123,6 +123,13 @@ export function Receipt({
         {order.waivesQuote && <p>El cliente renuncia al presupuesto previo.</p>}
         {store && <p>Garantía de la reparación: {store.warrantyDays} días desde la entrega.</p>}
         <p>Presenta este resguardo para recoger el equipo.</p>
+        {/* «Localiza mi reparación»: the address the stores reach (erp.kemova.es). */}
+        {typeof window !== "undefined" && (
+          <p>
+            Consulta el estado en {window.location.host}/localiza con el código {order.code} y las 4 últimas cifras de
+            tu teléfono.
+          </p>
+        )}
         {d?.unlockSecretType && <p>Código de desbloqueo: registrado (no se imprime).</p>}
       </section>
 

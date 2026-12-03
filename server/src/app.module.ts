@@ -27,6 +27,7 @@ import { StickyNotesModule } from './sticky-notes/sticky-notes.module';
 import { StoresModule } from './stores/stores.module';
 import { SuppliersModule } from './suppliers/suppliers.module';
 import { TrashModule } from './trash/trash.module';
+import { TrackingModule } from './tracking/tracking.module';
 import { BackupModule } from './backup/backup.module';
 import { UsersModule } from './users/users.module';
 
@@ -71,6 +72,7 @@ import { UsersModule } from './users/users.module';
     TodayModule,
     CashModule,
     TrashModule,
+    TrackingModule,
     BackupModule,
   ],
   controllers: [AppController],

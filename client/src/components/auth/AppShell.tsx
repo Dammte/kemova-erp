@@ -11,7 +11,7 @@ import { SessionWatch } from "./SessionWatch";
 import { StartupScreen } from "./StartupScreen";
 
 /** Pages that render without the sidebar and without a session. */
-const PUBLIC_PATHS = ["/login", "/recuperar-contrasena", "/restablecer-contrasena"];
+const PUBLIC_PATHS = ["/login", "/recuperar-contrasena", "/restablecer-contrasena", "/localiza"];
 
 /** Signed-in pages made for paper: no sidebar or bars around them. */
 const isPrintPage = (pathname: string) =>
