@@ -23,7 +23,7 @@ import {
   type OrderPayment,
   type WorkshopStatus,
 } from "./orderDetail";
-import { FAULT_LABEL } from "./orderList";
+import { FAULT_LABEL } from "./orderListModel";
 import type { OrderNotice } from "@/components/notices/notices";
 import { NoticeForm } from "./NoticeForm";
 import { ChargeForm, type Charged } from "./ChargeForm";

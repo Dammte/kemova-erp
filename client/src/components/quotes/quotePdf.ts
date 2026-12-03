@@ -1,5 +1,5 @@
 import { formatEur } from "@/lib/format";
-import { storeLines, type ReceiptStore } from "@/components/receipt/receipt";
+import { storeLines, type ReceiptStore } from "@/components/receipt/receiptModel";
 import { QUALITY_LABEL, formatDay, type QuoteDetail } from "./quotes";
 
 /**

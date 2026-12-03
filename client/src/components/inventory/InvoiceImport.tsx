@@ -20,7 +20,7 @@ import {
   type ReadInvoice,
   type ReadLine,
   type ReviewLine,
-} from "./invoiceImport";
+} from "./invoiceImportModel";
 import styles from "./Inventory.module.css";
 
 const STEPS = ["Subir", "Revisar", "Confirmar", "Resultado"] as const;

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Printer } from "lucide-react";
 import { Button } from "@/components/ui";
-import { FAULT_LABEL } from "@/components/orders/orderList";
+import { FAULT_LABEL } from "@/components/orders/orderListModel";
 import { API_URL, apiFetch } from "@/lib/api";
 import { formatDay, type Shipment, type ShipmentLine } from "./shipments";
 import styles from "./ShipmentSheet.module.css";

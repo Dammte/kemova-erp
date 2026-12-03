@@ -1,5 +1,5 @@
 import { DOC_LABEL } from "@/components/clients/clients";
-import { FAULT_LABEL, PAYMENT_LABEL } from "@/components/orders/orderList";
+import { FAULT_LABEL, PAYMENT_LABEL } from "@/components/orders/orderListModel";
 import { WORKSHOP_LABEL, formatDateTime } from "@/components/orders/orderDetail";
 import { STATUS_LABEL, type OrderStatus } from "@/components/ui";
 

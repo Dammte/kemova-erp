@@ -1,12 +1,12 @@
 import { formatEur } from "@/lib/format";
-import { FAULT_LABEL } from "@/components/orders/orderList";
+import { FAULT_LABEL } from "@/components/orders/orderListModel";
 import {
   DEVICE_TYPE_LABEL,
   formatDateTime,
   type OrderDetail,
   type OrderPayment,
 } from "@/components/orders/orderDetail";
-import { QUOTE_DAYS, clientName, receiptMoney, storeLines, type ReceiptFormat, type ReceiptStore } from "./receipt";
+import { QUOTE_DAYS, clientName, receiptMoney, storeLines, type ReceiptFormat, type ReceiptStore } from "./receiptModel";
 import styles from "./Receipt.module.css";
 
 /**

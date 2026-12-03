@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { InvoiceImport } from "./InvoiceImport";
-import { confirmBody, initialDecision, parseCost, reviewBlocker, tidyName, type ReviewLine } from "./invoiceImport";
+import { confirmBody, initialDecision, parseCost, reviewBlocker, tidyName, type ReviewLine } from "./invoiceImportModel";
 
 const fetchMock = vi.fn();
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });

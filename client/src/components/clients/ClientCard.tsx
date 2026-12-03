@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, type FormEvent, type KeyboardEvent } from "react";
 import { MessageCircle, Phone, X } from "lucide-react";
-import { FAULT_LABEL } from "@/components/orders/orderList";
+import { FAULT_LABEL } from "@/components/orders/orderListModel";
 import { whatsappHref } from "@/components/orders/orderDetail";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { Button, StatusChip } from "@/components/ui";

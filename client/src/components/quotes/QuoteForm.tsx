@@ -5,7 +5,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { Button, MoneyInput, TextField } from "@/components/ui";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import { formatEur } from "@/lib/format";
-import { FAULT_LABEL } from "@/components/orders/orderList";
+import { FAULT_LABEL } from "@/components/orders/orderListModel";
 import type { OrderDetail } from "@/components/orders/orderDetail";
 import { linesTotal, QUALITY_LABEL, type Quality, type QuoteDetail } from "./quotes";
 import { QuoteClient, type QuoteClientValue } from "./QuoteClient";

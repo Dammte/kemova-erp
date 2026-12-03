@@ -1,7 +1,7 @@
-import { FAULT_LABEL } from "@/components/orders/orderList";
+import { FAULT_LABEL } from "@/components/orders/orderListModel";
 import type { OrderDetail } from "@/components/orders/orderDetail";
 import { Code128 } from "./code128";
-import { clientName } from "./receipt";
+import { clientName } from "./receiptModel";
 import styles from "./Label.module.css";
 
 const shortDate = new Intl.DateTimeFormat("es-ES", { day: "2-digit", month: "2-digit", year: "2-digit" });

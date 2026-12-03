@@ -9,7 +9,7 @@ import { API_URL, apiFetch } from "@/lib/api";
 import { formatEur } from "@/lib/format";
 import { StockBadge } from "./StockBadge";
 import { MOVE_LABEL, margin, signed, skuTag, type StockLine, type StockStatus } from "./inventory";
-import { supplierCostLine, type PartData } from "./partForm";
+import { supplierCostLine, type PartData } from "./partFormModel";
 import styles from "./Inventory.module.css";
 
 /** GET /api/inventory/:id, the fields the card shows. */

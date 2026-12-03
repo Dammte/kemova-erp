@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CommissionMonth } from "./Commissions";
-import { draftLines, invoiceDrafts } from "./invoiceDraft";
+import { draftLines, invoiceDrafts } from "./invoiceDraftModel";
 
 const line = (
   id: string,

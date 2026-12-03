@@ -4,7 +4,7 @@ import type { OrderDetail, OrderPayment } from "@/components/orders/orderDetail"
 import { Label } from "./Label";
 import { Receipt } from "./Receipt";
 import { readFormat } from "./ReceiptPage";
-import { clientName, receiptMoney, storeLines, type ReceiptStore } from "./receipt";
+import { clientName, receiptMoney, storeLines, type ReceiptStore } from "./receiptModel";
 
 afterEach(cleanup);
 
