@@ -462,9 +462,12 @@ export default function OrderList() {
           >
             Imprimir etiquetas
           </Button>
-          <Button size="sm" variant="secondary" onClick={() => router.push(shipmentFromOrders(pickedRows.map((r) => r.id)))}>
-            Crear envío
-          </Button>
+          {/* Envíos is hidden from the partner stores for now (Daniel, 2026-12-03). */}
+          {user?.role !== "STORE_ADMIN" && (
+            <Button size="sm" variant="secondary" onClick={() => router.push(shipmentFromOrders(pickedRows.map((r) => r.id)))}>
+              Crear envío
+            </Button>
+          )}
           <Button size="sm" variant="ghost" onClick={() => setPicked(new Set())}>
             Quitar selección
           </Button>

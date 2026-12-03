@@ -41,8 +41,20 @@ describe('Movimientos de dinero (GET /api/cash/day)', () => {
 
   const send = (cookie: string, url: string, body: object) =>
     t.http().post(url).set('Cookie', cookie).set('Origin', ORIGIN).send(body);
+  /**
+   * Since 2026-12-03 only the partners open the till: the store's day is read
+   * by the partner with its storeId («vc» stands for that view).
+   */
+  const asPartner = (cookie: string) => (cookie === vc ? sa : cookie);
+  const forVc = (cookie: string, query: string) =>
+    cookie !== vc || query.includes('storeId=')
+      ? query
+      : `${query || '?'}${query ? '&' : ''}storeId=${vcStore}`;
   const get = (cookie: string, query = '') =>
-    t.http().get(`/api/cash/day${query}`).set('Cookie', cookie);
+    t
+      .http()
+      .get(`/api/cash/day${forVc(cookie, query)}`)
+      .set('Cookie', asPartner(cookie));
   const day = async (cookie: string, query = '') => {
     const res = await get(cookie, query);
     expect(res.status).toBe(200);
@@ -103,6 +115,15 @@ describe('Movimientos de dinero (GET /api/cash/day)', () => {
     order = (res.body as { id: string }).id;
   });
   afterAll(() => t.close());
+
+  it('is for the partners only: a store gets no till (Daniel, 2026-12-03)', async () => {
+    const asStore = (method: 'get' | 'post' | 'put', url: string) =>
+      t.http()[method](url).set('Cookie', vc).set('Origin', ORIGIN).send({});
+    expect((await asStore('get', '/api/cash/day')).status).toBe(403);
+    expect((await asStore('get', '/api/cash/week')).status).toBe(403);
+    expect((await asStore('post', '/api/cash/movements')).status).toBe(403);
+    expect((await asStore('put', '/api/cash/count')).status).toBe(403);
+  });
 
   it('starts on the current cash day with the store float and nothing taken', async () => {
     const d = await day(vc);
@@ -214,7 +235,10 @@ describe('Movimientos de dinero (GET /api/cash/day)', () => {
 
   it('records cash put in or taken out by hand in the expected cash, not in the takings', async () => {
     const add = (cookie: string, body: object) =>
-      send(cookie, '/api/cash/movements', body);
+      send(asPartner(cookie), '/api/cash/movements', {
+        ...(cookie === vc ? { storeId: vcStore } : {}),
+        ...body,
+      });
     expect(
       (await add(vc, { kind: 'out', amount: 12.5, reason: '  ' })).status,
     ).toBe(400);
@@ -253,7 +277,7 @@ describe('Movimientos de dinero (GET /api/cash/day)', () => {
           amount: '-12.50',
           note: 'Compra de adhesivo en ferretería',
           orderId: null,
-          userName: 'Marta Ibáñez',
+          userName: 'Usuario SUPER_ADMIN',
         }),
       ]),
     );
@@ -287,9 +311,9 @@ describe('Movimientos de dinero (GET /api/cash/day)', () => {
       t
         .http()
         .put('/api/cash/count')
-        .set('Cookie', cookie)
+        .set('Cookie', asPartner(cookie))
         .set('Origin', ORIGIN)
-        .send(body);
+        .send({ ...(cookie === vc ? { storeId: vcStore } : {}), ...body });
     expect((await day(vc)).count).toBeNull();
     expect((await put(vc, {})).status).toBe(400);
     expect((await put(vc, { cash: -1 })).status).toBe(400);
@@ -302,7 +326,7 @@ describe('Movimientos de dinero (GET /api/cash/day)', () => {
       cash: '210.50',
       terminal: '129.00',
       note: null,
-      countedBy: 'Marta Ibáñez',
+      countedBy: 'Usuario SUPER_ADMIN',
     });
 
     // A count of cash on a closed day resets where the following days start.

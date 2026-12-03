@@ -192,7 +192,7 @@ describe("TodayPage", () => {
     );
     cleanup();
 
-    // A store waits for the workshop; nothing on the way, no card.
+    // Envíos is hidden from the stores for now (Daniel, 2026-12-03): no card.
     role = "STORE_ADMIN";
     fetchMock.mockImplementation(async (url: string) =>
       url.startsWith("/api/today")
@@ -201,7 +201,7 @@ describe("TodayPage", () => {
     );
     render(<TodayPage />);
     await act(async () => {});
-    screen.getByRole("region", { name: /Por recibir del taller/ });
+    expect(screen.queryByRole("region", { name: /Por recibir/ })).toBeNull();
     expect(screen.queryByRole("region", { name: /Pedidos al proveedor/ })).toBeNull();
   });
 });

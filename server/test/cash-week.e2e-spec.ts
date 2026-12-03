@@ -130,7 +130,7 @@ describe('Movimientos de dinero · semana (GET /api/cash/week)', () => {
       [vcStore],
     );
 
-    const w = await week(vc, '?date=2026-10-28');
+    const w = await week(sa, `?storeId=${vcStore}&date=2026-10-28`);
     expect([w.from, w.to]).toEqual(['2026-10-26', '2026-11-01']);
     expect(w.days.map((d) => d.date)).toEqual([
       '2026-10-26',
@@ -167,7 +167,7 @@ describe('Movimientos de dinero · semana (GET /api/cash/week)', () => {
   });
 
   it('stops the current week at the cash day running now', async () => {
-    const w = await week(vc);
+    const w = await week(sa, `?storeId=${vcStore}`);
     const last = w.days.at(-1)!;
     expect(last.status).toBe('open');
     expect(w.to).toBe(last.date);
@@ -175,17 +175,20 @@ describe('Movimientos de dinero · semana (GET /api/cash/week)', () => {
     expect(w.days[0].date).toBe(w.from);
   });
 
-  it('keeps a store to its own till and rejects weeks that have not started', async () => {
+  it('is for the partners only and rejects weeks that have not started', async () => {
+    expect(
+      (await t.http().get('/api/cash/week').set('Cookie', vc)).status,
+    ).toBe(403);
     expect(
       (
         await t
           .http()
           .get(`/api/cash/week?storeId=00000000-0000-4000-8000-000000000000`)
-          .set('Cookie', vc)
+          .set('Cookie', sa)
       ).status,
     ).toBe(404);
     expect(
-      (await t.http().get('/api/cash/week?date=2099-01-01').set('Cookie', vc))
+      (await t.http().get('/api/cash/week?date=2099-01-01').set('Cookie', sa))
         .status,
     ).toBe(400);
     const own = await week(sa, `?storeId=${vcStore}&date=2026-10-28`);
@@ -202,7 +205,7 @@ describe('Movimientos de dinero · semana (GET /api/cash/week)', () => {
         WHERE id = $1`,
       [order],
     );
-    const w = await week(vc, '?date=2026-10-28');
+    const w = await week(sa, `?storeId=${vcStore}&date=2026-10-28`);
     expect(w.days.map((d) => [d.received, d.delivered])).toEqual([
       [0, 0],
       [1, 0],

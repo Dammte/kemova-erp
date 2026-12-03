@@ -67,15 +67,7 @@ describe("BottomBar", () => {
     fireEvent.click(screen.getByRole("button", { name: "Menú" }));
     expect(
       within(screen.getByRole("dialog")).getAllByRole("link").map((a) => a.textContent),
-    ).toEqual([
-      "Envíos",
-      "Presupuestos",
-      "Tarifas",
-      "Clientes",
-      "Dinero",
-      "Plantillas",
-      "Exportar datos",
-    ]);
+    ).toEqual(["Presupuestos", "Tarifas", "Clientes", "Plantillas", "Exportar datos"]);
   });
 
   it("the partners find «Envíos» in «Menú» once there is a partner store", async () => {
