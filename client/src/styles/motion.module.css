@@ -1,0 +1,45 @@
+/*
+ * Subtle motion (Daniel, 2026-12-03), shared by `composes:` so every screen
+ * moves the same way. Durations come from the tokens: «Reducir movimiento»
+ * turns them to 0 and things simply appear. `translate`/`scale` are used
+ * instead of `transform`, so a box already centred with a transform keeps it.
+ */
+.fadeIn {
+  animation: fadeIn var(--k-dur-base) var(--k-ease-out) both;
+}
+/* Menus, dialogs and cards that open in place: a short drop and fade. */
+.popIn {
+  animation: popIn var(--k-dur-base) var(--k-ease-out) both;
+}
+/* A form that unfolds inside a card (finish, order a part, cancel…). */
+.unfold {
+  animation: unfold var(--k-dur-panel) var(--k-ease-out) both;
+}
+/* The phone's bottom sheet. */
+.sheetUp {
+  animation: sheetUp var(--k-dur-panel) var(--k-ease-out) both;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes popIn {
+  from {
+    opacity: 0;
+    translate: 0 -4px;
+    scale: 0.98;
+  }
+}
+@keyframes unfold {
+  from {
+    opacity: 0;
+    translate: 0 -6px;
+  }
+}
+@keyframes sheetUp {
+  from {
+    translate: 0 100%;
+  }
+}

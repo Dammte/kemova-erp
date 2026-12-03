@@ -136,6 +136,7 @@
 }
 
 .menu {
+  composes: popIn from "../../styles/motion.module.css";
   position: absolute;
   right: 0;
   top: calc(100% + var(--k-space-1));
