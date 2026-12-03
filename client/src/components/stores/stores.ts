@@ -2,6 +2,13 @@
 import { formatEur } from "@/lib/format";
 
 export type CommissionType = "percent" | "fixed";
+/** How often Kemova invoices a partner store. */
+export type BillingPeriod = "monthly" | "per_order";
+
+export const BILLING_LABEL: Record<BillingPeriod, string> = {
+  monthly: "Una factura al mes",
+  per_order: "Una factura por orden entregada",
+};
 
 /** GET /api/stores and /api/stores/:id (decimals come as text, hours as "HH:MM:SS"). */
 export interface StoreData {
@@ -20,6 +27,7 @@ export interface StoreData {
   warrantyDays: number;
   commissionType: CommissionType | null;
   commissionValue: string | null;
+  billingPeriod?: BillingPeriod;
   isMain: boolean;
   nextOrderNumber: number;
   isActive: boolean;
@@ -82,6 +90,7 @@ export interface StoreDraft {
   warrantyDays: string;
   commissionType: CommissionType | null;
   commissionValue: number | null;
+  billingPeriod: BillingPeriod;
 }
 
 export const emptyStore = (): StoreDraft => ({
@@ -99,6 +108,7 @@ export const emptyStore = (): StoreDraft => ({
   warrantyDays: String(MIN_WARRANTY_DAYS),
   commissionType: "percent",
   commissionValue: null,
+  billingPeriod: "monthly",
 });
 
 export const storeDraftFrom = (s: StoreData): StoreDraft => ({
@@ -116,6 +126,7 @@ export const storeDraftFrom = (s: StoreData): StoreDraft => ({
   warrantyDays: String(s.warrantyDays),
   commissionType: s.commissionType,
   commissionValue: s.commissionValue === null ? null : Number(s.commissionValue),
+  billingPeriod: s.billingPeriod ?? "monthly",
 });
 
 export type StoreErrors = Partial<Record<keyof StoreDraft, string>>;
@@ -169,6 +180,7 @@ export function storeBody(d: StoreDraft, original?: StoreDraft, isMain = false):
   if (!isMain) {
     all.commissionType = d.commissionType;
     all.commissionValue = d.commissionType ? d.commissionValue : null;
+    all.billingPeriod = d.billingPeriod;
   }
   if (!original) return all;
   const before = storeBody(original, undefined, isMain);

@@ -111,9 +111,12 @@ describe("store logic", () => {
     expect(storeBody({ ...d, address: " Calle Mayor 1 " }, d)).toEqual({ address: "Calle Mayor 1" });
     expect(storeBody({ ...d, commissionValue: 12 }, d)).toEqual({ commissionType: "percent", commissionValue: 12 });
     expect(storeBody({ ...d, commissionType: null }, d)).toEqual({ commissionType: null, commissionValue: null });
-    // The workshop never sends a commission.
+    expect(d.billingPeriod).toBe("monthly");
+    expect(storeBody({ ...d, billingPeriod: "per_order" }, d)).toEqual({ billingPeriod: "per_order" });
+    // The workshop never sends a commission nor a billing period.
     const main = storeDraftFrom(STORES[0]);
     expect(storeBody(main, undefined, true)).not.toHaveProperty("commissionType");
+    expect(storeBody(main, undefined, true)).not.toHaveProperty("billingPeriod");
   });
 
   it("checks what the server would refuse, where the mistake is", () => {
@@ -178,6 +181,20 @@ describe("StoresPage", () => {
       fireEvent.click(within(card).getByRole("button", { name: "Guardar cambios" }));
     });
     expect(sent("PATCH")).toEqual(["/api/stores/s2", { prefix: "VL" }]);
+  });
+
+  it("chooses how a partner store is invoiced", async () => {
+    params = new URLSearchParams("tienda=s2");
+    render(<StoresPage />);
+    await act(async () => {});
+    const card = screen.getByRole("complementary", { name: "Tienda Villarcayo" });
+    const group = within(card).getByRole("radiogroup", { name: "Periodo de facturación" });
+    expect(within(group).getByRole("radio", { name: "Una factura al mes" })).toHaveProperty("checked", true);
+    fireEvent.click(within(group).getByRole("radio", { name: "Una factura por orden entregada" }));
+    await act(async () => {
+      fireEvent.click(within(card).getByRole("button", { name: "Guardar cambios" }));
+    });
+    expect(sent("PATCH")).toEqual(["/api/stores/s2", { billingPeriod: "per_order" }]);
   });
 
   it("asks before deactivating a store", async () => {
