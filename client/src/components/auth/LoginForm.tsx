@@ -149,6 +149,9 @@ export function LoginForm({ next, navigate = (url) => window.location.assign(url
             ¿Has olvidado la contraseña? Pide al administrador que te la restablezca.
           </p>
         )}
+        <Link href="/localiza" className={styles.link}>
+          ¿Eres cliente? Localiza tu reparación
+        </Link>
       </form>
     </AuthLayout>
   );
