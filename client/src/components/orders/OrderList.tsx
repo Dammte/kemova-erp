@@ -126,6 +126,17 @@ export default function OrderList() {
   const setToast = (t: Omit<ToastMessage, "seq"> | null) =>
     setToastState(t ? { ...t, seq: ++toastSeq.current } : null);
   useEffect(() => setMoved({}), [data]);
+  // Nueva orden sends ?sincodigo=1 when the device went without PIN or
+  // pattern: said once, then taken out of the address so a reload is quiet.
+  const sinCodigo = params.get("sincodigo") === "1";
+  useEffect(() => {
+    if (!sinCodigo) return;
+    setToast({ text: "Orden creada sin código de desbloqueo: queda como que no tiene." });
+    const all = new URLSearchParams(params.toString());
+    all.delete("sincodigo");
+    router.replace(`${pathname}?${all.toString()}`, { scroll: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sinCodigo]);
   const [draft, setDraft] = useState(query.q);
   const searchRef = useRef<HTMLInputElement>(null);
   // The search last sent to the address; anything else there (a menu link to

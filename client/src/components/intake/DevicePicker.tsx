@@ -268,6 +268,7 @@ export function DevicePicker({
           <TextField
             name="device-code"
             label="PIN o contraseña"
+            hint="Vacío: se guarda como que no tiene."
             autoComplete="off"
             maxLength={64}
             value={value.code}

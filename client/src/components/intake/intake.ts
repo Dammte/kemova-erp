@@ -269,9 +269,9 @@ export function missing(s: IntakeState): { field: string; text: string }[] {
     // One «Modelo» field: the brand is asked only once a model is written.
     if (!s.device.model.trim()) out.push({ field: "device-model", text: "Equipo: modelo" });
     else if (!s.device.brand.trim()) out.push({ field: "device-brand", text: "Equipo: marca" });
-    if (s.device.unlock === "code" && !s.device.code.trim())
-      out.push({ field: "device-code", text: "Desbloqueo: PIN o contraseña" });
-    if (s.device.unlock === "pattern" && !PATTERN_RE.test(s.device.pattern))
+    // Nothing written is «no tiene» (sinCodigo); only a pattern started and
+    // left short stops the order, since it would be saved wrong.
+    if (s.device.unlock === "pattern" && s.device.pattern && !PATTERN_RE.test(s.device.pattern))
       out.push({ field: "device-pattern", text: "Desbloqueo: patrón de 4 puntos o más" });
   }
   // A symptom or the client's own words: either is enough.
@@ -287,6 +287,18 @@ export function missing(s: IntakeState): { field: string; text: string }[] {
     out.push({ field: "deposit", text: "Anticipo mayor que el total" });
   if (s.deposit && !s.method) out.push({ field: "method", text: "Forma de pago del anticipo" });
   return out;
+}
+
+/**
+ * A new device that goes without PIN or pattern, whatever was picked: it is
+ * saved as «no tiene» and the list says so in a toast after creating it.
+ */
+export function sinCodigo(s: IntakeState): boolean {
+  const device = s.device;
+  if (!device || isKnown(device)) return false;
+  if (device.unlock === "code") return !device.code.trim();
+  if (device.unlock === "pattern") return !PATTERN_RE.test(device.pattern);
+  return true;
 }
 
 const orNull = (s: string) => s.trim() || null;
@@ -318,7 +330,7 @@ export function intakePayload(s: IntakeState) {
             model: device.model.trim(),
             imei: orNull(cleanImei(device.imei)),
             ...(device.unlock === "code" && device.code.trim() ? { code: device.code.trim() } : {}),
-            ...(device.unlock === "pattern" ? { pattern: device.pattern } : {}),
+            ...(device.unlock === "pattern" && PATTERN_RE.test(device.pattern) ? { pattern: device.pattern } : {}),
           },
         }),
     order: {
