@@ -1,4 +1,5 @@
 import { PartialType } from '@nestjs/mapped-types';
+import { asName, asSentence } from '../../common/text-format';
 import { Transform } from 'class-transformer';
 import {
   IsBoolean,
@@ -37,7 +38,7 @@ export class CreateSupplierDto {
   @MaxLength(40)
   customerNumber?: string | null;
 
-  @Transform(emptyToNull)
+  @Transform(asName)
   @IsOptional()
   @IsString()
   @MaxLength(80)
@@ -63,7 +64,7 @@ export class CreateSupplierDto {
   @MaxLength(200)
   website?: string | null;
 
-  @Transform(emptyToNull)
+  @Transform(asSentence)
   @IsOptional()
   @IsString()
   @MaxLength(1000)

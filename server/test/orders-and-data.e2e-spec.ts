@@ -48,7 +48,7 @@ describe('Orders, clients and data integrity', () => {
     expect(client.status).toBe(201);
     expect(client.body).toMatchObject({
       firstName: 'María',
-      lastName: 'De La Prueba',
+      lastName: 'De la Prueba',
       dni: null,
     });
 

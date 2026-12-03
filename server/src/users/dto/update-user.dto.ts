@@ -1,4 +1,5 @@
 import { Transform } from 'class-transformer';
+import { asName } from '../../common/text-format';
 import {
   IsBoolean,
   IsEnum,
@@ -11,7 +12,7 @@ import { UserRole } from '../entities/user.entity';
 
 /** Email, username and password are not editable here on purpose. */
 export class UpdateUserDto {
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @Transform(asName)
   @IsString()
   @Length(3, 100)
   @IsOptional()

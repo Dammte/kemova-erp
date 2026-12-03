@@ -1,4 +1,5 @@
 import { Transform } from 'class-transformer';
+import { asSentence } from '../../common/text-format';
 import {
   IsNotEmpty,
   IsOptional,
@@ -72,6 +73,7 @@ export class CreateDeviceDto {
   @IsOptional()
   status?: string | null;
 
+  @Transform(asSentence)
   @IsString()
   @MaxLength(2000)
   @IsOptional()
