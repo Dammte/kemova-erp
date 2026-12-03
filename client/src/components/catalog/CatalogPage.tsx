@@ -233,8 +233,8 @@ function Catalog() {
             <tbody>
               {shown.map((row) => (
                 <tr key={row.id} data-inactive={row.active ? undefined : ""}>
-                  <td>{row.brand?.name ?? "—"}</td>
-                  <td>
+                  <td className={styles.brandCell}>{row.brand?.name ?? "—"}</td>
+                  <td className={styles.modelCell}>
                     {renaming === row.id ? (
                       <RenameForm
                         row={row}
@@ -283,8 +283,12 @@ function Catalog() {
                       ))}
                     </select>
                   </td>
-                  <td className={styles.num}>{row.devices}</td>
-                  <td className={styles.num}>{row.rates}</td>
+                  <td className={styles.num} data-label="Equipos">
+                    {row.devices}
+                  </td>
+                  <td className={styles.num} data-label="Tarifas">
+                    {row.rates}
+                  </td>
                   <td className={styles.actions}>
                     <button
                       type="button"

@@ -227,3 +227,61 @@
   align-items: center;
   gap: var(--k-space-3);
 }
+
+/*
+ * On a phone each model is a small card instead of a squeezed row (Daniel,
+ * 2026-12-03): brand over the name, then its type, its counts and the actions.
+ */
+@media (max-width: 640px) {
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "brand brand brand"
+      "model model model"
+      "type devices rates"
+      "actions actions actions";
+    column-gap: var(--k-space-3);
+    row-gap: var(--k-space-1);
+    padding: var(--k-space-3) 0;
+    border-bottom: var(--k-border-w) solid var(--k-border);
+  }
+  .table td {
+    padding: 0;
+    border-bottom: 0;
+  }
+  .table td.brandCell {
+    grid-area: brand;
+    color: var(--k-text-muted);
+    font: var(--k-text-xs);
+  }
+  .table td.modelCell {
+    grid-area: model;
+  }
+  .table td:nth-child(3) {
+    grid-area: type;
+  }
+  .table td[data-label="Equipos"] {
+    grid-area: devices;
+    align-self: center;
+  }
+  .table td[data-label="Tarifas"] {
+    grid-area: rates;
+    align-self: center;
+  }
+  .table td[data-label]::before {
+    content: attr(data-label) " ";
+    color: var(--k-text-muted);
+  }
+  .table td.actions {
+    grid-area: actions;
+    justify-content: flex-start;
+  }
+}
