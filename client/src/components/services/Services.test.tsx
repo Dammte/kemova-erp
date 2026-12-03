@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { ServicesPage } from "./ServicesPage";
 import { ServiceForm } from "./ServiceForm";
-import { categoryCounts, filterCatalog, modelLabel, serviceBody, serviceDraftFrom, type CatalogRow, type ServiceData } from "./services";
+import { categoryCounts, defaultsAddedText, filterCatalog, modelLabel, serviceBody, serviceDraftFrom, type CatalogRow, type ServiceData } from "./services";
 
 let params = new URLSearchParams();
 const replace = vi.fn((url: string) => {
@@ -124,6 +124,31 @@ describe("ServicesPage", () => {
 
     fireEvent.change(screen.getByRole("searchbox", { name: "Buscar servicio" }), { target: { value: "bateria" } });
     screen.getByText("1 servicio de 4");
+  });
+
+  it("offers the usual repairs only while some are missing", async () => {
+    let missing = 12;
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === "/api/services/defaults" && init?.method === "POST") {
+        const created = missing;
+        missing = 0;
+        return json({ created }, 201);
+      }
+      if (url === "/api/services/defaults") return json({ missing, total: 14 });
+      return base(url, init);
+    });
+    render(<ServicesPage />);
+    await act(async () => {});
+    screen.getByText(/Faltan 12 reparaciones habituales sin modelo/);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Añadir servicios básicos" }));
+    });
+    expect(screen.getByRole("status").textContent).toBe(
+      "Añadidos 12 servicios sin precio y no disponibles: ponles precio y márcalos como disponibles.",
+    );
+    expect(screen.queryByRole("button", { name: "Añadir servicios básicos" })).toBeNull();
+    expect(defaultsAddedText(0)).toBe("Ya estaban todos.");
   });
 
   it("keeps store accounts out", () => {

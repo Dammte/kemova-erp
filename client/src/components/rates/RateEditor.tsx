@@ -42,6 +42,30 @@ async function getJson<T>(url: string): Promise<T> {
   return (await res.json()) as T;
 }
 
+/** GET /api/services/catalog, what the editor reads of it. */
+interface GeneralMinutes {
+  id: string;
+  category: string | null;
+  labourMinutes?: number | null;
+  model: object | null;
+}
+
+/**
+ * The bench minutes of the general service (no model) of the same repair, so
+ * a model's rate gets a suggested price without typing them again.
+ */
+export function generalMinutes(
+  catalog: GeneralMinutes[],
+  rate: { id: string; category: string | null; modelId: string | null },
+): number | null {
+  const category = rate.category?.trim().toLowerCase();
+  if (!category || !rate.modelId) return null;
+  const match = catalog.find(
+    (s) => s.id !== rate.id && !s.model && s.labourMinutes != null && s.category?.trim().toLowerCase() === category,
+  );
+  return match?.labourMinutes ?? null;
+}
+
 /** Models as "Samsung Galaxy A54", sorted, for the select. */
 export function modelOptions(
   models: { id: string; name: string; brandId?: string | null; active?: boolean }[],
@@ -66,6 +90,7 @@ export function RateEditor({ id, onSaved, onCancel }: { id: string; onSaved: () 
   const [models, setModels] = useState<Option[]>([]);
   const [parts, setParts] = useState<PartOption[]>([]);
   const [rule, setRule] = useState<PricingRule | null>(null);
+  const [general, setGeneral] = useState<GeneralMinutes[]>([]);
   const [failed, setFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -81,12 +106,15 @@ export function RateEditor({ id, onSaved, onCancel }: { id: string; onSaved: () 
       ),
       // Without the rule the editor still works, just without a suggestion.
       getJson<PricingRule>(`${API_URL}/services/pricing`).catch(() => null),
+      // The bench minutes of the general services, for rates that have none.
+      getJson<GeneralMinutes[]>(`${API_URL}/services/catalog`).catch(() => []),
     ])
-      .then(([service, m, b, inv, r]) => {
+      .then(([service, m, b, inv, r, catalog]) => {
         if (!live) return;
         setForm({ ...service, labourMinutes: service.labourMinutes ?? null });
         setModels(modelOptions(m, b, service.modelId));
         setRule(r);
+        setGeneral(catalog);
         setParts(
           inv
             .map((p) => ({
@@ -119,7 +147,8 @@ export function RateEditor({ id, onSaved, onCancel }: { id: string; onSaved: () 
   // «Coste y margen»: the part's cost gives a suggestion and the margin.
   const partCostNow = parts.find((p) => p.id === form.inventoryId)?.cost ?? null;
   const cost = partCostNow?.cost ?? null;
-  const suggested = rule && cost !== null ? suggestPrice(cost, form.labourMinutes, rule) : null;
+  const fallback = form.labourMinutes === null ? generalMinutes(general, form) : null;
+  const suggested = rule && cost !== null ? suggestPrice(cost, form.labourMinutes ?? fallback, rule) : null;
   const margin = rule && cost !== null && price > 0 ? marginOf(price, cost, rule) : null;
 
   const save = async (e: FormEvent) => {
@@ -205,8 +234,9 @@ export function RateEditor({ id, onSaved, onCancel }: { id: string; onSaved: () 
         </label>
         <TextField
           label="Minutos de trabajo"
-          hint="Para el precio sugerido."
+          hint={fallback !== null ? `Vacío: ${fallback} min, los del servicio general.` : "Para el precio sugerido."}
           inputMode="numeric"
+          placeholder={fallback !== null ? String(fallback) : undefined}
           value={form.labourMinutes === null ? "" : String(form.labourMinutes)}
           onChange={(e) => {
             const v = e.target.value.trim();

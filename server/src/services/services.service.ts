@@ -13,6 +13,7 @@ import { foldSql, likeTerms } from '../common/text-search';
 import { PricingSettings } from './entities/pricing-settings.entity';
 import { PricingSettingsDto } from './dto/pricing-settings.dto';
 import { marginOf, partCost } from './pricing';
+import { DEFAULT_SERVICES } from './default-services';
 
 /** GET /services/pricing: the rule, as numbers. */
 export interface PricingRuleView {
@@ -49,6 +50,8 @@ export interface CatalogRow {
   estimatedTime: string | null;
   available: boolean;
   quality: Service['quality'];
+  /** Bench minutes behind the suggested price. */
+  labourMinutes: number | null;
   model: { id: string; name: string; brand: string | null } | null;
   /** Only for SUPER_ADMIN, like the inventory (decision 5). */
   part: { id: string; sku: string; name: string } | null;
@@ -102,6 +105,49 @@ export class ServicesService implements OnApplicationBootstrap {
         'No se pudo crear el servicio. Por favor, verifica los datos.',
       );
     }
+  }
+
+  /** The usual repairs that have no general service yet (one without a model). */
+  private async missingDefaults() {
+    const rows: { category: string }[] = await this.servicesRepository
+      .createQueryBuilder('s')
+      .select('lower(s.category)', 'category')
+      .where('s."modelId" IS NULL AND s.category IS NOT NULL')
+      .getRawMany();
+    const have = new Set(rows.map((r) => r.category));
+    return DEFAULT_SERVICES.filter((d) => !have.has(d.category.toLowerCase()));
+  }
+
+  async defaultsStatus(): Promise<{ missing: number; total: number }> {
+    return {
+      missing: (await this.missingDefaults()).length,
+      total: DEFAULT_SERVICES.length,
+    };
+  }
+
+  /**
+   * «Añadir servicios básicos»: the usual repairs that are missing, without a
+   * price and not available, so none reaches a quote until the owner prices it.
+   */
+  async addDefaults(): Promise<{ created: number }> {
+    const missing = await this.missingDefaults();
+    if (missing.length) {
+      await this.servicesRepository.save(
+        missing.map((d) =>
+          this.servicesRepository.create({
+            name: d.name,
+            category: d.category,
+            description: d.description,
+            labourMinutes: d.labourMinutes,
+            estimatedTime: d.estimatedTime,
+            price: 0,
+            available: false,
+            modelId: null,
+          }),
+        ),
+      );
+    }
+    return { created: missing.length };
   }
 
   async findAll(): Promise<Service[]> {
@@ -223,6 +269,7 @@ export class ServicesService implements OnApplicationBootstrap {
       estimatedTime: s.estimatedTime ?? null,
       available: s.available,
       quality: s.quality,
+      labourMinutes: s.labourMinutes ?? null,
       model: s.model
         ? {
             id: s.model.id,

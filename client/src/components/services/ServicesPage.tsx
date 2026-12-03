@@ -9,7 +9,7 @@ import { API_URL, apiFetch } from "@/lib/api";
 import { formatEur } from "@/lib/format";
 import { RatesTabs } from "@/components/rates/RatesTabs";
 import { ServiceForm } from "./ServiceForm";
-import { categoryCounts, filterCatalog, modelLabel, type CatalogRow } from "./services";
+import { categoryCounts, defaultsAddedText, filterCatalog, modelLabel, type CatalogRow } from "./services";
 import styles from "./Services.module.css";
 
 /**
@@ -49,6 +49,9 @@ function Services() {
   const [rows, setRows] = useState<CatalogRow[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [defaults, setDefaults] = useState<{ missing: number } | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [added, setAdded] = useState<string | null>(null);
 
   const go = (next: Record<string, string | null>) => {
     const all = new URLSearchParams(params.toString());
@@ -69,10 +72,33 @@ function Services() {
         if (live) setRows((await res.json()) as CatalogRow[]);
       })
       .catch(() => live && setFailed(true));
+    // Only offers the button; without it the list works the same.
+    apiFetch(`${API_URL}/services/defaults`)
+      .then(async (res) => {
+        if (res.ok && live) setDefaults((await res.json()) as { missing: number });
+      })
+      .catch(() => {});
     return () => {
       live = false;
     };
   }, [attempt]);
+
+  const addDefaults = async () => {
+    setAdding(true);
+    setAdded(null);
+    try {
+      const res = await apiFetch(`${API_URL}/services/defaults`, { method: "POST" });
+      if (!res.ok) throw new Error(String(res.status));
+      const { created } = (await res.json()) as { created: number };
+      setAdded(defaultsAddedText(created));
+      if (created) go({ ocultar: null });
+      setAttempt((n) => n + 1);
+    } catch {
+      setAdded("No se han podido añadir. Reintenta.");
+    } finally {
+      setAdding(false);
+    }
+  };
 
   const categories = rows ? categoryCounts(rows) : [];
   const shown = rows ? filterCatalog(rows, { q, category, hideUnavailable }) : [];
@@ -88,6 +114,24 @@ function Services() {
           </Button>
         </header>
         <RatesTabs current="lista" />
+        {defaults && defaults.missing > 0 && (
+          <p className={styles.defaults}>
+            <span>
+              {defaults.missing === 1
+                ? "Falta 1 reparación habitual sin modelo."
+                : `Faltan ${defaults.missing} reparaciones habituales sin modelo.`}{" "}
+              Se añaden sin precio y no disponibles; tú les pones el precio.
+            </span>
+            <Button size="sm" loading={adding} loadingText="Añadiendo…" onClick={addDefaults}>
+              Añadir servicios básicos
+            </Button>
+          </p>
+        )}
+        {added && (
+          <p className={styles.muted} role="status">
+            {added}
+          </p>
+        )}
 
         <input
           type="search"

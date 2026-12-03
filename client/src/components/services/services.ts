@@ -12,6 +12,8 @@ export interface CatalogRow {
   estimatedTime: string | null;
   available: boolean;
   quality: Quality;
+  /** Bench minutes behind the suggested price. */
+  labourMinutes?: number | null;
   model: { id: string; name: string; brand: string | null } | null;
   /** Partners only. */
   part: { id: string; sku: string; name: string } | null;
@@ -26,6 +28,12 @@ export const QUALITY_LABEL: Record<"compatible" | "original", string> = {
 export function modelLabel(r: Pick<CatalogRow, "model" | "quality">): string {
   const model = r.model?.name ?? "Todos los modelos";
   return r.quality ? `${model} · ${QUALITY_LABEL[r.quality]}` : model;
+}
+
+/** What «Añadir servicios básicos» did. */
+export function defaultsAddedText(created: number): string {
+  if (created === 0) return "Ya estaban todos.";
+  return `${created === 1 ? "Añadido 1 servicio" : `Añadidos ${created} servicios`} sin precio y no disponibles: ponles precio y márcalos como disponibles.`;
 }
 
 /** Lower case without accents, so «bateria» finds «Batería». */
