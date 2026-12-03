@@ -219,3 +219,11 @@
 .field .select {
   height: 40px;
 }
+
+/* «Anterior · Página 2 de 12 · Siguiente» under the table, as in Inventario. */
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-3);
+}
