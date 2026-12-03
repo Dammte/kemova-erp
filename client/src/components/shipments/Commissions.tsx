@@ -7,10 +7,12 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import {
   commissionLabel,
   type CommissionType,
+  type StoreData,
 } from "@/components/stores/stores";
 import { Button } from "@/components/ui";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import { formatEur } from "@/lib/format";
+import { InvoiceDraft } from "./InvoiceDraft";
 import { Settlement, type CommissionSettlement } from "./Settlement";
 import { formatDay } from "./shipments";
 import styles from "./Shipments.module.css";
@@ -41,11 +43,12 @@ export interface CommissionMonth {
   settlement: CommissionSettlement | null;
 }
 
-interface StoreOption {
-  id: string;
-  name: string;
+type StoreOption = Pick<
+  StoreData,
+  "id" | "name" | "legalName" | "taxId" | "billingPeriod"
+> & {
   isMain: boolean;
-}
+};
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 
@@ -250,6 +253,7 @@ export function Commissions() {
     router.replace(`${pathname}?${p.toString()}`, { scroll: false });
   };
 
+  const openStore = stores?.find((s) => s.id === storeId) ?? null;
   const noStores = partner && stores !== null && stores.length === 0;
 
   return (
@@ -412,6 +416,16 @@ export function Commissions() {
               </table>
             </div>
           )}
+          {partner && openStore && (
+            <InvoiceDraft
+              key={`draft-${storeId}-${month}`}
+              data={data}
+              period={openStore.billingPeriod ?? "monthly"}
+              legalName={openStore.legalName}
+              taxId={openStore.taxId}
+            />
+          )}
+
           <p className={styles.sub}>
             La comisión se congela al entregar cada orden: cambiarla en
             Configuración › Tienda no altera las ya entregadas.

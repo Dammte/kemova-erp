@@ -123,7 +123,14 @@ beforeEach(() => {
     if (url === "/api/stores")
       return json([
         { id: "s1", name: "Medina de Pomar", isMain: true },
-        { id: "s2", name: "Villarcayo", isMain: false },
+        {
+          id: "s2",
+          name: "Villarcayo",
+          isMain: false,
+          legalName: "Villarcayo Móvil SL",
+          taxId: "B12345678",
+          billingPeriod: "monthly",
+        },
         { id: "s3", name: "Espinosa", isMain: false },
       ]);
     if (url.includes("/commissions")) return json(OCTOBER);
@@ -175,6 +182,23 @@ describe("Comisiones", () => {
       within(first).getByRole("link", { name: "VC-0036" }).getAttribute("href"),
     ).toBe("/ordenes?orden=o36");
     within(second).getByText("garantía");
+  });
+
+  it("shows the partners the month's invoice draft at price minus commission", async () => {
+    await show();
+    const draft = screen
+      .getByText("Borrador de factura para Villarcayo")
+      .closest("details")!;
+    within(draft).getByText(/Villarcayo Móvil SL · B12345678/);
+    const rows = within(draft).getAllByRole("row");
+    expect(rows).toHaveLength(2);
+    within(rows[1]).getByText("Reparación Apple iPhone 13 · orden VC-0036");
+    expect(
+      within(rows[1])
+        .getAllByRole("cell")
+        .slice(1)
+        .map((c) => money(c.textContent)),
+    ).toEqual(["90,62 €", "19,03 €", "109,65 €"]);
   });
 
   it("changes store and month in the address", async () => {
