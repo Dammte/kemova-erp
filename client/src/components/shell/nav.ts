@@ -46,10 +46,13 @@ const CATALOG: NavItem = { label: "Catálogo", href: "/catalogo", icon: Library 
 const TRASH: NavItem = { label: "Papelera", href: "/papelera", icon: Trash2 };
 const STORE: NavItem = { label: "Tienda", href: "/tienda", icon: Store };
 const BACKUP: NavItem = { label: "Copia de seguridad", href: "/copia-seguridad", icon: DatabaseBackup };
+// A store downloads only its own orders and clients there (Daniel, 2026-12-03).
+const EXPORT: NavItem = { label: "Exportar datos", href: "/copia-seguridad", icon: DatabaseBackup };
 
 /**
- * The menu approved for each role. Stock belongs to the partners only; a store's only
- * setting is its own notice texts (design 2.5). «Envíos» only when there are
+ * The menu approved for each role. Stock belongs to the partners only; a store's
+ * settings are its own notice texts (design 2.5) and its data in Excel.
+ * «Envíos» only when there are
  * partner stores (see usePartnerStores).
  */
 export function navFor(role: Role, shipments = false): NavSections {
@@ -60,7 +63,7 @@ export function navFor(role: Role, shipments = false): NavSections {
       settings: [CATALOG, TEMPLATES, USERS, STORE, TRASH, BACKUP],
     };
   }
-  return { main: [PANEL, ORDERS, ...ship, QUOTES, RATES, CLIENTS, MONEY], settings: [TEMPLATES] };
+  return { main: [PANEL, ORDERS, ...ship, QUOTES, RATES, CLIENTS, MONEY], settings: [TEMPLATES, EXPORT] };
 }
 
 /**

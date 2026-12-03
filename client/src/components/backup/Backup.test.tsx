@@ -16,6 +16,7 @@ import {
   sheetRows,
   type BackupExport,
 } from "./backup";
+import { clientSheet, orderSheet, storeFileName, type StoreExport } from "./storeExport";
 
 let user: SessionUser;
 vi.mock("@/components/auth/AuthProvider", () => ({
@@ -134,11 +135,88 @@ describe("BackupPage", () => {
     expect(writeFile).not.toHaveBeenCalled();
   });
 
-  it("a store is told the copy belongs to the partners", async () => {
+  it("a store downloads only its orders and clients, in two sheets", async () => {
     user = { ...SUPER, role: "STORE_ADMIN", storeId: "s2" };
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) =>
+      url === "/api/backup/store-export" && init?.method === "POST"
+        ? json(STORE)
+        : json({ message: "no" }, 403),
+    );
     await show();
-    screen.getByText(/la hace el administrador/);
+    screen.getByRole("heading", { name: "Exportar datos" });
+    expect(screen.queryByText("Exportar todos los datos")).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Descargar Excel" }));
+    await act(async () => {});
+    await act(async () => {});
+    const [book, name] = writeFile.mock.calls[0];
+    expect(name).toBe("Kemova_Medina de Pomar_2026-12-03.xlsx");
+    expect(book.sheets.map((s: { name: string }) => s.name)).toEqual(["Órdenes", "Clientes"]);
+    expect(screen.getByRole("status").textContent).toBe(
+      "Descargado Kemova_Medina de Pomar_2026-12-03.xlsx: 1 órdenes y 1 clientes.",
+    );
+  });
+});
+
+const STORE: StoreExport = {
+  storeName: "Medina de Pomar",
+  exportedAt: "2026-12-03T10:00:00Z",
+  orders: [
+    {
+      code: "MP-0007",
+      createdAt: "2026-12-01T09:15:00Z",
+      status: "entregado",
+      clientName: "Iker Sáez",
+      clientPhone: "611000111",
+      clientDni: "12345678Z",
+      deviceType: "movil",
+      deviceBrand: "Apple",
+      deviceModel: "iPhone 12",
+      deviceImei: null,
+      reportedFaults: ["battery", "camera"],
+      faultNotes: null,
+      workDone: "Cambio de batería",
+      totalPrice: "59.90",
+      amountPaid: "59.90",
+      balance: "0.00",
+      paymentStatus: "paid",
+      finishedAt: null,
+      deliveredAt: "2026-12-02T17:00:00Z",
+    },
+  ],
+  clients: [
+    {
+      firstName: "Iker",
+      lastName: "Sáez",
+      dniType: "NIE",
+      dni: "X1234567L",
+      phoneNumber: "611000111",
+      email: null,
+      address: null,
+      postalCode: null,
+      city: "Medina de Pomar",
+      observations: null,
+      createdAt: "2026-12-01T09:15:00Z",
+    },
+  ],
+};
+
+describe("storeExport", () => {
+  it("names things as the screens do, with amounts as numbers", () => {
+    const [head, row] = orderSheet(STORE.orders);
+    expect(head).toHaveLength(row.length);
+    expect(row[0]).toBe("MP-0007");
+    expect(row[1]).toMatch(/^01\/12\/2026 \d\d:15$/);
+    expect(row[2]).toBe("Entregado");
+    expect(row[10]).toBe("Batería, Cámara");
+    expect(row.slice(13, 17)).toEqual([59.9, 59.9, 0, "Pagado"]);
+    expect(row[17]).toBeNull();
+    const [cHead, client] = clientSheet(STORE.clients);
+    expect(cHead).toHaveLength(client.length);
+    expect(client.slice(0, 4)).toEqual(["Iker", "Sáez", "NIE", "X1234567L"]);
+    expect(storeFileName({ ...STORE, storeName: "Tienda 1/B", exportedAt: "2026-12-03T23:30:00Z" })).toBe(
+      "Kemova_Tienda 1B_2026-12-04.xlsx",
+    );
   });
 });
 
