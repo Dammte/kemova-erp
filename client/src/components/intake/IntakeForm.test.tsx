@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { IntakeForm } from "./IntakeForm";
+import { draftKey, saveDraft } from "./intakeDraft";
 import { SEARCH_DELAY_MS } from "./ClientPicker";
 import { RATES_DELAY_MS, ratesOfModel } from "./modelRates";
 
@@ -22,6 +23,7 @@ const IPHONE = { id: "d1", type: "movil", brand: "Apple", model: "iPhone 13", im
 
 beforeEach(() => {
   role = "STORE_ADMIN";
+  window.localStorage.clear();
   vi.useFakeTimers();
   push.mockReset();
   fetchMock.mockReset();
@@ -292,6 +294,70 @@ describe("IntakeForm", () => {
       amountPaid: 59,
       paymentMethod: "card",
     });
+  });
+
+  it("keeps an unfinished order in this browser and offers it back", async () => {
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.includes("/clients/search")) return json([LUCIA]);
+      if (url.includes("/devices/client/c1")) return json([IPHONE]);
+      if (url.includes("/services")) return json(SERVICES);
+      if (init?.method === "POST") return json({ id: "o9" }, 201);
+      return json({});
+    });
+    render(<IntakeForm />);
+    await search("lucía");
+    fireEvent.click(screen.getByRole("button", { name: /Lucía Fernández/ }));
+    await act(async () => {});
+    fireEvent.click(screen.getByLabelText("Batería"));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(JSON.parse(window.localStorage.getItem(draftKey("u1"))!).state.faults).toEqual(["battery"]);
+    // The page is closed half way and opened again.
+    cleanup();
+    render(<IntakeForm />);
+    await act(async () => {});
+    const offer = screen.getByRole("region", { name: "Orden sin terminar" });
+    expect(offer.textContent).toContain("Tienes una orden sin terminar de hace un momento (Lucía Fernández · Batería)");
+    await act(async () => {
+      fireEvent.click(within(offer).getByRole("button", { name: "Continuar" }));
+    });
+    expect(screen.queryByRole("region", { name: "Orden sin terminar" })).toBeNull();
+    expect((screen.getByLabelText("Batería") as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(screen.getByRole("radio", { name: /Apple iPhone 13/ }));
+    await act(async () => {
+      fireEvent.click(create());
+    });
+    expect(posted()?.body.clientId).toBe("c1");
+    // Created: nothing is left to offer.
+    expect(window.localStorage.getItem(draftKey("u1"))).toBeNull();
+  });
+
+  it("never keeps the unlock PIN, and «Descartar» forgets the draft", async () => {
+    fetchMock.mockImplementation(async () => json([]));
+    saveDraft(window.localStorage, "u1", {
+      client: null,
+      device: { type: "movil", brand: "Apple", model: "iPhone 13", imei: "", unlock: "code", code: "1234", pattern: "" },
+      faults: [],
+      faultNotes: "",
+      physicalCondition: "",
+      accessories: "",
+      priority: "medium",
+      observations: "",
+      lines: [],
+      draft: { description: "", price: null },
+      deposit: null,
+      method: null,
+      waivesQuote: false,
+    });
+    expect(window.localStorage.getItem(draftKey("u1"))).not.toContain("1234");
+    render(<IntakeForm />);
+    await act(async () => {});
+    const offer = screen.getByRole("region", { name: "Orden sin terminar" });
+    expect(offer.textContent).toContain("El PIN o patrón de desbloqueo no se guarda.");
+    fireEvent.click(within(offer).getByRole("button", { name: "Descartar" }));
+    expect(screen.queryByRole("region", { name: "Orden sin terminar" })).toBeNull();
+    expect(window.localStorage.getItem(draftKey("u1"))).toBeNull();
   });
 
   it("adds a written service when the user moves on without pressing «Añadir»", async () => {
