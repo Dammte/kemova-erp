@@ -19,6 +19,8 @@ export interface PartRow {
 
 export interface PartPage {
   total: number;
+  /** No part had every word typed: these are the closest spellings. */
+  fuzzy?: boolean;
   page: number;
   pageSize: number;
   rows: PartRow[];

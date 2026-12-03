@@ -241,6 +241,16 @@ describe("InventoryPage", () => {
     screen.getByText("Editar repuesto · BAT-IP13");
   });
 
+  it("says when the parts shown are only the closest spellings", async () => {
+    fetchMock.mockImplementation(async () => json({ ...PAGE, fuzzy: true }));
+    params = new URLSearchParams("q=bateria ipone 13");
+    render(<InventoryPage />);
+    await act(async () => {});
+    expect(screen.getByRole("status").textContent).toBe(
+      "Ninguno tiene exactamente «bateria ipone 13». Estos son los más parecidos.",
+    );
+  });
+
   it("explains the empty states", async () => {
     fetchMock.mockImplementation(async () => json({ ...PAGE, total: 0, rows: [] }));
     render(<InventoryPage />);
