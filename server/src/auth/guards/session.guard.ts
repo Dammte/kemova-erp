@@ -7,7 +7,8 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { AuthService } from '../auth.service';
-import { sessionCookieName } from '../auth.constants';
+import { SESSION_ENDS_HEADER, sessionCookieName } from '../auth.constants';
+import type { Response } from 'express';
 import { AuthenticatedRequest } from '../auth.types';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { ALLOW_PENDING_PASSWORD_KEY } from '../decorators/allow-pending-password.decorator';
@@ -36,6 +37,11 @@ export class SessionGuard implements CanActivate {
     }
     req.user = result.user;
     req.sessionId = result.sessionId;
+    // The screen warns before this moment instead of losing what was typed.
+    context
+      .switchToHttp()
+      .getResponse<Response>()
+      .setHeader(SESSION_ENDS_HEADER, result.endsAt.toISOString());
 
     // Accounts with a temporary password can only change it (or log out).
     if (

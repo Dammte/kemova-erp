@@ -23,3 +23,6 @@ export function cookieSecure(): boolean {
   if (process.env.COOKIE_SECURE === 'true') return true;
   return process.env.NODE_ENV === 'production';
 }
+
+/** When the session will end (ISO), sent with every signed-in answer. */
+export const SESSION_ENDS_HEADER = 'X-Session-Ends';

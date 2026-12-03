@@ -129,6 +129,29 @@ describe('Authentication and sessions', () => {
     expect(after.status).toBe(401);
   });
 
+  it('says when the session ends: the idle limit, or the absolute one if sooner', async () => {
+    const cookie = await t.login(t.storeAdmin.email);
+    const ends = async () =>
+      Date.parse(
+        (await t.http().get('/api/auth/me').set('Cookie', cookie)).headers[
+          'x-session-ends'
+        ] as string,
+      );
+    const idle = (await ends()) - Date.now();
+    // 24 h without use (SESSION_IDLE_HOURS), give or take the request.
+    expect(idle).toBeGreaterThan(23.9 * 3600_000);
+    expect(idle).toBeLessThanOrEqual(24 * 3600_000);
+    // Three minutes from the 30-day limit: that limit is the one sent.
+    await t.db.query(
+      `UPDATE sessions SET "expiresAt" = now() + interval '3 minutes'
+        WHERE "revokedAt" IS NULL AND "userId" = $1`,
+      [t.storeAdmin.id],
+    );
+    const left = (await ends()) - Date.now();
+    expect(left).toBeGreaterThan(2 * 60_000);
+    expect(left).toBeLessThanOrEqual(3 * 60_000);
+  });
+
   it('logs in with the username too, in any case, and fails the same way', async () => {
     const user = await createUser(t.db, {
       email: 'marta.ruiz@kenova.test',

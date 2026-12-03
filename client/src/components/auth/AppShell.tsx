@@ -7,6 +7,7 @@ import Sidebar from "@/components/shell/Sidebar";
 import Topbar from "@/components/shell/Topbar";
 import styles from "@/app/admin-layout.module.css";
 import { AuthProvider, useAuth } from "./AuthProvider";
+import { SessionWatch } from "./SessionWatch";
 import { StartupScreen } from "./StartupScreen";
 
 /** Pages that render without the sidebar and without a session. */
@@ -17,7 +18,7 @@ const isPrintPage = (pathname: string) =>
   /^\/ordenes\/[^/]+\/resguardo$/.test(pathname) || /^\/envios\/[^/]+\/hoja$/.test(pathname);
 
 function ProtectedContent({ children }: { children: React.ReactNode }) {
-  const { user, loading, unreachable, refresh } = useAuth();
+  const { user, loading, unreachable, refresh, logout } = useAuth();
   const pathname = usePathname();
   // Nothing from the app is rendered until the session is confirmed; a slow
   // or absent server gets a message instead of a blank page.
@@ -37,6 +38,7 @@ function ProtectedContent({ children }: { children: React.ReactNode }) {
         <main className={styles.pageContent}>{children}</main>
       </div>
       <BottomBar />
+      <SessionWatch email={user.email} onLeave={() => void logout()} />
     </div>
   );
 }
