@@ -210,9 +210,9 @@ export function TodayPage() {
                 ))}
               </Card>
             )}
-            {data.incoming && data.incoming.total > 0 && (
+            {isPartner && data.incoming && data.incoming.total > 0 && (
               <Card
-                title={isPartner ? "Por recibir de tiendas" : "Por recibir del taller"}
+                title="Por recibir de tiendas"
                 total={data.incoming.total}
                 empty=""
                 more="/envios?estado=sent"

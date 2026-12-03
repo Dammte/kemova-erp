@@ -19,8 +19,12 @@ class CashDayQueryDto {
   date?: string;
 }
 
-/** Design 3.2: the money that came in and went out, per cash day. */
+/**
+ * Design 3.2: the money that came in and went out, per cash day. Partners
+ * only since 2026-12-03 (Daniel): stores follow their takings on the Panel.
+ */
 @Controller('cash')
+@Roles(UserRole.SUPER_ADMIN)
 export class CashController {
   constructor(private readonly cash: CashService) {}
 
@@ -46,7 +50,6 @@ export class CashController {
 
   /** Design 3.2 «Corregir un día cerrado»: partners only, with a reason. */
   @Post('corrections')
-  @Roles(UserRole.SUPER_ADMIN)
   correct(@Body() dto: CorrectCashLineDto, @CurrentUser() user: AuthUser) {
     return this.cash.correct(user, dto);
   }

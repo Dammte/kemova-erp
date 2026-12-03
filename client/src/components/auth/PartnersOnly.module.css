@@ -1,0 +1,23 @@
+.page {
+  padding: var(--k-space-6);
+}
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--k-space-2);
+  max-width: 560px;
+  padding: var(--k-space-6);
+  border: var(--k-border-w) dashed var(--k-border-strong);
+  border-radius: var(--k-radius-lg);
+  color: var(--k-text-muted);
+  font: var(--k-text-base);
+}
+.empty p {
+  margin: 0;
+}
+.link {
+  color: var(--k-accent);
+  font: var(--k-text-sm);
+  font-weight: 600;
+}

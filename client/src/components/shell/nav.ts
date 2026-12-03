@@ -63,7 +63,8 @@ export function navFor(role: Role, shipments = false): NavSections {
       settings: [CATALOG, TEMPLATES, USERS, STORE, TRASH, BACKUP],
     };
   }
-  return { main: [PANEL, ORDERS, ...ship, QUOTES, RATES, CLIENTS, MONEY], settings: [TEMPLATES, EXPORT] };
+  // Envíos and Dinero are for the partners only (Daniel, 2026-12-03).
+  return { main: [PANEL, ORDERS, QUOTES, RATES, CLIENTS], settings: [TEMPLATES, EXPORT] };
 }
 
 /**
