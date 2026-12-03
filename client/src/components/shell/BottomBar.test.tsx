@@ -41,7 +41,7 @@ describe("BottomBar", () => {
     );
   });
 
-  it("«Menú» holds the rest; a store's only setting is its notice texts", () => {
+  it("«Menú» holds the rest; a store's settings are its notice texts and its Excel", () => {
     const { rerender } = render(<BottomBar />);
     fireEvent.click(screen.getByRole("button", { name: "Menú" }));
     const sheet = screen.getByRole("dialog", { name: "Menú" });
@@ -74,6 +74,7 @@ describe("BottomBar", () => {
       "Clientes",
       "Dinero",
       "Plantillas",
+      "Exportar datos",
     ]);
   });
 

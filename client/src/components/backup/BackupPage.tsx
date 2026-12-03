@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Download } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
@@ -16,27 +15,102 @@ import {
   type BackupExport,
   type BackupStatus,
 } from "./backup";
+import {
+  CLIENT_COLS,
+  ORDER_COLS,
+  clientSheet,
+  orderSheet,
+  storeFileName,
+  type StoreExport,
+} from "./storeExport";
 import styles from "./Backup.module.css";
 
-/** Design R2 3.13: partners only, like the menu entry. */
+/**
+ * Design R2 3.13: the full copy is the administrator's. A store downloads
+ * only its own orders and clients («Solo tú», Daniel, 2026-12-03).
+ */
 export function BackupPage() {
   const { user } = useAuth();
-  if (user && user.role !== "SUPER_ADMIN") {
-    return (
-      <div className={styles.page}>
-        <div className={styles.card}>
-          <p>
-            <strong>Sin permiso.</strong> La copia de seguridad la hace el
-            administrador.
-          </p>
-          <Link href="/panel" className={styles.link}>
-            Volver al Panel
-          </Link>
-        </div>
-      </div>
-    );
-  }
+  if (user && user.role !== "SUPER_ADMIN") return <StoreExportCard />;
   return <Backup />;
+}
+
+async function downloadStore(data: StoreExport) {
+  const XLSX = await import("xlsx");
+  const book = XLSX.utils.book_new();
+  const sheet = (rows: (string | number | null)[][], cols: number[]) => {
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    ws["!cols"] = cols.map((wch) => ({ wch }));
+    return ws;
+  };
+  XLSX.utils.book_append_sheet(book, sheet(orderSheet(data.orders), ORDER_COLS), "Órdenes");
+  XLSX.utils.book_append_sheet(book, sheet(clientSheet(data.clients), CLIENT_COLS), "Clientes");
+  XLSX.writeFile(book, storeFileName(data));
+}
+
+function StoreExportCard() {
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+
+  const exportStore = async () => {
+    setBusy(true);
+    setProblem(null);
+    setDone(null);
+    try {
+      const res = await apiFetch(`${API_URL}/backup/store-export`, { method: "POST" });
+      if (!res.ok) {
+        setProblem(await errorMessage(res, "No se ha podido exportar. Reintenta."));
+        return;
+      }
+      const data = (await res.json()) as StoreExport;
+      await downloadStore(data);
+      setDone(
+        `Descargado ${storeFileName(data)}: ${data.orders.length.toLocaleString("es-ES")} órdenes y ${data.clients.length.toLocaleString("es-ES")} clientes.`,
+      );
+    } catch {
+      setProblem("No se ha podido exportar. Reintenta.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className={styles.page}>
+      <h1 className={styles.title}>Exportar datos</h1>
+      <section className={styles.card} aria-label="Exportar">
+        <p>
+          Descarga un Excel con las órdenes de tu tienda y tus clientes, en dos
+          hojas.
+        </p>
+        <p className={styles.muted}>
+          Contiene datos personales de clientes: guárdalo en un sitio seguro.
+          La copia completa del sistema la hace el administrador.
+        </p>
+        <p>
+          <Button
+            variant="primary"
+            icon={<Download size={16} aria-hidden />}
+            loading={busy}
+            loadingText="Exportando…"
+            onClick={exportStore}
+          >
+            Descargar Excel
+          </Button>
+        </p>
+        {problem && (
+          <p className={styles.error} role="alert">
+            {problem}
+          </p>
+        )}
+        {done && (
+          <p className={styles.ok} role="status">
+            {done}
+          </p>
+        )}
+      </section>
+    </div>
+  );
 }
 
 /** «Hace 3 días», «Hoy», «Ayer». */
