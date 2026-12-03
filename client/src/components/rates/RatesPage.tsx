@@ -286,6 +286,11 @@ export function RatesPage() {
     : undefined;
 
   const pick = (key: string) => {
+    // Pressing the chosen cell again closes the card and gives the matrix its room back.
+    if (picked === key) {
+      setPicked(null);
+      return;
+    }
     setPicked(key);
     setEditing(null);
     setRecent((list) => pushRecent(list, filter));
@@ -361,7 +366,12 @@ export function RatesPage() {
           Ninguna tarifa coincide con «{filter.trim()}». Prueba con menos palabras o solo el modelo.
         </p>
       ) : (
-        <div className={styles.layout}>
+        <div className={`${styles.layout} ${pickedGroup ? styles.withSide : ""}`}>
+          {!pickedGroup && (
+            <p className={`${styles.muted} ${styles.hint}`}>
+              Elige una celda para ver el precio, el texto para WhatsApp y dar de alta.
+            </p>
+          )}
           <div className={styles.matrixWrap}>
             <table className={styles.matrix} aria-label="Tarifas por modelo y reparación">
               <thead>
@@ -439,8 +449,8 @@ export function RatesPage() {
               </tbody>
             </table>
           </div>
-          <div ref={card} className={styles.side}>
-            {pickedGroup ? (
+          {pickedGroup && (
+            <div ref={card} className={styles.side}>
               <RateCard
                 group={pickedGroup}
                 onEdit={onEdit}
@@ -450,10 +460,8 @@ export function RatesPage() {
                   if (saved) setReload((n) => n + 1);
                 }}
               />
-            ) : (
-              <p className={styles.muted}>Elige una celda para ver el precio, el texto para WhatsApp y dar de alta.</p>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       )}
     </div>
