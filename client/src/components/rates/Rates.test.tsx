@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { RatesPage } from "./RatesPage";
-import { modelOptions } from "./RateEditor";
+import { generalMinutes, modelOptions } from "./RateEditor";
 
 let role: "SUPER_ADMIN" | "STORE_ADMIN" = "SUPER_ADMIN";
 vi.mock("@/components/auth/AuthProvider", () => ({
@@ -26,6 +26,18 @@ const ORIGINAL = row({ id: "r2", quality: "original", price: "79.00", stock: { u
 const CONNECTOR = row({ id: "r3", name: "Conector de carga Galaxy A54", category: "Conector de carga", price: "45.00" });
 
 describe("rates helpers", () => {
+  it("takes the bench minutes of the general service of the same repair", () => {
+    const catalog = [
+      { id: "g1", category: "Cambio de batería", labourMinutes: 30, model: null },
+      { id: "g2", category: "Pantalla", labourMinutes: null, model: null },
+      { id: "r1", category: "Cambio de batería", labourMinutes: 50, model: { id: "m1" } },
+    ];
+    expect(generalMinutes(catalog, { id: "r9", category: " cambio de BATERÍA ", modelId: "m1" })).toBe(30);
+    expect(generalMinutes(catalog, { id: "r9", category: "Pantalla", modelId: "m1" })).toBeNull();
+    // The general service itself has nothing to inherit.
+    expect(generalMinutes(catalog, { id: "g1", category: "Cambio de batería", modelId: null })).toBeNull();
+  });
+
   it("puts compatible and original of the same repair and model together", () => {
     const groups = groupRates([COMPATIBLE, ORIGINAL, CONNECTOR]);
     expect(groups.map((g) => [g.repair, g.compatible?.id, g.original?.id, g.single?.id])).toEqual([

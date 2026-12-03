@@ -97,6 +97,20 @@
   color: var(--k-text-muted);
   font: var(--k-text-sm);
 }
+/* «Faltan n reparaciones habituales…». */
+.defaults {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-space-2) var(--k-space-3);
+  margin: 0;
+  padding: var(--k-space-3);
+  border: var(--k-border-w) dashed var(--k-border-strong);
+  border-radius: var(--k-radius-lg);
+  color: var(--k-text-muted);
+  font: var(--k-text-sm);
+}
 .empty {
   display: flex;
   flex-direction: column;

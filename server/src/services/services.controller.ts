@@ -134,6 +134,22 @@ export class ServicesController {
     return this.servicesService.findByName(name);
   }
 
+  /** How many of the usual repairs have no general service yet. */
+  @Get('defaults')
+  @Roles(UserRole.SUPER_ADMIN)
+  @ApiOperation({ summary: 'Servicios básicos que faltan' })
+  defaultsStatus() {
+    return this.servicesService.defaultsStatus();
+  }
+
+  /** Creates them without a price and not available; the owner prices them. */
+  @Post('defaults')
+  @Roles(UserRole.SUPER_ADMIN)
+  @ApiOperation({ summary: 'Añadir los servicios básicos que faltan' })
+  addDefaults() {
+    return this.servicesService.addDefaults();
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Obtener un servicio por ID' })
   @ApiResponse({
