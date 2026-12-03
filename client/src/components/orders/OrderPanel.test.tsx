@@ -569,6 +569,16 @@ describe("OrderPanel parts used", () => {
     fireEvent.change(screen.getByLabelText(/Trabajo realizado/), { target: { value: "Pantalla cambiada" } });
   };
 
+  it("is a card of its own, with what the customer reported in view", async () => {
+    await startFinish();
+    const card = screen.getByRole("form", { name: "Finalizar orden" });
+    within(card).getByRole("heading", { name: "Finalizar orden" });
+    within(card).getByText("Avería declarada: Pantalla");
+    within(card).getByText("· 0 de 6");
+    fireEvent.click(within(card).getByLabelText("Carga"));
+    within(card).getByText("· 1 de 6");
+  });
+
   it("a store finishes without seeing stock", async () => {
     await startFinish();
     expect(screen.queryByText(/Piezas usadas/)).toBeNull();

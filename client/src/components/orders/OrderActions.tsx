@@ -9,6 +9,7 @@ import { DeliverForm } from "./DeliverForm";
 import { CancelForm } from "./CancelForm";
 import { awayReason, finishBlocked, type OrderDetail, type OrderPayment } from "./orderDetail";
 import { FinishForm } from "./FinishForm";
+import { FAULT_LABEL } from "./orderList";
 import { PartOrderForm, PartOrderList, usePartOrders } from "./PartOrderSection";
 import styles from "./OrderPanel.module.css";
 
@@ -111,6 +112,8 @@ export function OrderActions({
     ) :
       step === "finish" ? (
         <FinishForm
+          framed
+          reported={order.reportedFaults.map((f) => FAULT_LABEL[f] ?? f).join(", ") || null}
           initialWork={order.workDone ?? ""}
           saving={saving}
           withParts={user?.role === "SUPER_ADMIN"}
