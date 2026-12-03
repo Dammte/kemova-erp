@@ -150,9 +150,17 @@ describe("RatesPage", () => {
     vi.stubGlobal("navigator", { clipboard: { writeText } });
     await show();
     filter("a54");
+    // No empty side column until a cell is picked: the hint sits above the matrix.
+    expect(screen.queryByRole("region", { name: "Tarifa elegida" })).toBeNull();
+    expect(screen.getByText(/Elige una celda para ver el precio/)).toBeTruthy();
     const cell = within(matrix()).getByRole("button", { name: /^Batería Galaxy A54/ });
     fireEvent.click(cell);
     expect(cell.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.queryByText(/Elige una celda para ver el precio/)).toBeNull();
+    fireEvent.click(cell);
+    expect(cell.getAttribute("aria-pressed")).toBe("false");
+    expect(screen.queryByRole("region", { name: "Tarifa elegida" })).toBeNull();
+    fireEvent.click(cell);
     const chosen = screen.getByRole("region", { name: "Tarifa elegida" });
     expect(chosen.textContent).toContain("Batería · Galaxy A54");
     expect(chosen.textContent).toMatch(/55,00\s€En stock 4/);
