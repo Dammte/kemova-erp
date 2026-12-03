@@ -19,7 +19,8 @@ import type { WebOrder, WebOrderLine } from '../web/web-reader';
 
 /** Order pages read per «Sincronizar», so a long gap does not hammer the supplier's website. */
 export const MAX_PAGES_PER_SYNC = 20;
-export const PAGE_SIZE = 50;
+/** Orders per page: a short list with numbered pages (Daniel, 2026-12-03). */
+export const PAGE_SIZE = 20;
 
 export interface SyncResult {
   /** New orders now in the log. */

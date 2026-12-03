@@ -57,7 +57,7 @@ function Orders() {
 
   const [suppliers, setSuppliers] = useState<SupplierData[] | null>(null);
   const [data, setData] = useState<OrderPage | null>(null);
-  // «Ver más» counts pages within one filter; another filter starts again at 1.
+  // The page counts within one filter; another filter starts again at 1.
   const filterKey = [supplierId, state, params.get("q") ?? ""].join("|");
   const [paging, setPaging] = useState({ key: filterKey, page: 1 });
   const page = paging.key === filterKey ? paging.page : 1;
@@ -104,8 +104,7 @@ function Orders() {
         if (!res.ok) throw new Error(String(res.status));
         const next = (await res.json()) as OrderPage;
         if (!live) return;
-        // «Ver más» adds the next page under the ones already shown.
-        setData((prev) => (page > 1 && prev ? { ...next, items: [...prev.items, ...next.items] } : next));
+        setData(next);
       })
       .catch(() => live && setFailed(true));
     return () => {
@@ -121,6 +120,12 @@ function Orders() {
   const withWeb = suppliers?.filter((s) => s.active && s.connection) ?? [];
   const syncing = supplierId ? withWeb.find((s) => s.id === supplierId) : withWeb.length === 1 ? withWeb[0] : undefined;
   const all = Object.values(data?.counts ?? {}).reduce((a, b) => a + (b ?? 0), 0);
+  const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
+  // A new page starts at the top of the list, not where the last one ended.
+  const turn = (next: number) => {
+    setPage(next);
+    document.querySelector('[aria-label="Pedidos al proveedor"]')?.scrollIntoView?.({ block: "start" });
+  };
 
   return (
     <div className={styles.page}>
@@ -210,12 +215,26 @@ function Orders() {
                 </li>
               ))}
             </ul>
-            {data.items.length < data.total && (
-              <div>
-                <Button variant="ghost" size="sm" onClick={() => setPage(page + 1)}>
-                  Ver más ({data.total - data.items.length})
+            {pages > 1 && (
+              <nav className={styles.pager} aria-label="Páginas">
+                <Button
+                  size="sm"
+                  disabledReason={page <= 1 ? "Es la primera página" : undefined}
+                  onClick={() => turn(page - 1)}
+                >
+                  Anterior
                 </Button>
-              </div>
+                <span className={styles.muted}>
+                  Página {page} de {pages} · {data.total} pedidos
+                </span>
+                <Button
+                  size="sm"
+                  disabledReason={page >= pages ? "Es la última página" : undefined}
+                  onClick={() => turn(page + 1)}
+                >
+                  Siguiente
+                </Button>
+              </nav>
             )}
           </>
         )}

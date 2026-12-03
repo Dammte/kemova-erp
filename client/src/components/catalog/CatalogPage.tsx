@@ -40,11 +40,17 @@ export function CatalogPage() {
 
 const URL = `${API_URL}/catalog/models`;
 
+/** Models per page: some 560 in one table were too long to scroll (Daniel, 2026-12-03). */
+export const CATALOG_PAGE = 50;
+
 function Catalog() {
   const [rows, setRows] = useState<CatalogModel[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [reload, setReload] = useState(0);
   const [query, setQuery] = useState("");
+  // The page counts within one search; another search starts again at 1.
+  const [paging, setPaging] = useState({ query: "", page: 1 });
+  const page = paging.query === query ? paging.page : 1;
   const [problem, setProblem] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [merging, setMerging] = useState<CatalogModel[] | null>(null);
@@ -116,7 +122,13 @@ function Catalog() {
   }
 
   const groups = rows ? duplicateGroups(rows) : [];
-  const shown = rows ? filterModels(rows, query) : [];
+  const found = rows ? filterModels(rows, query) : [];
+  const pages = Math.max(1, Math.ceil(found.length / CATALOG_PAGE));
+  const shown = found.slice((Math.min(page, pages) - 1) * CATALOG_PAGE, Math.min(page, pages) * CATALOG_PAGE);
+  const turn = (next: number) => {
+    setPaging({ query, page: next });
+    document.querySelector('[aria-label="Marcas y modelos"]')?.scrollIntoView?.({ block: "start" });
+  };
 
   return (
     <section className={styles.page} aria-label="Marcas y modelos">
@@ -197,7 +209,7 @@ function Catalog() {
         <div className={styles.empty}>
           <p>Aún no hay modelos. Crea el primero con «Nuevo modelo».</p>
         </div>
-      ) : shown.length === 0 ? (
+      ) : found.length === 0 ? (
         <p className={styles.muted}>Ningún modelo coincide con «{query}».</p>
       ) : (
         <div className={styles.tableWrap}>
@@ -302,6 +314,27 @@ function Catalog() {
             </tbody>
           </table>
         </div>
+      )}
+      {pages > 1 && (
+        <nav className={styles.pager} aria-label="Páginas">
+          <Button
+            size="sm"
+            disabledReason={page <= 1 ? "Es la primera página" : undefined}
+            onClick={() => turn(page - 1)}
+          >
+            Anterior
+          </Button>
+          <span className={styles.muted}>
+            Página {Math.min(page, pages)} de {pages} · {found.length} modelos
+          </span>
+          <Button
+            size="sm"
+            disabledReason={page >= pages ? "Es la última página" : undefined}
+            onClick={() => turn(page + 1)}
+          >
+            Siguiente
+          </Button>
+        </nav>
       )}
       <p className={styles.muted}>
         El tipo de cada modelo es el que se propone al dar de alta un equipo. Un
