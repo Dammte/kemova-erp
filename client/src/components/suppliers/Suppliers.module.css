@@ -162,3 +162,11 @@
   background: var(--k-accent-subtle);
   color: var(--k-accent);
 }
+
+/* «Anterior · Página 2 de 9 · Siguiente» under the orders, as in Inventario. */
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-3);
+}
