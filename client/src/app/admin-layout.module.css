@@ -1,6 +1,9 @@
 .adminContainer {
   display: flex;
   height: 100vh;
+  /* Phones: the visible height, not the one with the browser bar hidden;
+     with 100vh the page itself scrolled past the app into white. */
+  height: 100dvh;
   width: 100%;
   overflow: hidden;
 }
@@ -15,6 +18,11 @@
 .pageContent {
   flex-grow: 1;
   overflow-y: auto;
+  /* Holds what is positioned inside the page (screen-reader-only labels,
+     menus): without it they hung from the body, below the screen, and the
+     whole document scrolled on into a blank area. */
+  position: relative;
+  overscroll-behavior-y: contain;
   background-color: var(--background-color);
 }
 
