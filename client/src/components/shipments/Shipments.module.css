@@ -558,3 +558,9 @@ a.code:hover {
     font: 600 15px/22px var(--k-font-sans);
   }
 }
+
+/* Facturación: the invoice draft, folded until asked for. */
+.draftSummary {
+  cursor: pointer;
+  font-weight: 600;
+}
