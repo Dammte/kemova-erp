@@ -22,6 +22,7 @@
 }
 
 .menu {
+  composes: popIn from "../../styles/motion.module.css";
   text-align: left;
 }
 /* Opens towards the table, from the last column; on a phone it is a sheet. */

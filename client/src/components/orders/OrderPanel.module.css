@@ -391,6 +391,7 @@
 
 /* Finishing an order, inside "Siguiente paso". */
 .finish {
+  composes: unfold from "../../styles/motion.module.css";
   display: flex;
   flex-direction: column;
   gap: var(--k-space-2);
@@ -524,6 +525,7 @@
   position: relative;
 }
 .menu {
+  composes: popIn from "../../styles/motion.module.css";
   position: absolute;
   top: calc(100% + var(--k-space-1));
   left: 0;

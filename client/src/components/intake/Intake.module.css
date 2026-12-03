@@ -789,6 +789,7 @@ li[aria-selected="true"] > .result {
 
 /* «Tienes una orden sin terminar…»: Continuar / Descartar. */
 .draftOffer {
+  composes: popIn from "../../styles/motion.module.css";
   display: flex;
   flex-direction: column;
   gap: var(--k-space-2);

@@ -1,5 +1,6 @@
 /* «Tu sesión caduca en 4:59 · Seguir conectado»: a small card, bottom right. */
 .warn {
+  composes: popIn from "../../styles/motion.module.css";
   position: fixed;
   right: var(--k-space-4);
   bottom: var(--k-space-4);
@@ -23,12 +24,14 @@
 
 /* The password window over the page: nothing under it is lost. */
 .backdrop {
+  composes: fadeIn from "../../styles/motion.module.css";
   position: fixed;
   inset: 0;
   background: rgb(0 0 0 / 0.35);
   z-index: var(--k-z-modal);
 }
 .dialog {
+  composes: popIn from "../../styles/motion.module.css";
   position: fixed;
   top: 50%;
   left: 50%;
