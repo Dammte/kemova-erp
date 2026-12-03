@@ -13,7 +13,11 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
-import { CommissionType, MIN_WARRANTY_DAYS } from '../entities/store.entity';
+import {
+  BillingPeriod,
+  CommissionType,
+  MIN_WARRANTY_DAYS,
+} from '../entities/store.entity';
 
 const HOUR = /^([01]\d|2[0-3]):[0-5]\d:00$/;
 const toTime = ({ value }: { value: unknown }) =>
@@ -114,4 +118,9 @@ export class CreateStoreDto {
   @Max(10_000)
   @IsOptional()
   commissionValue?: number | null;
+
+  /** Monthly by default; per order makes a draft at each delivery. */
+  @IsEnum(BillingPeriod, { message: 'Periodo de facturación no válido' })
+  @IsOptional()
+  billingPeriod?: BillingPeriod;
 }

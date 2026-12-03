@@ -44,7 +44,24 @@ describe('Store settings: printouts, till and warranty', () => {
       cashClosesAt: '20:00:00',
       cashFloat: '0.00',
       warrantyDays: 90,
+      billingPeriod: 'monthly',
     });
+  });
+
+  it('keeps how the store is invoiced, and only known periods', async () => {
+    const [{ id }] = await t.db.query(
+      `SELECT id FROM stores WHERE prefix = 'VC'`,
+    );
+    const ok = await patchStore(id, { billingPeriod: 'per_order' });
+    expect(ok.status).toBe(200);
+    expect(ok.body.billingPeriod).toBe('per_order');
+    const bad = await patchStore(id, { billingPeriod: 'weekly' });
+    expect(bad.status).toBe(400);
+    expect(String(bad.body.message)).toMatch(/Periodo de facturación/);
+    // The store account cannot change it.
+    expect(
+      (await patchStore(id, { billingPeriod: 'monthly' }, main)).status,
+    ).toBe(403);
   });
 
   it('saves the settings and rejects impossible ones', async () => {

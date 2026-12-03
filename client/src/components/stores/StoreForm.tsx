@@ -11,9 +11,11 @@ import {
   emptyStore,
   formatDay,
   orderCount,
+  BILLING_LABEL,
   storeBody,
   storeDraftFrom,
   validateStore,
+  type BillingPeriod,
   type CommissionChange,
   type CommissionType,
   type StoreData,
@@ -263,6 +265,28 @@ export function StoreForm({ store, accounts, stores = [], onSaved, onCancel }: P
                 </ol>
               </div>
             )}
+          </fieldset>
+        )}
+
+        {!isMain && (
+          <fieldset className={styles.section}>
+            <legend>Facturación</legend>
+            <p className={styles.muted}>
+              Cuándo se prepara el borrador de factura de esta tienda. La factura legal la emite Odoo.
+            </p>
+            <div className={styles.radios} role="radiogroup" aria-label="Periodo de facturación">
+              {(Object.entries(BILLING_LABEL) as [BillingPeriod, string][]).map(([value, label]) => (
+                <label key={value} className={styles.radio}>
+                  <input
+                    type="radio"
+                    name="billingPeriod"
+                    checked={d.billingPeriod === value}
+                    onChange={() => set("billingPeriod", value)}
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
           </fieldset>
         )}
 

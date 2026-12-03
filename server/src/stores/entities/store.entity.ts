@@ -16,6 +16,15 @@ export enum CommissionType {
   FIXED = 'fixed',
 }
 
+/**
+ * How often Kemova invoices a partner store (Daniel, 2026-12-03): a draft
+ * per month, or one each time an order is delivered. Odoo issues the invoice.
+ */
+export enum BillingPeriod {
+  MONTHLY = 'monthly',
+  PER_ORDER = 'per_order',
+}
+
 /** Legal minimum warranty of a repair in Spain (RD 58/1988). */
 export const MIN_WARRANTY_DAYS = 90;
 
@@ -36,6 +45,10 @@ export const MIN_WARRANTY_DAYS = 90;
 @Check(
   'CHK_stores_commission',
   `("commissionType" IS NULL AND "commissionValue" IS NULL) OR ("commissionType" = 'percent' AND "commissionValue" BETWEEN 0 AND 100) OR ("commissionType" = 'fixed' AND "commissionValue" >= 0)`,
+)
+@Check(
+  'CHK_stores_billing_period',
+  `"billingPeriod" IN ('monthly', 'per_order')`,
 )
 export class Store {
   @PrimaryGeneratedColumn('uuid')
@@ -95,6 +108,10 @@ export class Store {
 
   @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true })
   commissionValue: string | null;
+
+  /** When its invoice drafts are put together; ignored for the workshop. */
+  @Column({ type: 'varchar', length: 10, default: BillingPeriod.MONTHLY })
+  billingPeriod: BillingPeriod;
 
   /** Exactly one store is the workshop: it holds the stock and does repairs. */
   @Column({ default: false })
