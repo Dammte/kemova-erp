@@ -9,8 +9,11 @@ import { API_URL, apiFetch } from "@/lib/api";
 import { formatEur } from "@/lib/format";
 import { RatesTabs } from "@/components/rates/RatesTabs";
 import { ServiceForm } from "./ServiceForm";
-import { categoryCounts, defaultsAddedText, filterCatalog, modelLabel, type CatalogRow } from "./services";
+import { categoryCounts, defaultsAddedText, estimatesAddedText, filterCatalog, modelLabel, type CatalogRow } from "./services";
 import styles from "./Services.module.css";
+
+/** Rows drawn at a time. */
+const PAGE = 200;
 
 /**
  * Design 3.5 «Servicios»: the catalog of what is charged, kept without leaving
@@ -42,6 +45,7 @@ function Services() {
   const params = useSearchParams();
   const category = params.get("categoria");
   const hideUnavailable = params.get("ocultar") === "1";
+  const onlyEstimated = params.get("orientativos") === "1";
   const openId = params.get("servicio");
   const creating = openId === "nuevo";
 
@@ -52,6 +56,10 @@ function Services() {
   const [defaults, setDefaults] = useState<{ missing: number } | null>(null);
   const [adding, setAdding] = useState(false);
   const [added, setAdded] = useState<string | null>(null);
+  const [estimates, setEstimates] = useState<{ missing: number } | null>(null);
+  const [estimating, setEstimating] = useState(false);
+  // Thousands of rates draw slowly: a page at a time, more on demand.
+  const [limit, setLimit] = useState(PAGE);
 
   const go = (next: Record<string, string | null>) => {
     const all = new URLSearchParams(params.toString());
@@ -78,6 +86,11 @@ function Services() {
         if (res.ok && live) setDefaults((await res.json()) as { missing: number });
       })
       .catch(() => {});
+    apiFetch(`${API_URL}/services/estimates`)
+      .then(async (res) => {
+        if (res.ok && live) setEstimates((await res.json()) as { missing: number });
+      })
+      .catch(() => {});
     return () => {
       live = false;
     };
@@ -100,9 +113,26 @@ function Services() {
     }
   };
 
+  const addEstimates = async () => {
+    setEstimating(true);
+    setAdded(null);
+    try {
+      const res = await apiFetch(`${API_URL}/services/estimates`, { method: "POST" });
+      if (!res.ok) throw new Error(String(res.status));
+      const { created } = (await res.json()) as { created: number };
+      setAdded(estimatesAddedText(created));
+      setAttempt((n) => n + 1);
+    } catch {
+      setAdded("No se han podido añadir. Reintenta.");
+    } finally {
+      setEstimating(false);
+    }
+  };
+
   const categories = rows ? categoryCounts(rows) : [];
-  const shown = rows ? filterCatalog(rows, { q, category, hideUnavailable }) : [];
-  const filtered = Boolean(q.trim() || category || hideUnavailable);
+  const matching = rows ? filterCatalog(rows, { q, category, hideUnavailable, onlyEstimated }) : [];
+  const shown = matching.slice(0, limit);
+  const filtered = Boolean(q.trim() || category || hideUnavailable || onlyEstimated);
 
   return (
     <div className={`${styles.page} ${openId ? styles.withCard : ""}`}>
@@ -124,6 +154,18 @@ function Services() {
             </span>
             <Button size="sm" loading={adding} loadingText="Añadiendo…" onClick={addDefaults}>
               Añadir servicios básicos
+            </Button>
+          </p>
+        )}
+        {estimates && estimates.missing > 0 && (
+          <p className={styles.defaults}>
+            <span>
+              {estimates.missing.toLocaleString("es-ES")} tarifas por modelo sin precio todavía (pantalla, batería,
+              conector, cámara, tapa). Se crean con un precio orientativo según la gama del modelo, para que lo
+              ajustes después.
+            </span>
+            <Button size="sm" loading={estimating} loadingText="Añadiendo…" onClick={addEstimates}>
+              Añadir tarifas orientativas
             </Button>
           </p>
         )}
@@ -167,6 +209,14 @@ function Services() {
             />
             Ocultar no disponibles
           </label>
+          <label className={styles.check}>
+            <input
+              type="checkbox"
+              checked={onlyEstimated}
+              onChange={(e) => go({ orientativos: e.target.checked ? "1" : null })}
+            />
+            Solo orientativos
+          </label>
         </div>
 
         {failed && (
@@ -183,7 +233,7 @@ function Services() {
             <p>Aún no hay servicios. Crea el primero con «+ Nuevo servicio».</p>
           </div>
         )}
-        {rows && rows.length > 0 && shown.length === 0 && (
+        {rows && rows.length > 0 && matching.length === 0 && (
           <div className={styles.empty}>
             <p>Ningún servicio coincide{q.trim() ? ` con «${q.trim()}»` : ""}.</p>
             {filtered && (
@@ -236,7 +286,10 @@ function Services() {
                     <td className={styles.wide}>{s.category ?? "—"}</td>
                     <td>{modelLabel(s)}</td>
                     <td className={`${styles.wide} ${styles.nowrap}`}>{s.estimatedTime ?? "—"}</td>
-                    <td className={styles.num}>{formatEur(s.price)}</td>
+                    <td className={styles.num}>
+                      {formatEur(s.price)}
+                      {s.estimated && <span className={styles.sub}>Orientativo</span>}
+                    </td>
                     <td className={styles.wide}>
                       <span className={s.available ? styles.on : styles.offText}>
                         {s.available ? "Disponible" : "No disponible"}
@@ -247,9 +300,15 @@ function Services() {
               </tbody>
             </table>
             <p className={styles.muted}>
-              {shown.length} {shown.length === 1 ? "servicio" : "servicios"}
-              {shown.length !== rows?.length ? ` de ${rows?.length}` : ""}
+              {matching.length} {matching.length === 1 ? "servicio" : "servicios"}
+              {matching.length !== rows?.length ? ` de ${rows?.length}` : ""}
+              {shown.length < matching.length && ` · se ven ${shown.length}`}
             </p>
+            {shown.length < matching.length && (
+              <Button size="sm" onClick={() => setLimit((n) => n + PAGE)}>
+                Ver {Math.min(PAGE, matching.length - shown.length)} más
+              </Button>
+            )}
           </>
         )}
       </section>

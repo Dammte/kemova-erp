@@ -14,6 +14,7 @@ import { PricingSettings } from './entities/pricing-settings.entity';
 import { PricingSettingsDto } from './dto/pricing-settings.dto';
 import { marginOf, partCost } from './pricing';
 import { DEFAULT_SERVICES } from './default-services';
+import { estimatesFor } from './estimated-rates';
 
 /** GET /services/pricing: the rule, as numbers. */
 export interface PricingRuleView {
@@ -28,6 +29,8 @@ export interface RateRow {
   name: string;
   category: string | null;
   price: string;
+  /** A hypothetical price nobody has set yet («Orientativo»). */
+  estimated: boolean;
   estimatedTime: string | null;
   quality: Service['quality'];
   model: { id: string; name: string; brand: string | null } | null;
@@ -47,6 +50,8 @@ export interface CatalogRow {
   description: string | null;
   category: string | null;
   price: string;
+  /** A hypothetical price nobody has set yet («Orientativo»). */
+  estimated: boolean;
   estimatedTime: string | null;
   available: boolean;
   quality: Service['quality'];
@@ -60,7 +65,7 @@ export interface CatalogRow {
 /** Rows the search returns at most. */
 const RATES_SHOWN = 50;
 /** Rows the matrix loads at most: the whole price list of a repair shop. */
-const RATES_ALL = 3000;
+const RATES_ALL = 8000;
 
 @Injectable()
 export class ServicesService implements OnApplicationBootstrap {
@@ -150,6 +155,60 @@ export class ServicesService implements OnApplicationBootstrap {
     return { created: missing.length };
   }
 
+  /** The models of the catalogue and the repairs they have a rate for. */
+  private async missingEstimates() {
+    const models: {
+      id: string;
+      name: string;
+      deviceType: string | null;
+      brand: string;
+    }[] = await this.servicesRepository.manager.query(
+      `SELECT m.id, m.name, m."deviceType", b.name AS brand
+         FROM model m JOIN brand b ON b.id = m."brandId"
+        WHERE m.active`,
+    );
+    const rated: { modelId: string; category: string }[] =
+      await this.servicesRepository.manager.query(
+        `SELECT DISTINCT "modelId", lower(category) AS category
+           FROM services WHERE "modelId" IS NOT NULL AND category IS NOT NULL`,
+      );
+    const have = new Set(rated.map((r) => `${r.modelId}|${r.category}`));
+    return models.flatMap((m) =>
+      estimatesFor(m)
+        .filter((e) => !have.has(`${m.id}|${e.repair.category.toLowerCase()}`))
+        .map((e) => ({ modelId: m.id, ...e })),
+    );
+  }
+
+  async estimatesStatus(): Promise<{ missing: number }> {
+    return { missing: (await this.missingEstimates()).length };
+  }
+
+  /**
+   * «Añadir tarifas orientativas»: a starting price for the usual repairs of
+   * every active model, by its range, marked «Orientativo». Never touches a
+   * rate that already exists for that model and repair.
+   */
+  async addEstimates(): Promise<{ created: number }> {
+    const missing = await this.missingEstimates();
+    const rows = missing.map(({ modelId, repair, price }) =>
+      this.servicesRepository.create({
+        name: repair.name,
+        category: repair.category,
+        description: repair.description,
+        labourMinutes: repair.labourMinutes,
+        estimatedTime: repair.estimatedTime,
+        quality: repair.quality,
+        price,
+        available: true,
+        estimatedPrice: true,
+        modelId,
+      }),
+    );
+    await this.servicesRepository.save(rows, { chunk: 500 });
+    return { created: rows.length };
+  }
+
   async findAll(): Promise<Service[]> {
     return this.servicesRepository.find({
       order: {
@@ -222,6 +281,7 @@ export class ServicesService implements OnApplicationBootstrap {
         name: s.name,
         category: s.category ?? null,
         price: String(s.price),
+        estimated: s.estimatedPrice,
         estimatedTime: s.estimatedTime ?? null,
         quality: s.quality,
         model: s.model
@@ -266,6 +326,7 @@ export class ServicesService implements OnApplicationBootstrap {
       description: s.description?.trim() || null,
       category: s.category ?? null,
       price: String(s.price),
+      estimated: s.estimatedPrice,
       estimatedTime: s.estimatedTime ?? null,
       available: s.available,
       quality: s.quality,
@@ -302,6 +363,13 @@ export class ServicesService implements OnApplicationBootstrap {
     const service = await this.findOne(id);
 
     try {
+      // Setting the price of an estimated rate makes it a real one.
+      if (
+        updateServiceDto.price !== undefined &&
+        Number(updateServiceDto.price) !== Number(service.price)
+      ) {
+        service.estimatedPrice = false;
+      }
       Object.assign(service, updateServiceDto);
       return await this.servicesRepository.save(service);
     } catch (error) {

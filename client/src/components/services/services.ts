@@ -9,6 +9,8 @@ export interface CatalogRow {
   description: string | null;
   category: string | null;
   price: string;
+  /** A hypothetical price nobody has set yet («Orientativo»). */
+  estimated?: boolean;
   estimatedTime: string | null;
   available: boolean;
   quality: Quality;
@@ -46,11 +48,17 @@ export const fold = (s: string): string =>
 /** Every word typed must be somewhere in the service, its category, model or brand. */
 export function filterCatalog(
   rows: CatalogRow[],
-  { q, category, hideUnavailable }: { q: string; category: string | null; hideUnavailable: boolean },
+  {
+    q,
+    category,
+    hideUnavailable,
+    onlyEstimated = false,
+  }: { q: string; category: string | null; hideUnavailable: boolean; onlyEstimated?: boolean },
 ): CatalogRow[] {
   const words = fold(q).split(/\s+/).filter(Boolean);
   return rows.filter((r) => {
     if (hideUnavailable && !r.available) return false;
+    if (onlyEstimated && !r.estimated) return false;
     if (category && (r.category ?? "") !== category) return false;
     if (words.length === 0) return true;
     const haystack = fold(
@@ -58,6 +66,13 @@ export function filterCatalog(
     );
     return words.every((w) => haystack.includes(w));
   });
+}
+
+/** «Se han añadido 2.540 tarifas orientativas.» */
+export function estimatesAddedText(created: number): string {
+  if (created === 0) return "Ya tenían todas su tarifa.";
+  const n = created.toLocaleString("es-ES");
+  return created === 1 ? "Se ha añadido 1 tarifa orientativa." : `Se han añadido ${n} tarifas orientativas.`;
 }
 
 /** The category chips, by name, with how many services each has. */

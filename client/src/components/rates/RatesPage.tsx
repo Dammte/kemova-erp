@@ -40,6 +40,7 @@ function Price({ row, onEdit }: { row: RateRow | null; onEdit?: (id: string) => 
   return (
     <span className={styles.price}>
       <strong>{formatEur(Number(row.price))}</strong>
+      {row.estimated && <span className={styles.muted}>Orientativo</span>}
       <Stock row={row} />
       {row.margin && <span className={row.margin.low ? styles.low : styles.muted}>{marginText(row.margin)}</span>}
       {onEdit && (
@@ -416,7 +417,7 @@ export function RatesPage() {
                               rate={rate}
                               label={label}
                               onSaved={(next) =>
-                                setRows((all) => all && all.map((r) => (r.id === rate.id ? { ...r, price: next } : r)))
+                                setRows((all) => all && all.map((r) => (r.id === rate.id ? { ...r, price: next, estimated: false } : r)))
                               }
                             />
                           </td>
@@ -432,6 +433,7 @@ export function RatesPage() {
                             onClick={() => pick(key)}
                           >
                             <strong>{price}</strong>
+                            {rate?.estimated && <span className={styles.muted}>orientativo</span>}
                             {stock ? (
                               <span className={stock.units > 0 ? styles.stock : styles.out}>
                                 {stock.units > 0 ? `stock ${stock.units}` : "sin stock"}
