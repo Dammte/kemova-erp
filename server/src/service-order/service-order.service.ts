@@ -65,6 +65,7 @@ import {
   workshopStatusProblem,
   type Handover,
 } from './workshop-status';
+import { madridDateTime, receivedAtProblem } from './received-at';
 import type { BulkStatusDto } from './dto/bulk-status.dto';
 import {
   describeDeviceEdits,
@@ -1151,6 +1152,46 @@ export class ServiceOrderService {
       );
     }
 
+    return this.findOne(id);
+  }
+
+  /**
+   * Changes when the device came in, to type in orders from earlier days. The
+   * administrator, or the order's own store; a granted store cannot.
+   */
+  async setReceivedAt(
+    id: string,
+    receivedAt: string,
+    actor: AuthUser,
+  ): Promise<ServiceOrder> {
+    const order = await this.findOne(id, actor, 'write');
+    const own = scopedStoreId(actor);
+    if (own && order.storeId !== own) {
+      throw new ForbiddenException(
+        'Solo su tienda puede cambiar la fecha de entrada',
+      );
+    }
+    const when = new Date(receivedAt);
+    const problem = receivedAtProblem(
+      when,
+      new Date(),
+      order.finishedAt,
+      order.deliveredAt,
+    );
+    if (problem) throw new BadRequestException(problem);
+    if (when.getTime() !== order.createdAt.getTime()) {
+      await this.dataSource.transaction(async (m) => {
+        await m.getRepository(ServiceOrder).update(id, { createdAt: when });
+        await m.getRepository(ServiceHistory).save(
+          m.getRepository(ServiceHistory).create({
+            serviceOrderId: id,
+            performedBy: { id: actor.id } as User,
+            action: 'fecha_entrada',
+            description: `Fecha de entrada: ${madridDateTime(order.createdAt)} → ${madridDateTime(when)}`,
+          }),
+        );
+      });
+    }
     return this.findOne(id);
   }
 
