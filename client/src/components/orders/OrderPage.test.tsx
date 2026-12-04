@@ -169,6 +169,35 @@ describe("OrderPage", () => {
     screen.getByText("Taller: Recibido");
   });
 
+  it("the workshop marks a nearby store's device received and handed back, without a shipment", async () => {
+    authUser = { id: "sa", role: "SUPER_ADMIN" };
+    writes["POST /api/service-orders/o1/handover"] = new Response("{}");
+    serve({ location: "at_store", workshopStatus: null } as Partial<OrderDetail>);
+    await open();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Recibido en el taller" }));
+    });
+    const call = fetchMock.mock.calls.find(([u, i]) => u === "/api/service-orders/o1/handover" && i?.method === "POST");
+    expect(JSON.parse((call?.[1] as RequestInit).body as string)).toEqual({ to: "workshop" });
+    cleanup();
+
+    serve({ location: "at_workshop", workshopStatus: "repaired" } as Partial<OrderDetail>);
+    await open();
+    screen.getByRole("button", { name: "Devuelto a la tienda" });
+    cleanup();
+
+    // Not for the store, nor for the workshop's own orders.
+    authUser = { id: "u1", role: "STORE_ADMIN" };
+    serve({ location: "at_store" } as Partial<OrderDetail>);
+    await open();
+    expect(screen.queryByRole("button", { name: "Recibido en el taller" })).toBeNull();
+    cleanup();
+    authUser = { id: "sa", role: "SUPER_ADMIN" };
+    serve({ location: null } as Partial<OrderDetail>);
+    await open();
+    expect(screen.queryByRole("button", { name: /Recibido en el taller|Devuelto a la tienda/ })).toBeNull();
+  });
+
   it("an order granted by another store: «Ver» is read only, «Ver y editar» edits but does not charge", async () => {
     authUser = { id: "u2", role: "STORE_ADMIN", storeId: "s2", grants: [{ storeId: "s1", canEdit: false }] };
     serve({ storeId: "s1" } as Partial<OrderDetail>);

@@ -26,6 +26,7 @@ import { ListOrdersDto } from './dto/list-orders.dto';
 import { BulkStatusDto } from './dto/bulk-status.dto';
 import { OrderListService } from './order-list.service';
 import { WorkshopStatusDto } from './dto/workshop-status.dto';
+import { HandoverDto } from './dto/handover.dto';
 
 @Controller('service-orders')
 export class ServiceOrderController {
@@ -111,6 +112,18 @@ export class ServiceOrderController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.serviceOrderService.setWorkshopStatus(id, dto.status, user);
+  }
+
+  /** A partner store's device received or handed back without a shipment. */
+  @Post(':id/handover')
+  @Roles(UserRole.SUPER_ADMIN)
+  @HttpCode(200)
+  handover(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: HandoverDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.serviceOrderService.handover(id, dto.to, user);
   }
 
   /** Charges and refunds of the order, oldest first. */
