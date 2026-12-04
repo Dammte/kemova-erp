@@ -15,6 +15,38 @@ import { PricingSettingsDto } from './dto/pricing-settings.dto';
 import { marginOf, partCost } from './pricing';
 import { DEFAULT_SERVICES } from './default-services';
 import { estimatesFor } from './estimated-rates';
+import {
+  MAX_IMPORT_ROWS,
+  keyOf,
+  parseRates,
+  planImport,
+  ratesCsv,
+  repairName,
+  type ExistingRate,
+  type LineProblem,
+  type PlannedChange,
+} from './rate-import';
+import { Brand } from '../brands/entities/brand.entity';
+import { Model } from '../models/entities/model.entity';
+
+/** What «Importar tarifas» did, or would do. */
+export interface ImportResult {
+  applied: boolean;
+  rows: number;
+  newBrands: number;
+  newModels: number;
+  created: number;
+  updated: number;
+  unchanged: number;
+  hidden: number;
+  kept: number;
+  /** The first lines that change a price or add a rate. */
+  changes: PlannedChange[];
+  problems: LineProblem[];
+}
+
+/** Lines of the preview the screen shows at most. */
+const CHANGES_SHOWN = 200;
 
 /** GET /services/pricing: the rule, as numbers. */
 export interface PricingRuleView {
@@ -65,7 +97,7 @@ export interface CatalogRow {
 /** Rows the search returns at most. */
 const RATES_SHOWN = 50;
 /** Rows the matrix loads at most: the whole price list of a repair shop. */
-const RATES_ALL = 8000;
+const RATES_ALL = 20000;
 
 @Injectable()
 export class ServicesService implements OnApplicationBootstrap {
@@ -207,6 +239,161 @@ export class ServicesService implements OnApplicationBootstrap {
     );
     await this.servicesRepository.save(rows, { chunk: 500 });
     return { created: rows.length };
+  }
+
+  /** «Exportar tarifas»: every rate with a model, as the import reads it. */
+  async exportRates(): Promise<string> {
+    const rows: {
+      brand: string;
+      model: string;
+      deviceType: string | null;
+      category: string | null;
+      name: string;
+      quality: string | null;
+      price: string;
+      labourMinutes: number | null;
+      estimatedTime: string | null;
+      description: string | null;
+      estimatedPrice: boolean;
+    }[] = await this.servicesRepository.manager.query(
+      `SELECT b.name AS brand, m.name AS model, m."deviceType", s.category, s.name,
+              s.quality, s.price, s."labourMinutes", s."estimatedTime", s.description,
+              s."estimatedPrice"
+         FROM services s
+         JOIN model m ON m.id = s."modelId"
+         LEFT JOIN brand b ON b.id = m."brandId"
+        WHERE s.available
+        ORDER BY b.name, m.name, s.category, s.quality NULLS FIRST`,
+    );
+    return ratesCsv(
+      rows.map((r) => ({
+        ...r,
+        brand: r.brand ?? '',
+        category: r.category ?? r.name,
+        price: Number(r.price),
+        description: r.description || null,
+        estimated: r.estimatedPrice,
+      })),
+    );
+  }
+
+  /**
+   * «Importar tarifas»: reads the file and says what it would change; with
+   * apply, does it in one transaction, and only if no line has a problem.
+   */
+  async importRates(text: string, apply: boolean): Promise<ImportResult> {
+    const { lines, problems } = parseRates(text);
+    if (lines.length + problems.length > MAX_IMPORT_ROWS) {
+      throw new BadRequestException(
+        `El archivo tiene más de ${MAX_IMPORT_ROWS} filas`,
+      );
+    }
+    const m = this.servicesRepository.manager;
+    const brands: { id: string; name: string }[] = await m.query(
+      `SELECT id, name FROM brand`,
+    );
+    const models: { id: string; brandId: string | null; name: string }[] =
+      await m.query(`SELECT id, "brandId", name FROM model`);
+    const existing: ExistingRate[] = (
+      (await m.query(
+        `SELECT id, "modelId", coalesce(category, name) AS category, quality, price,
+                "labourMinutes", "estimatedTime", description, "estimatedPrice", available
+           FROM services WHERE "modelId" IS NOT NULL`,
+      )) as (ExistingRate & { price: string })[]
+    ).map((r) => ({
+      ...r,
+      price: Number(r.price),
+    }));
+    const plan = planImport(lines, brands, models, existing);
+    plan.problems.unshift(...problems);
+    plan.problems.sort((a, b) => a.line - b.line);
+    const result: ImportResult = {
+      applied: false,
+      rows: lines.length,
+      newBrands: plan.newBrands.length,
+      newModels: plan.newModels.length,
+      created: plan.create.length,
+      updated: plan.update.length,
+      unchanged: plan.unchanged,
+      hidden: plan.hide.length,
+      kept: plan.kept,
+      changes: plan.changes.slice(0, CHANGES_SHOWN),
+      problems: plan.problems.slice(0, CHANGES_SHOWN),
+    };
+    if (!apply) return result;
+    if (plan.problems.length) {
+      throw new BadRequestException(
+        'Corrige las filas con problemas antes de importar',
+      );
+    }
+    if (!lines.length)
+      throw new BadRequestException('El archivo no tiene tarifas');
+
+    await this.servicesRepository.manager.transaction(async (tx) => {
+      const brandOf = new Map(brands.map((b) => [keyOf(b.name), b.id]));
+      for (const name of plan.newBrands) {
+        const saved = await tx
+          .getRepository(Brand)
+          .save(tx.getRepository(Brand).create({ name }));
+        brandOf.set(keyOf(name), saved.id);
+      }
+      const modelOf = new Map(
+        models.map((x) => [`${x.brandId}|${keyOf(x.name)}`, x.id]),
+      );
+      for (const nm of plan.newModels) {
+        const brandId = brandOf.get(keyOf(nm.brand))!;
+        const saved = await tx.getRepository(Model).save(
+          tx.getRepository(Model).create({
+            brandId,
+            name: nm.name,
+            deviceType: nm.deviceType,
+          }),
+        );
+        modelOf.set(`${brandId}|${keyOf(nm.name)}`, saved.id);
+      }
+      const modelIdOf = (brand: string, model: string) =>
+        modelOf.get(`${brandOf.get(keyOf(brand))}|${keyOf(model)}`)!;
+
+      const repo = tx.getRepository(Service);
+      await repo.save(
+        plan.create.map((l) =>
+          repo.create({
+            name: repairName(l.category),
+            category: l.category,
+            description: l.note ?? '',
+            quality: l.quality,
+            price: l.price,
+            labourMinutes: l.labourMinutes,
+            estimatedTime: l.estimatedTime ?? undefined,
+            available: true,
+            estimatedPrice: l.estimated,
+            modelId: modelIdOf(l.brand, l.model),
+          }),
+        ),
+        { chunk: 500 },
+      );
+      for (const { id, line: l } of plan.update) {
+        await repo.update(id, {
+          category: l.category,
+          quality: l.quality,
+          price: l.price,
+          available: true,
+          estimatedPrice: l.estimated,
+          ...(l.labourMinutes !== null && { labourMinutes: l.labourMinutes }),
+          ...(l.estimatedTime !== null && { estimatedTime: l.estimatedTime }),
+          ...(l.note !== null && { description: l.note }),
+        });
+      }
+      if (plan.hide.length) {
+        await repo
+          .createQueryBuilder()
+          .update()
+          .set({ available: false })
+          .whereInIds(plan.hide)
+          .execute();
+      }
+    });
+    return { ...result, applied: true };
   }
 
   async findAll(): Promise<Service[]> {

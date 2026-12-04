@@ -1,0 +1,162 @@
+import { ORIGIN, TestContext, createTestApp } from './utils/harness';
+
+interface Row {
+  id: string;
+  category: string | null;
+  quality: string | null;
+  price: string;
+  estimated: boolean;
+  available: boolean;
+  description: string | null;
+  model: { name: string; brand: string | null } | null;
+}
+
+interface Result {
+  applied: boolean;
+  rows: number;
+  newBrands: number;
+  newModels: number;
+  created: number;
+  updated: number;
+  unchanged: number;
+  hidden: number;
+  kept: number;
+  changes: { line: number; from: number | null; to: number }[];
+  problems: { line: number; message: string }[];
+}
+
+const HEADER =
+  'marca;modelo;tipo;reparacion;calidad;precio;minutos;tiempo;nota';
+
+/** Tarifas 2026-12-04: the whole price list is loaded from a reviewed CSV. */
+describe('Rate import and export («Importar tarifas»)', () => {
+  let t: TestContext;
+  let sa: string;
+  let store: string;
+
+  const get = (cookie: string, url: string) =>
+    t.http().get(url).set('Cookie', cookie);
+  const upload = (cookie: string, csv: string, apply = false) =>
+    t
+      .http()
+      .post(`/api/services/import${apply ? '?apply=true' : ''}`)
+      .set('Cookie', cookie)
+      .set('Origin', ORIGIN)
+      .attach('file', Buffer.from(csv, 'utf8'), 'tarifas.csv');
+  const ratesOf = async (model: string) =>
+    ((await get(sa, '/api/services/catalog')).body as Row[]).filter(
+      (r) => r.model?.name === model,
+    );
+
+  beforeAll(async () => {
+    t = await createTestApp();
+    sa = await t.login(t.superAdmin.email);
+    store = await t.login(t.storeAdmin.email);
+    await t
+      .http()
+      .post('/api/services/estimates')
+      .set('Cookie', sa)
+      .set('Origin', ORIGIN);
+  });
+  afterAll(() => t.close());
+
+  const FILE = [
+    HEADER,
+    'Apple;iPhone 13;movil;Pantalla;Compatible;89;45;1 h;Incell PT2024',
+    'Apple;iPhone 13;movil;Pantalla;OLED flexible;139;45;1 h;PT3108',
+    'Apple;iPhone 13;movil;Batería;Compatible;59;30;;',
+    'Apple;iPhone 17e;movil;Pantalla;Compatible;149;;;',
+    'Nothing;Phone (2a);movil;Pantalla;;119;;;',
+  ].join('\n');
+
+  it('is for the owner only', async () => {
+    expect((await upload(store, FILE)).status).toBe(403);
+    expect((await get(store, '/api/services/export')).status).toBe(403);
+  });
+
+  it('first says what it would change, and changes nothing', async () => {
+    const res = await upload(sa, FILE);
+    expect(res.status).toBe(200);
+    expect(res.body as Result).toMatchObject({
+      applied: false,
+      rows: 5,
+      newBrands: 1,
+      // iPhone 17e and Phone (2a).
+      newModels: 2,
+      created: 3,
+      updated: 2,
+      problems: [],
+    });
+    const screen = (await ratesOf('iPhone 13')).find(
+      (r) => r.category === 'Pantalla',
+    );
+    expect(screen).toMatchObject({ estimated: true, quality: 'compatible' });
+  });
+
+  it('refuses a file with problems, saying which lines', async () => {
+    const bad = `${FILE}\nApple;iPhone 13;movil;Pantalla;china;89;;;`;
+    const preview = (await upload(sa, bad)).body as Result;
+    expect(preview.problems).toEqual([
+      { line: 7, message: 'Calidad desconocida: «china»' },
+    ]);
+    const res = await upload(sa, bad, true);
+    expect(res.status).toBe(400);
+    expect((await ratesOf('Phone (2a)')).length).toBe(0);
+  });
+
+  it('applies it: real prices, new models, one rate per quality', async () => {
+    const res = await upload(sa, FILE, true);
+    expect(res.status).toBe(200);
+    expect((res.body as Result).applied).toBe(true);
+    const iphone = await ratesOf('iPhone 13');
+    const screens = iphone
+      .filter((r) => r.category === 'Pantalla')
+      .map((r) => [r.quality, r.price, r.estimated, r.available]);
+    expect(screens).toEqual(
+      expect.arrayContaining([
+        ['compatible', '89.00', false, true],
+        ['oled_flexible', '139.00', false, true],
+      ]),
+    );
+    // The estimated battery without quality became the compatible one.
+    const battery = iphone.filter((r) => r.category === 'Batería');
+    expect(battery.map((r) => [r.quality, r.price])).toEqual([
+      ['compatible', '59.00'],
+    ]);
+    // Repairs the file does not mention keep their estimated price.
+    expect(
+      iphone.find((r) => r.category === 'Conector de carga')?.estimated,
+    ).toBe(true);
+    expect(await ratesOf('Phone (2a)')).toEqual([
+      expect.objectContaining({ price: '119.00', quality: null }),
+    ]);
+    const [nothing]: { name: string }[] = await t.db.query(
+      `SELECT b.name FROM model m JOIN brand b ON b.id = m."brandId" WHERE m.name = 'Phone (2a)'`,
+    );
+    expect(nothing.name).toBe('Nothing');
+
+    // Loading the same file again changes nothing.
+    expect((await upload(sa, FILE)).body as Result).toMatchObject({
+      created: 0,
+      updated: 0,
+      unchanged: 5,
+    });
+  });
+
+  it('exports the price list in the same columns, so it loads back unchanged', async () => {
+    const res = await get(sa, '/api/services/export');
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toContain('text/csv');
+    const csv = res.text;
+    expect(csv.split('\n')[0]).toBe(`\uFEFF${HEADER};orientativo`);
+    expect(csv).toContain(
+      'Apple;iPhone 13;movil;Pantalla;oled_flexible;139,00;45;1 h;PT3108;\n',
+    );
+    const again = (await upload(sa, csv)).body as Result;
+    expect(again.problems).toEqual([]);
+    // Estimated rates go out marked «sí» and come back still estimated.
+    expect(csv).toMatch(/;Conector de carga;;\d+,00;\d+;[^;\n]*;[^;\n]*;sí\n/);
+    expect(again).toMatchObject({ created: 0, updated: 0, hidden: 0 });
+    expect(again.unchanged).toBe(again.rows);
+  });
+});

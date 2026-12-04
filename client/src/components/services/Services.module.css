@@ -341,3 +341,44 @@
     white-space: nowrap;
   }
 }
+/* «Exportar / Importar tarifas» and the preview of an import. */
+.import {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-2);
+}
+.importRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+  margin: 0;
+}
+.importPreview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-2);
+  padding: var(--k-space-3);
+  border: var(--k-border-w) solid var(--k-border-strong);
+  border-radius: var(--k-radius-lg);
+  font: var(--k-text-sm);
+}
+.problems {
+  margin: 0;
+  padding-left: var(--k-space-4);
+}
+.tableWrap {
+  overflow-x: auto;
+}
+.changes {
+  width: 100%;
+  border-collapse: collapse;
+  font: var(--k-text-sm);
+}
+.changes th,
+.changes td {
+  padding: var(--k-space-1) var(--k-space-2);
+  border-bottom: var(--k-border-w) solid var(--k-border);
+  text-align: left;
+  white-space: nowrap;
+}
