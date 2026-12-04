@@ -5,6 +5,7 @@ import {
   WorkshopStatus,
 } from './entities/service-order.entity';
 import {
+  handoverMove,
   workshopOnMove,
   workshopOnStatus,
   workshopStatusProblem,
@@ -60,5 +61,31 @@ describe('workshop status', () => {
     );
     expect(workshopStatusProblem(OrderLocation.AT_WORKSHOP)).toBeNull();
     expect(workshopStatusProblem(OrderLocation.READY_AT_STORE)).toBeNull();
+  });
+
+  it("hands a nearby store's device over at the counter, only from where it is", () => {
+    const open = ServiceStatus.EN_PROGRESO;
+    expect(handoverMove(OrderLocation.AT_STORE, open, 'workshop')).toEqual({
+      location: OrderLocation.AT_WORKSHOP,
+    });
+    expect(handoverMove(OrderLocation.AT_WORKSHOP, open, 'store')).toEqual({
+      location: OrderLocation.READY_AT_STORE,
+    });
+    for (const [where, to] of [
+      [OrderLocation.AT_WORKSHOP, 'workshop'],
+      [OrderLocation.TO_WORKSHOP, 'workshop'],
+      [OrderLocation.READY_AT_STORE, 'workshop'],
+      [OrderLocation.AT_STORE, 'store'],
+      [OrderLocation.TO_STORE, 'store'],
+      [null, 'workshop'],
+    ] as const) {
+      expect(handoverMove(where, open, to)).toHaveProperty('problem');
+    }
+    expect(
+      handoverMove(OrderLocation.AT_STORE, ServiceStatus.CANCELADO, 'workshop'),
+    ).toHaveProperty('problem');
+    expect(
+      handoverMove(OrderLocation.AT_WORKSHOP, ServiceStatus.ENTREGADO, 'store'),
+    ).toHaveProperty('problem');
   });
 });

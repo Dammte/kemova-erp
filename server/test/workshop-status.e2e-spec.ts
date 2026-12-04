@@ -151,4 +151,51 @@ describe("The workshop's own status of a partner store's order", () => {
     expect((await setWorkshop(own.id, 'repairing')).status).toBe(400);
     expect(await workshopList()).toContain(own.id);
   });
+
+  it("hand delivery: the workshop receives and hands back a nearby store's device without a shipment", async () => {
+    const o = (await send(vc, '/api/service-orders', { clientId })).body as {
+      id: string;
+    };
+    const handover = (to: string, cookie = sa) =>
+      send(cookie, `/api/service-orders/${o.id}/handover`, { to });
+
+    expect((await handover('workshop', vc)).status).toBe(403);
+    expect((await handover('elsewhere')).status).toBe(400);
+    expect((await handover('store')).status).toBe(400);
+
+    const got = await handover('workshop');
+    expect(got.status).toBe(200);
+    expect(got.body).toMatchObject({
+      location: 'at_workshop',
+      workshopStatus: 'received',
+    });
+    expect(await workshopList()).toContain(o.id);
+    expect((await handover('workshop')).status).toBe(400);
+
+    await patch(sa, `/api/service-orders/${o.id}`, {
+      status: 'finalizado',
+      workDone: 'Cambiada la batería',
+      result: 'repaired',
+    });
+    expect((await handover('store')).body).toMatchObject({
+      location: 'ready_at_store',
+      workshopStatus: 'returned',
+    });
+    expect(await workshopList()).not.toContain(o.id);
+    expect(
+      (await patch(vc, `/api/service-orders/${o.id}`, { status: 'entregado' }))
+        .status,
+    ).toBe(200);
+
+    const history = await t.db.query(
+      `SELECT description FROM service_history
+        WHERE "serviceOrderId" = $1 AND action = 'entrega_en_mano'
+        ORDER BY "createdAt"`,
+      [o.id],
+    );
+    expect(history.map((h: { description: string }) => h.description)).toEqual([
+      'Recibido en el taller (entregado en mano)',
+      'Devuelto a la tienda (entregado en mano)',
+    ]);
+  });
 });
