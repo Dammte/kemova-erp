@@ -8,7 +8,7 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 import {
-  SERVICE_QUALITIES,
+  QUALITY_CHECK,
   Service,
   type ServiceQuality,
 } from '../../services/entities/service.entity';
@@ -22,7 +22,7 @@ import { Quote } from './quote.entity';
 @Check('CHK_quote_lines_price', `"unitPrice" >= 0`)
 @Check(
   'CHK_quote_lines_quality',
-  `"quality" IS NULL OR "quality" IN (${SERVICE_QUALITIES.map((q) => `'${q}'`).join(', ')})`,
+  `"quality" IS NULL OR "quality" IN (${QUALITY_CHECK})`,
 )
 export class QuoteLine {
   @PrimaryGeneratedColumn('uuid')

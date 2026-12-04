@@ -179,7 +179,7 @@ describe('Quotes (presupuestos)', () => {
         {
           serviceId: battery,
           description: 'Batería MacBook Air M1',
-          quality: 'original',
+          quality: 'remanufacturada',
           unitPrice: 120,
         },
       ],

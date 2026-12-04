@@ -7,7 +7,9 @@ import { formatEur } from "@/lib/format";
 import { marginOf, marginText, partCost, suggestPrice, type PartCosts, type PricingRule } from "./pricing";
 import styles from "./Rates.module.css";
 
-type Quality = "compatible" | "original" | null;
+import { QUALITIES, QUALITY_LABEL, type PartQuality } from "@/lib/qualities";
+
+type Quality = PartQuality | null;
 
 /** GET /api/services/:id, the fields the editor changes. */
 interface ServiceDetail {
@@ -30,10 +32,9 @@ interface PartOption extends Option {
   cost: { cost: number; today: boolean } | null;
 }
 
-const QUALITIES: [Quality, string][] = [
+const QUALITY_CHOICES: [Quality, string][] = [
   [null, "Sin calidad"],
-  ["compatible", "Compatible"],
-  ["original", "Original"],
+  ...QUALITIES.map((q) => [q, QUALITY_LABEL[q]] as [Quality, string]),
 ];
 
 async function getJson<T>(url: string): Promise<T> {
@@ -276,7 +277,7 @@ export function RateEditor({ id, onSaved, onCancel }: { id: string; onSaved: () 
       <fieldset className={styles.qualities}>
         <legend className={styles.fieldLabel}>Calidad de la pieza</legend>
         <div className={styles.chips}>
-          {QUALITIES.map(([q, label]) => (
+          {QUALITY_CHOICES.map(([q, label]) => (
             <label key={label} className={styles.chip}>
               <input type="radio" name={`quality-${id}`} checked={form.quality === q} onChange={() => set({ quality: q })} />
               {label}

@@ -38,20 +38,31 @@ describe("rates helpers", () => {
     expect(generalMinutes(catalog, { id: "g1", category: "Cambio de batería", modelId: null })).toBeNull();
   });
 
-  it("puts compatible and original of the same repair and model together", () => {
-    const groups = groupRates([COMPATIBLE, ORIGINAL, CONNECTOR]);
-    expect(groups.map((g) => [g.repair, g.compatible?.id, g.original?.id, g.single?.id])).toEqual([
-      ["Batería", "r1", "r2", undefined],
-      ["Conector de carga", undefined, undefined, "r3"],
+  it("puts every quality of the same repair and model together, cheapest quality first", () => {
+    const groups = groupRates([ORIGINAL, COMPATIBLE, CONNECTOR]);
+    expect(groups.map((g) => [g.repair, g.options.map((o) => o.id), g.single?.id])).toEqual([
+      ["Batería", ["r1", "r2"], undefined],
+      ["Conector de carga", [], "r3"],
     ]);
-    expect(choicesFor(groups[0])).toEqual(["both", "compatible", "original"]);
+    expect(choicesFor(groups[0])).toEqual(["all", "compatible", "original"]);
     expect(choicesFor(groups[1])).toEqual([]);
+  });
+
+  it("orders and quotes more qualities than compatible and original", () => {
+    const OLED = row({ id: "r6", quality: "oled_flexible", price: "139.00" });
+    const SP = row({ id: "r7", quality: "service_pack", price: "229.00" });
+    const [screenGroup] = groupRates([SP, COMPATIBLE, OLED]);
+    expect(screenGroup.options.map((o) => o.quality)).toEqual(["compatible", "oled_flexible", "service_pack"]);
+    expect(whatsappText(screenGroup, "all")).toMatch(
+      /55,00\s€ con pieza compatible, 139,00\s€ con pieza oled flexible o 229,00\s€ con pieza original service pack\./,
+    );
+    expect(whatsappText(screenGroup, "oled_flexible")).toMatch(/: batería, 139,00\s€ con pieza oled flexible\./);
   });
 
   it("writes the WhatsApp text with the price asked for, and «hoy» only when the part is in stock", () => {
     const [battery, connector] = groupRates([COMPATIBLE, ORIGINAL, CONNECTOR]);
-    expect(whatsappText(battery, "both")).toMatch(
-      /^Hola, te paso el precio para tu Galaxy A54: batería, 55,00\s€ con pieza compatible o 79,00\s€ con original\. Tiempo estimado: 1 h\. Tenemos la pieza: puede estar hoy\.\nPrecio válido 30 días\.\nKemova$/,
+    expect(whatsappText(battery, "all")).toMatch(
+      /^Hola, te paso el precio para tu Galaxy A54: batería, 55,00\s€ con pieza compatible o 79,00\s€ con pieza original\. Tiempo estimado: 1 h\. Tenemos la pieza: puede estar hoy\.\nPrecio válido 30 días\.\nKemova$/,
     );
     expect(whatsappText(battery, "original")).not.toContain("puede estar hoy");
     expect(whatsappText(battery, "original")).toMatch(/79,00\s€ con pieza original/);
@@ -133,6 +144,19 @@ describe("RatesPage", () => {
     // The screen has no original: it says so and keeps the compatible price.
     expect(within(matrix()).getByRole("button", { name: /^Pantalla iPhone 13: 149,00/ }).textContent).toContain("solo compatible");
     expect(within(matrix()).getAllByLabelText("No se hace").length).toBe(8);
+  });
+
+  it("starts on the cheapest price of each cell, saying how many qualities it has", async () => {
+    await show();
+    expect(screen.getAllByRole("radio").map((r) => r.closest("label")?.textContent)).toEqual(
+      expect.arrayContaining(["Desde", "Compatible", "Original"]),
+    );
+    expect((screen.getByRole("radio", { name: "Desde" }) as HTMLInputElement).checked).toBe(true);
+    expect(within(matrix()).getByRole("button", { name: /^Batería Galaxy A54: 55,00/ }).textContent).toContain("stock 4");
+    fireEvent.click(screen.getByRole("radio", { name: "Original" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Desde" }));
+    filter("pantalla");
+    expect(within(matrix()).getByRole("button", { name: /^Pantalla iPhone 13: 149,00/ }).textContent).not.toContain("calidades");
   });
 
   it("is one section with the list of services: «Matriz» and «Lista», only for partners", async () => {

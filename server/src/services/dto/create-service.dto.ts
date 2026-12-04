@@ -98,7 +98,7 @@ export class CreateServiceDto {
 
   @ValidateIf((_, v) => v !== null && v !== undefined)
   @IsIn(SERVICE_QUALITIES, {
-    message: 'La calidad debe ser compatible u original',
+    message: 'La calidad de la pieza no es válida',
   })
   @ApiProperty({ enum: SERVICE_QUALITIES, required: false, nullable: true })
   quality?: ServiceQuality | null;
