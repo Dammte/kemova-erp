@@ -23,7 +23,7 @@ import {
   NotesBlock,
   PaymentsBlock,
   WorkBlock,
-  headline,
+  EntryDate,
   historyEntries,
   notifiedSinceFinished,
   useOrder,
@@ -158,7 +158,7 @@ function Loaded({ order, payments, notes, notices, onChanged }: LoadedOrder & { 
               : "Orden de otra tienda: puedes editarla, pero los cobros los registra su tienda."}
           </p>
         )}
-        <p className={panel.sub}>{headline(order)}</p>
+        <EntryDate order={order} canEdit={!foreign} onChanged={onChanged} />
         {!readOnly && (
           <OrderActions
             order={order}

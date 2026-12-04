@@ -26,6 +26,7 @@ import { ListOrdersDto } from './dto/list-orders.dto';
 import { BulkStatusDto } from './dto/bulk-status.dto';
 import { OrderListService } from './order-list.service';
 import { WorkshopStatusDto } from './dto/workshop-status.dto';
+import { ReceivedAtDto } from './dto/received-at.dto';
 
 @Controller('service-orders')
 export class ServiceOrderController {
@@ -100,6 +101,16 @@ export class ServiceOrderController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.serviceOrderService.update(id, dto, user);
+  }
+
+  /** When the device came in, to type in orders from earlier days. */
+  @Patch(':id/received-at')
+  setReceivedAt(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ReceivedAtDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.serviceOrderService.setReceivedAt(id, dto.receivedAt, user);
   }
 
   /** The workshop's own status of a partner store's order. */

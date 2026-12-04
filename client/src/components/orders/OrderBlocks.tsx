@@ -162,6 +162,97 @@ export function headline(order: OrderDetail): string {
   return `${days} ${days === 1 ? "día" : "días"} ${what} · ${entry}`;
 }
 
+/** An ISO time as the value of a datetime-local input, in this computer's time. */
+export function toLocalInput(iso: string): string {
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/**
+ * The headline with its entry date, which the order's own store or the
+ * administrator can move back to type in orders from earlier days.
+ */
+export function EntryDate({
+  order,
+  canEdit,
+  onChanged,
+}: {
+  order: OrderDetail;
+  canEdit: boolean;
+  onChanged?: () => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const open = () => {
+    setValue(toLocalInput(order.createdAt));
+    setProblem(null);
+    setEditing(true);
+  };
+  const save = async () => {
+    setSaving(true);
+    setProblem(null);
+    try {
+      const res = await apiFetch(`${API_URL}/service-orders/${order.id}/received-at`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        // The input is this computer's local time; the server gets UTC.
+        body: JSON.stringify({ receivedAt: new Date(value).toISOString() }),
+      });
+      if (!res.ok) setProblem(await errorMessage(res, "No se ha podido cambiar la fecha."));
+      else {
+        setEditing(false);
+        onChanged?.();
+      }
+    } catch {
+      setProblem("No se ha podido cambiar. Comprueba la conexión.");
+    } finally {
+      setSaving(false);
+    }
+  };
+  if (!editing) {
+    return (
+      <p className={styles.sub}>
+        {headline(order)}
+        {canEdit && onChanged && (
+          <>
+            {" "}
+            <Button variant="ghost" size="sm" onClick={open}>
+              Cambiar fecha
+            </Button>
+          </>
+        )}
+      </p>
+    );
+  }
+  return (
+    <div className={styles.sub}>
+      <label>
+        Fecha de entrada{" "}
+        <input
+          type="datetime-local"
+          value={value}
+          max={toLocalInput(new Date().toISOString())}
+          onChange={(e) => setValue(e.target.value)}
+        />
+      </label>{" "}
+      <Button variant="primary" size="sm" loading={saving} disabledReason={value ? undefined : "Elige una fecha."} onClick={() => void save()}>
+        Guardar
+      </Button>{" "}
+      <Button variant="ghost" size="sm" onClick={() => setEditing(false)}>
+        Cancelar
+      </Button>
+      {problem && (
+        <p role="alert" className={styles.error}>
+          {problem}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** Whether the client was sent a notice after the order was finished. */
 export function notifiedSinceFinished(order: OrderDetail, notices: OrderNotice[]): boolean {
   if (!order.finishedAt) return notices.length > 0;

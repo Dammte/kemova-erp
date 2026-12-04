@@ -169,6 +169,30 @@ describe("OrderPage", () => {
     screen.getByText("Taller: Recibido");
   });
 
+  it("the order's own store moves its entry date back, to type in older orders", async () => {
+    authUser = { id: "u1", role: "STORE_ADMIN", storeId: "s1" };
+    writes["PATCH /api/service-orders/o1/received-at"] = new Response("{}");
+    serve({ storeId: "s1" } as Partial<OrderDetail>);
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: "Cambiar fecha" }));
+    const input = screen.getByLabelText("Fecha de entrada") as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "2026-10-27T18:05" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    });
+    const call = fetchMock.mock.calls.find(([u, i]) => u === "/api/service-orders/o1/received-at" && i?.method === "PATCH");
+    expect(JSON.parse((call?.[1] as RequestInit).body as string)).toEqual({
+      receivedAt: new Date("2026-10-27T18:05").toISOString(),
+    });
+    cleanup();
+
+    // Another store's order, even granted, keeps its date.
+    authUser = { id: "u2", role: "STORE_ADMIN", storeId: "s2", grants: [{ storeId: "s1", canEdit: true }] };
+    serve({ storeId: "s1" } as Partial<OrderDetail>);
+    await open();
+    expect(screen.queryByRole("button", { name: "Cambiar fecha" })).toBeNull();
+  });
+
   it("an order granted by another store: «Ver» is read only, «Ver y editar» edits but does not charge", async () => {
     authUser = { id: "u2", role: "STORE_ADMIN", storeId: "s2", grants: [{ storeId: "s1", canEdit: false }] };
     serve({ storeId: "s1" } as Partial<OrderDetail>);
