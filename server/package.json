@@ -26,6 +26,8 @@
     "migration:show:prod": "typeorm migration:show -d dist/data-source.js",
     "user:create-super-admin": "ts-node -r tsconfig-paths/register src/scripts/create-super-admin.ts",
     "user:create-super-admin:prod": "node dist/scripts/create-super-admin.js",
+    "supplier:catalog": "ts-node -r tsconfig-paths/register src/scripts/supplier-catalog.ts",
+    "supplier:catalog:prod": "node dist/scripts/supplier-catalog.js",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
