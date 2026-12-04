@@ -24,12 +24,29 @@ import { ServiceOrder } from '../../service-order/entities/service-order.entity'
 import { Model } from '../../models/entities/model.entity';
 import { Inventory } from '../../inventory/entities/inventory.entity';
 
-/** Part quality of a price list entry (design 2.3). */
-export const SERVICE_QUALITIES = ['compatible', 'original'] as const;
+/**
+ * Part quality of a price list entry, from the cheapest to the best (tarifas
+ * 2026-12-04). «compatible» is the economic aftermarket part (LCD/Incell on
+ * OLED phones); «compatible_premium» a better aftermarket one (hard OLED, a
+ * premium battery); «oled_flexible» a soft OLED; «remanufacturada» an original
+ * panel with new glass; «original» a genuine part (often pulled); and
+ * «service_pack» a new genuine part from the maker's channel.
+ */
+export const SERVICE_QUALITIES = [
+  'compatible',
+  'compatible_premium',
+  'oled_flexible',
+  'remanufacturada',
+  'original',
+  'service_pack',
+] as const;
 export type ServiceQuality = (typeof SERVICE_QUALITIES)[number];
 
+/** The CHECK every table with a quality column uses. */
+export const QUALITY_CHECK = SERVICE_QUALITIES.map((q) => `'${q}'`).join(', ');
+
 @Entity('services')
-@Check('CHK_services_quality', `"quality" IN ('compatible', 'original')`)
+@Check('CHK_services_quality', `"quality" IN (${QUALITY_CHECK})`)
 export class Service {
   @PrimaryGeneratedColumn('uuid')
   @ApiProperty({

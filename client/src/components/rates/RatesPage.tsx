@@ -8,11 +8,13 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { API_URL, apiFetch } from "@/lib/api";
 import { formatEur } from "@/lib/format";
 import { formatMoneyInput, parseMoney } from "@/lib/money";
+import { QUALITY_LABEL } from "@/lib/qualities";
 import {
   buildMatrix,
   cellRate,
   choicesFor,
   pushRecent,
+  qualitiesIn,
   readRecent,
   whatsappText,
   type Choice,
@@ -26,7 +28,7 @@ import { PricingRulePanel } from "./PricingRulePanel";
 import { marginText } from "./pricing";
 import styles from "./Rates.module.css";
 
-const CHOICE_LABEL: Record<Choice, string> = { both: "Ambas", compatible: "Compatible", original: "Original" };
+const choiceLabel = (c: Choice) => (c === "all" ? "Todas" : QUALITY_LABEL[c]);
 
 function Stock({ row }: { row: RateRow }) {
   if (!row.stock) return null;
@@ -52,16 +54,16 @@ function Price({ row, onEdit }: { row: RateRow | null; onEdit?: (id: string) => 
   );
 }
 
-/** The rate an intake starts with: the quoted one, or the compatible when both are quoted. */
+/** The rate an intake starts with: the quoted one, or the cheapest when all are quoted. */
 function intakeRate(g: RateGroup, choice: Choice): RateRow | null {
-  if (choice === "original") return g.original;
-  return g.single ?? g.compatible ?? g.original;
+  if (choice !== "all") return g.options.find((r) => r.quality === choice) ?? null;
+  return g.single ?? g.options[0] ?? null;
 }
 
 /** The text for the customer, with the price to quote and a copy button. */
 function WhatsApp({ group }: { group: RateGroup }) {
   const choices = choicesFor(group);
-  const [choice, setChoice] = useState<Choice>(choices[0] ?? "compatible");
+  const [choice, setChoice] = useState<Choice>(choices[0] ?? "all");
   const [copied, setCopied] = useState(false);
   const text = whatsappText(group, choice);
   const start = intakeRate(group, choice);
@@ -90,7 +92,7 @@ function WhatsApp({ group }: { group: RateGroup }) {
                   setCopied(false);
                 }}
               />
-              {CHOICE_LABEL[c]}
+              {choiceLabel(c)}
             </label>
           ))}
         </div>
@@ -117,11 +119,6 @@ function WhatsApp({ group }: { group: RateGroup }) {
     </div>
   );
 }
-
-const QUALITIES: [Quality, string][] = [
-  ["compatible", "Compatible"],
-  ["original", "Original"],
-];
 
 type CellState = "idle" | "saving" | "bad" | "failed";
 
@@ -212,27 +209,21 @@ function RateCard({
             </dd>
           </div>
         ) : (
-          <>
-            <div>
-              <dt>Compatible</dt>
+          g.options.map((r) => (
+            <div key={r.id}>
+              <dt>{r.quality ? QUALITY_LABEL[r.quality] : "Precio"}</dt>
               <dd>
-                <Price row={g.compatible} onEdit={onEdit} />
+                <Price row={r} onEdit={onEdit} />
               </dd>
             </div>
-            <div>
-              <dt>Original</dt>
-              <dd>
-                <Price row={g.original} onEdit={onEdit} />
-              </dd>
-            </div>
-          </>
+          ))
         )}
         <div>
           <dt>Tiempo</dt>
           <dd>{g.estimatedTime ?? "—"}</dd>
         </div>
       </dl>
-      {editing && [g.single, g.compatible, g.original].some((r) => r?.id === editing) ? (
+      {editing && [g.single, ...g.options].some((r) => r?.id === editing) ? (
         <RateEditor id={editing} onCancel={() => onEditDone(false)} onSaved={() => onEditDone(true)} />
       ) : (
         <WhatsApp key={g.key} group={g} />
@@ -248,7 +239,7 @@ function RateCard({
  */
 export function RatesPage() {
   const [filter, setFilter] = useState("");
-  const [quality, setQuality] = useState<Quality>("compatible");
+  const [quality, setQuality] = useState<Quality>("desde");
   const [rows, setRows] = useState<RateRow[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
@@ -280,6 +271,10 @@ export function RatesPage() {
   }, [reload]);
 
   const matrix = buildMatrix(rows ?? [], filter);
+  const shown: [Quality, string][] = [
+    ["desde", "Desde"],
+    ...qualitiesIn(rows ?? []).map((q) => [q, QUALITY_LABEL[q]] as [Quality, string]),
+  ];
   const cellKey = (rowKey: string, repair: string) => `${rowKey}|${repair}`;
   const pickedGroup = picked
     ? matrix.rows.flatMap((r) => Object.entries(r.cells).map(([repair, g]) => [cellKey(r.key, repair), g] as const))
@@ -329,7 +324,7 @@ export function RatesPage() {
           />
         </div>
         <div className={styles.segmented} role="radiogroup" aria-label="Calidad de la pieza">
-          {QUALITIES.map(([q, label]) => (
+          {shown.map(([q, label]) => (
             <label key={q} className={styles.segment}>
               <input type="radio" name="quality" checked={quality === q} onChange={() => setQuality(q)} />
               {label}
@@ -438,8 +433,10 @@ export function RatesPage() {
                               <span className={stock.units > 0 ? styles.stock : styles.out}>
                                 {stock.units > 0 ? `stock ${stock.units}` : "sin stock"}
                               </span>
-                            ) : fallback ? (
-                              <span className={styles.muted}>solo {rate?.quality}</span>
+                            ) : fallback && rate?.quality ? (
+                              <span className={styles.muted}>solo {QUALITY_LABEL[rate.quality].toLowerCase()}</span>
+                            ) : quality === "desde" && g.options.length > 1 ? (
+                              <span className={styles.muted}>{g.options.length} calidades</span>
                             ) : null}
                             {rate?.margin?.low && !fallback && <span className={styles.low}>margen bajo</span>}
                           </button>

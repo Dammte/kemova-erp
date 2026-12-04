@@ -220,7 +220,18 @@ describe('Price list (tarifas)', () => {
       quality: 'premium',
     });
     expect(bad.status).toBe(400);
-    expect(JSON.stringify(bad.body.message)).toContain('compatible u original');
+    expect(JSON.stringify(bad.body.message)).toContain(
+      'La calidad de la pieza no es válida',
+    );
+    // The finer qualities of a part are accepted (tarifas 2026-12-04).
+    const oled = await send('post', sa, '/api/services', {
+      name: 'Pantalla OLED',
+      description: '',
+      price: 139,
+      quality: 'oled_flexible',
+    });
+    expect(oled.status).toBe(201);
+    expect(oled.body).toMatchObject({ quality: 'oled_flexible' });
     expect(
       (await send('post', store, '/api/services', { name: 'X', price: 1 }))
         .status,

@@ -46,7 +46,7 @@ export class QuoteLineDto {
   @IsOptional()
   @ValidateIf(isSet)
   @IsIn(SERVICE_QUALITIES, {
-    message: 'La calidad debe ser compatible u original',
+    message: 'La calidad de la pieza no es válida',
   })
   quality?: ServiceQuality | null;
 

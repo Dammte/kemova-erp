@@ -1,4 +1,5 @@
 import { formatEur } from "@/lib/format";
+import { qualityLabel, qualityRank, type PartQuality } from "@/lib/qualities";
 
 /** GET /api/services/rates: one price list entry. */
 export interface RateRow {
@@ -9,7 +10,7 @@ export interface RateRow {
   /** A hypothetical price nobody has set yet («Orientativo»). */
   estimated?: boolean;
   estimatedTime: string | null;
-  quality: "compatible" | "original" | null;
+  quality: PartQuality | null;
   model: { id: string; name: string; brand: string | null } | null;
   /** Only for partners; null when hidden or no part is linked. */
   stock: { units: number; low: boolean } | null;
@@ -17,46 +18,52 @@ export interface RateRow {
   margin?: { amount: number; pct: number; low: boolean } | null;
 }
 
-/** One repair for one model, with its compatible and original prices. */
+/** One repair for one model, with a price for each part quality offered. */
 export interface RateGroup {
   key: string;
   /** "Cambio de pantalla"; the category, or the service name when there is none. */
   repair: string;
   model: RateRow["model"];
-  compatible: RateRow | null;
-  original: RateRow | null;
+  /** The rates with a quality, from the cheapest quality to the best. */
+  options: RateRow[];
   /** A rate with no quality (a check-up, a cleaning). */
   single: RateRow | null;
   estimatedTime: string | null;
 }
 
-/** Design 2.3: rows of the same model and repair go together, compatible beside original. */
+/** The rate of one quality in a group. */
+export const optionOf = (g: RateGroup, q: PartQuality): RateRow | null =>
+  g.options.find((r) => r.quality === q) ?? null;
+
+/** Design 2.3: rows of the same model and repair go together, one per quality. */
 export function groupRates(rows: RateRow[]): RateGroup[] {
   const groups = new Map<string, RateGroup>();
   for (const r of rows) {
     const repair = r.category?.trim() || r.name;
     const key = `${r.model?.id ?? "-"}|${repair.toLowerCase()}`;
     const g =
-      groups.get(key) ??
-      ({ key, repair, model: r.model, compatible: null, original: null, single: null, estimatedTime: null } as RateGroup);
-    const slot = r.quality ?? "single";
-    if (!g[slot]) g[slot] = r;
+      groups.get(key) ?? ({ key, repair, model: r.model, options: [], single: null, estimatedTime: null } as RateGroup);
+    if (!r.quality) g.single ??= r;
+    else if (!g.options.some((o) => o.quality === r.quality)) g.options.push(r);
     g.estimatedTime ??= r.estimatedTime;
     groups.set(key, g);
   }
+  for (const g of groups.values()) g.options.sort((a, b) => qualityRank(a.quality) - qualityRank(b.quality));
   return [...groups.values()];
 }
 
-/** Which price the WhatsApp text quotes. */
-export type Choice = "both" | "compatible" | "original";
+/** Which price the WhatsApp text quotes: every quality, or one. */
+export type Choice = "all" | PartQuality;
 
-/** What a group can offer: "both" only when it has both qualities. */
+/** What a group can offer: "all" only when it has more than one quality. */
 export function choicesFor(g: RateGroup): Choice[] {
-  if (g.compatible && g.original) return ["both", "compatible", "original"];
-  if (g.compatible) return ["compatible"];
-  if (g.original) return ["original"];
-  return [];
+  const one = g.options.map((r) => r.quality as PartQuality);
+  return one.length > 1 ? ["all", ...one] : one;
 }
+
+/** «89 €, 139 € o 229 €» style list: «a, b o c». */
+const orList = (items: string[]) =>
+  items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} o ${items[items.length - 1]}`;
 
 const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 const money = (r: RateRow) => formatEur(Number(r.price));
@@ -75,16 +82,13 @@ export function whatsappText(g: RateGroup, choice: Choice, validDays = 30): stri
   const intro = g.model ? `Hola, te paso el precio para tu ${g.model.name}` : "Hola, te paso el precio";
   let price: string;
   let quoted: (RateRow | null)[];
-  if (choice === "both" && g.compatible && g.original) {
-    price = `${money(g.compatible)} con pieza compatible o ${money(g.original)} con original`;
-    quoted = [g.compatible, g.original];
+  const withPart = (r: RateRow) => `${money(r)}${r.quality ? ` con pieza ${qualityLabel(r.quality).toLowerCase()}` : ""}`;
+  if (choice === "all" && g.options.length > 1) {
+    price = orList(g.options.map(withPart));
+    quoted = g.options;
   } else {
-    const r =
-      (choice === "original" ? g.original : choice === "compatible" ? g.compatible : null) ??
-      g.single ??
-      g.compatible ??
-      g.original;
-    price = r ? `${money(r)}${r.quality ? ` con pieza ${r.quality}` : ""}` : "";
+    const r = (choice !== "all" ? optionOf(g, choice) : null) ?? g.single ?? g.options[0] ?? null;
+    price = r ? withPart(r) : "";
     quoted = [r];
   }
   const lines = [
@@ -127,8 +131,8 @@ export const fold = (s: string) =>
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase();
 
-/** The quality the matrix shows; a cell without it shows what there is. */
-export type Quality = "compatible" | "original";
+/** The quality the matrix shows: the cheapest («desde») or one; a cell without it shows what there is. */
+export type Quality = "desde" | PartQuality;
 
 /** One model (or the general rates) across the repairs. */
 export interface MatrixRow {
@@ -177,7 +181,14 @@ export function buildMatrix(rows: RateRow[], filter: string): Matrix {
 /** The rate a cell shows for the quality chosen, and whether it fell back. */
 export function cellRate(g: RateGroup, quality: Quality): { rate: RateRow | null; fallback: boolean } {
   if (g.single) return { rate: g.single, fallback: false };
-  const wanted = quality === "original" ? g.original : g.compatible;
+  if (quality === "desde") return { rate: g.options[0] ?? null, fallback: false };
+  const wanted = optionOf(g, quality);
   if (wanted) return { rate: wanted, fallback: false };
-  return { rate: g.compatible ?? g.original, fallback: true };
+  return { rate: g.options[0] ?? null, fallback: true };
+}
+
+/** The qualities that some rate has, cheapest first, for the matrix selector. */
+export function qualitiesIn(rows: RateRow[]): PartQuality[] {
+  const found = new Set(rows.map((r) => r.quality).filter((q): q is PartQuality => Boolean(q)));
+  return [...found].sort((a, b) => qualityRank(a) - qualityRank(b));
 }

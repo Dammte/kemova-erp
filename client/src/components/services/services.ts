@@ -1,6 +1,8 @@
 /** Design 3.5 «Servicios»: the catalog of what is charged, and its form. */
 
-export type Quality = "compatible" | "original" | null;
+import { qualityLabel, type PartQuality } from "@/lib/qualities";
+
+export type Quality = PartQuality | null;
 
 /** GET /api/services/catalog. */
 export interface CatalogRow {
@@ -21,15 +23,10 @@ export interface CatalogRow {
   part: { id: string; sku: string; name: string } | null;
 }
 
-export const QUALITY_LABEL: Record<"compatible" | "original", string> = {
-  compatible: "Compatible",
-  original: "Original",
-};
-
 /** «iPhone 12 · Compatible», «iPhone 12» or «Todos los modelos». */
 export function modelLabel(r: Pick<CatalogRow, "model" | "quality">): string {
   const model = r.model?.name ?? "Todos los modelos";
-  return r.quality ? `${model} · ${QUALITY_LABEL[r.quality]}` : model;
+  return r.quality ? `${model} · ${qualityLabel(r.quality)}` : model;
 }
 
 /** What «Añadir servicios básicos» did. */

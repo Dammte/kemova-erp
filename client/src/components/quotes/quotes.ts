@@ -2,7 +2,9 @@
 
 export type QuoteStatus = "draft" | "sent" | "accepted" | "rejected" | "expired";
 export type QuoteTab = "all" | QuoteStatus;
-export type Quality = "compatible" | "original";
+import { QUALITY_LABEL as LABELS, type PartQuality } from "@/lib/qualities";
+
+export type Quality = PartQuality;
 
 export interface QuoteRow {
   id: string;
@@ -83,7 +85,7 @@ export const QUOTE_TABS: { tab: QuoteTab; label: string }[] = [
   { tab: "expired", label: "Caducado" },
 ];
 
-export const QUALITY_LABEL: Record<Quality, string> = { compatible: "Compatible", original: "Original" };
+export const QUALITY_LABEL: Record<Quality, string> = LABELS;
 
 /** "2026-11-27" as "27/11/2026". */
 export function formatDay(date: string): string {

@@ -7,6 +7,7 @@ import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import { formatEur } from "@/lib/format";
 import { FAULT_LABEL } from "@/components/orders/orderListModel";
 import type { OrderDetail } from "@/components/orders/orderDetail";
+import { QUALITIES } from "@/lib/qualities";
 import { linesTotal, QUALITY_LABEL, type Quality, type QuoteDetail } from "./quotes";
 import { QuoteClient, type QuoteClientValue } from "./QuoteClient";
 import styles from "./Quotes.module.css";
@@ -271,8 +272,11 @@ export function QuoteForm({
                 onChange={(e) => change(l.key, { quality: (e.target.value || null) as Quality | null })}
               >
                 <option value="">—</option>
-                <option value="compatible">Compatible</option>
-                <option value="original">Original</option>
+                {QUALITIES.map((q) => (
+                  <option key={q} value={q}>
+                    {QUALITY_LABEL[q]}
+                  </option>
+                ))}
               </select>
             </label>
             <MoneyInput label={`Importe ${i + 1}`} value={l.unitPrice} onChange={(v) => change(l.key, { unitPrice: v })} />

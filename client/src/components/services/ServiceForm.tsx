@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 import { Button, MoneyInput, TextField } from "@/components/ui";
 import { modelOptions } from "@/components/rates/RateEditor";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
+import { QUALITIES, QUALITY_LABEL } from "@/lib/qualities";
 import {
   emptyService,
   serviceBody,
@@ -22,10 +23,9 @@ interface Option {
   label: string;
 }
 
-const QUALITIES: [Quality, string][] = [
+const QUALITY_CHOICES: [Quality, string][] = [
   [null, "Sin calidad"],
-  ["compatible", "Compatible"],
-  ["original", "Original"],
+  ...QUALITIES.map((q) => [q, QUALITY_LABEL[q]] as [Quality, string]),
 ];
 
 async function getJson<T>(url: string): Promise<T> {
@@ -202,7 +202,7 @@ export function ServiceForm({ id, categories, onSaved, onCancel }: Props) {
         <fieldset className={styles.qualities}>
           <legend className={styles.fieldLabel}>Calidad de la pieza</legend>
           <div className={styles.choices}>
-            {QUALITIES.map(([q, text]) => (
+            {QUALITY_CHOICES.map(([q, text]) => (
               <label key={text} className={styles.choice}>
                 <input type="radio" name={`${uid}-quality`} checked={draft.quality === q} onChange={() => set("quality", q)} />
                 {text}
