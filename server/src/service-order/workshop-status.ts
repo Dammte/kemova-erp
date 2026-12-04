@@ -60,3 +60,35 @@ export function workshopStatusProblem(
     return 'El equipo aún no ha llegado al taller.';
   return null;
 }
+
+/** Where a device goes when it changes hands without a shipment. */
+export type Handover = 'workshop' | 'store';
+
+/**
+ * A partner store near the workshop brings its devices by hand, one by one:
+ * the workshop marks them received and, once done, handed back. Returns the new
+ * location, or why it cannot be done.
+ */
+export function handoverMove(
+  location: OrderLocation | null | undefined,
+  status: ServiceStatus,
+  to: Handover,
+): { location: OrderLocation } | { problem: string } {
+  if (!location) return { problem: 'Es una orden del taller: no viaja.' };
+  if (status === ServiceStatus.CANCELADO || status === ServiceStatus.ENTREGADO)
+    return { problem: 'La orden ya está cerrada.' };
+  if (to === 'workshop') {
+    if (location === OrderLocation.AT_STORE)
+      return { location: OrderLocation.AT_WORKSHOP };
+    if (location === OrderLocation.TO_WORKSHOP)
+      return { problem: 'Viene en un envío: recíbelo desde Envíos.' };
+    return {
+      problem: 'El equipo ya está en el taller o ha vuelto a la tienda.',
+    };
+  }
+  if (location === OrderLocation.AT_WORKSHOP)
+    return { location: OrderLocation.READY_AT_STORE };
+  if (location === OrderLocation.TO_STORE)
+    return { problem: 'Va en un envío: la tienda lo recibe desde Envíos.' };
+  return { problem: 'El equipo no está en el taller.' };
+}
