@@ -48,6 +48,17 @@ export class SupplierSite {
     return readHistory(page.html, page.url, this.config.history);
   }
 
+  /** Any page of the shop, by its path (a GET), while the session is open. */
+  async page(path: string): Promise<{ url: string; html: string }> {
+    const page = await this.session.get(path);
+    if (isLoginPage(page.html, this.config.login.passwordField)) {
+      throw new SupplierWebError(
+        'La sesión en la web del proveedor se ha cerrado. Vuelve a intentarlo.',
+      );
+    }
+    return page;
+  }
+
   /** The shop's search for a reference: a GET, like any page. Exact matches first. */
   async search(ref: string): Promise<WebProduct[]> {
     const path = this.config.detail.productSearchPath;
