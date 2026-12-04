@@ -9,7 +9,14 @@ import {
   ParseUUIDPipe,
   Query,
   Put,
+  Header,
+  HttpCode,
+  UseInterceptors,
+  UploadedFile,
+  BadRequestException,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { memoryStorage } from 'multer';
 import { ServicesService } from './services.service';
 import { CreateServiceDto } from './dto/create-service.dto';
 import { UpdateServiceDto } from './dto/update-service.dto';
@@ -26,6 +33,8 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { AuthUser } from '../auth/auth.types';
 import { UserRole } from '../users/entities/user.entity';
+
+const MAX_CSV_BYTES = 5 * 1024 * 1024;
 
 @ApiTags('services')
 @Controller('services')
@@ -161,6 +170,39 @@ export class ServicesController {
   @ApiOperation({ summary: 'Añadir los servicios básicos que faltan' })
   addDefaults() {
     return this.servicesService.addDefaults();
+  }
+
+  /** «Exportar tarifas»: a copy of the price list, also before an import. */
+  @Get('export')
+  @Roles(UserRole.SUPER_ADMIN)
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  @Header('Content-Disposition', 'attachment; filename="tarifas-kemova.csv"')
+  exportRates() {
+    return this.servicesService.exportRates();
+  }
+
+  /** «Importar tarifas»: without ?apply=true it only says what would change. */
+  @Post('import')
+  @Roles(UserRole.SUPER_ADMIN)
+  @HttpCode(200)
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: memoryStorage(),
+      limits: { fileSize: MAX_CSV_BYTES, files: 1, fields: 2 },
+    }),
+  )
+  importRates(
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @Query('apply') apply?: string,
+  ) {
+    if (!file?.buffer?.length) {
+      throw new BadRequestException('Elige el archivo CSV de tarifas');
+    }
+    const text = file.buffer.toString('utf8');
+    if (text.includes('\u0000')) {
+      throw new BadRequestException('El archivo debe ser un CSV de texto');
+    }
+    return this.servicesService.importRates(text, apply === 'true');
   }
 
   @Get(':id')

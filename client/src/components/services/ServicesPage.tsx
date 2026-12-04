@@ -9,6 +9,7 @@ import { API_URL, apiFetch } from "@/lib/api";
 import { formatEur } from "@/lib/format";
 import { RatesTabs } from "@/components/rates/RatesTabs";
 import { ServiceForm } from "./ServiceForm";
+import { RateImport } from "./RateImport";
 import { categoryCounts, defaultsAddedText, estimatesAddedText, filterCatalog, modelLabel, type CatalogRow } from "./services";
 import styles from "./Services.module.css";
 
@@ -144,6 +145,7 @@ function Services() {
           </Button>
         </header>
         <RatesTabs current="lista" />
+        <RateImport onImported={() => setAttempt((n) => n + 1)} />
         {defaults && defaults.missing > 0 && (
           <p className={styles.defaults}>
             <span>

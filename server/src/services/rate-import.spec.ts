@@ -1,0 +1,158 @@
+import {
+  parseEuros,
+  parseQuality,
+  parseRates,
+  planImport,
+  ratesCsv,
+  splitLine,
+  type ExistingRate,
+} from './rate-import';
+
+const HEADER =
+  'marca;modelo;tipo;reparacion;calidad;precio;minutos;tiempo;nota';
+
+describe('rate import', () => {
+  it('reads Spanish money, qualities by key or by name, and quoted cells', () => {
+    expect(parseEuros('149')).toBe(149);
+    expect(parseEuros('1.149,50 €')).toBe(1149.5);
+    expect(parseEuros('89.9')).toBe(89.9);
+    expect(parseEuros('ochenta')).toBeNull();
+    expect(parseQuality('OLED flexible')).toBe('oled_flexible');
+    expect(parseQuality('service_pack')).toBe('service_pack');
+    expect(parseQuality('Original Service Pack')).toBe('service_pack');
+    expect(parseQuality('')).toBeNull();
+    expect(parseQuality('china')).toBeUndefined();
+    expect(splitLine('a;"b;c";"d ""e"""')).toEqual(['a', 'b;c', 'd "e"']);
+  });
+
+  it('says which lines cannot be loaded and why', () => {
+    const { lines, problems } = parseRates(
+      [
+        `\uFEFF${HEADER}`,
+        'Apple;iPhone 13;movil;Pantalla;Compatible;89;45;1 h;Incell PT2024',
+        'Apple;iPhone 13;movil;Pantalla;china;89;;;',
+        'Apple;;movil;Batería;;59;;;',
+        'Apple;iPhone 13;movil;Batería;;0;;;',
+        'Apple;iPad 9;reloj;Pantalla;;99;;;',
+        '',
+      ].join('\r\n'),
+    );
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({
+      line: 2,
+      category: 'Pantalla',
+      quality: 'compatible',
+      price: 89,
+      labourMinutes: 45,
+      note: 'Incell PT2024',
+    });
+    expect(problems.map((p) => p.line)).toEqual([3, 4, 5, 6]);
+    expect(parseRates('modelo;precio\nx;1').problems[0].message).toMatch(
+      /Faltan columnas: marca, reparacion/,
+    );
+  });
+
+  const rate = (over: Partial<ExistingRate>): ExistingRate => ({
+    id: 'r',
+    modelId: 'm13',
+    category: 'Pantalla',
+    quality: 'compatible',
+    price: 99,
+    labourMinutes: 45,
+    estimatedTime: null,
+    description: null,
+    estimatedPrice: true,
+    available: true,
+    ...over,
+  });
+
+  it('updates, creates and hides estimated rates, but never touches hand-set ones the file does not name', () => {
+    const { lines } = parseRates(
+      [
+        HEADER,
+        'Apple;iPhone 13;movil;Pantalla;Compatible;89;;;',
+        'Apple;iPhone 13;movil;Pantalla;OLED flexible;139;;;',
+        'Apple;iPhone 13;movil;Batería;Compatible;59;;;',
+        'Apple;iPhone 13;movil;Batería;Original;99;;;',
+        'Apple;iPhone 17e;movil;Pantalla;Compatible;149;;;',
+        'Nothing;Phone (2a);movil;Pantalla;;119;;;',
+        'Apple;iPhone 13;movil;Pantalla;compatible;90;;;',
+      ].join('\n'),
+    );
+    const plan = planImport(
+      lines,
+      [{ id: 'b1', name: 'Apple' }],
+      [{ id: 'm13', brandId: 'b1', name: 'iPhone 13' }],
+      [
+        rate({ id: 'screen' }),
+        rate({
+          id: 'screen-hand',
+          quality: 'original',
+          estimatedPrice: false,
+          price: 229,
+        }),
+        rate({ id: 'battery', category: 'Batería', quality: null, price: 69 }),
+        rate({ id: 'camera', category: 'Cámara trasera', quality: null }),
+      ],
+    );
+    expect(plan.newBrands).toEqual(['Nothing']);
+    expect(plan.newModels.map((m) => m.name)).toEqual([
+      'iPhone 17e',
+      'Phone (2a)',
+    ]);
+    // The estimated battery without quality becomes the compatible one.
+    expect(plan.update.map((u) => [u.id, u.line.price])).toEqual([
+      ['screen', 89],
+      ['battery', 59],
+    ]);
+    expect(plan.create.map((l) => l.line)).toEqual([3, 5, 6, 7]);
+    // The hand-set original screen is kept; the camera is not in the file.
+    expect(plan.kept).toBe(1);
+    expect(plan.hide).toEqual([]);
+    expect(plan.problems).toEqual([
+      { line: 8, message: expect.stringMatching(/^Repetida/) },
+    ]);
+    expect(plan.changes[0]).toMatchObject({ line: 2, from: 99, to: 89 });
+  });
+
+  it('hides the estimated rates of a repair the file prices with other qualities', () => {
+    const { lines } = parseRates(
+      [HEADER, 'Apple;iPhone 13;movil;Pantalla;OLED flexible;139;;;'].join(
+        '\n',
+      ),
+    );
+    const plan = planImport(
+      lines,
+      [{ id: 'b1', name: 'Apple' }],
+      [{ id: 'm13', brandId: 'b1', name: 'iPhone 13' }],
+      [rate({ id: 'screen' })],
+    );
+    expect(plan.create).toHaveLength(1);
+    expect(plan.hide).toEqual(['screen']);
+  });
+
+  it('exports the same columns it imports, ready for Excel', () => {
+    const csv = ratesCsv([
+      {
+        brand: 'Apple',
+        model: 'iPhone 13',
+        deviceType: 'movil',
+        category: 'Pantalla',
+        quality: 'oled_flexible',
+        price: 139,
+        labourMinutes: 45,
+        estimatedTime: '1 h',
+        description: 'PT3108; coste 37,15',
+        estimated: true,
+      },
+    ]);
+    expect(csv.startsWith(`\uFEFF${HEADER};orientativo\n`)).toBe(true);
+    expect(csv).toContain(
+      'Apple;iPhone 13;movil;Pantalla;oled_flexible;139,00;45;1 h;"PT3108; coste 37,15";sí',
+    );
+    expect(parseRates(csv).lines[0]).toMatchObject({
+      price: 139,
+      quality: 'oled_flexible',
+    });
+  });
+});
