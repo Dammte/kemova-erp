@@ -22,6 +22,7 @@ export enum CommissionType {
  */
 export enum BillingPeriod {
   MONTHLY = 'monthly',
+  WEEKLY = 'weekly',
   PER_ORDER = 'per_order',
 }
 
@@ -48,7 +49,7 @@ export const MIN_WARRANTY_DAYS = 90;
 )
 @Check(
   'CHK_stores_billing_period',
-  `"billingPeriod" IN ('monthly', 'per_order')`,
+  `"billingPeriod" IN ('monthly', 'weekly', 'per_order')`,
 )
 export class Store {
   @PrimaryGeneratedColumn('uuid')

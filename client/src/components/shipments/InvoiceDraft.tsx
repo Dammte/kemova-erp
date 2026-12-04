@@ -38,12 +38,8 @@ export function InvoiceDraft({ data, period, legalName, taxId }: Props) {
       </p>
       {drafts.map((d) => (
         <div key={d.lines[0].orderId} className={styles.tableWrap}>
-          <table
-            className={styles.table}
-            aria-label={
-              many ? `Factura de ${d.lines[0].orderCode}` : "Factura del mes"
-            }
-          >
+          {many && <p className={styles.sub}>{d.title}</p>}
+          <table className={styles.table} aria-label={d.title}>
             <thead>
               <tr>
                 <th scope="col">Concepto</th>

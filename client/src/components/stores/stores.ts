@@ -3,10 +3,11 @@ import { formatEur } from "@/lib/format";
 
 export type CommissionType = "percent" | "fixed";
 /** How often Kemova invoices a partner store. */
-export type BillingPeriod = "monthly" | "per_order";
+export type BillingPeriod = "monthly" | "weekly" | "per_order";
 
 export const BILLING_LABEL: Record<BillingPeriod, string> = {
   monthly: "Una factura al mes",
+  weekly: "Una factura a la semana (de lunes a domingo)",
   per_order: "Una factura por orden entregada",
 };
 
