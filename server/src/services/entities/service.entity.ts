@@ -126,6 +126,10 @@ export class Service {
   })
   inventory?: Inventory | null;
 
+  /** Created with a hypothetical price («Orientativo») until the owner sets it. */
+  @Column({ default: false })
+  estimatedPrice: boolean;
+
   /** Bench time of the repair, for the suggested price («Coste y margen»). */
   @Column({ type: 'int', nullable: true })
   labourMinutes: number | null;

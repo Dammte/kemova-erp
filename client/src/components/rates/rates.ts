@@ -6,6 +6,8 @@ export interface RateRow {
   name: string;
   category: string | null;
   price: string;
+  /** A hypothetical price nobody has set yet («Orientativo»). */
+  estimated?: boolean;
   estimatedTime: string | null;
   quality: "compatible" | "original" | null;
   model: { id: string; name: string; brand: string | null } | null;

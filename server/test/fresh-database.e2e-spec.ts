@@ -87,6 +87,7 @@ describe('Migrations on an empty database', () => {
       'PartOrderPurchased1766700000000',
       'StoreBillingPeriod1766800000000',
       'StoreBillingWeekly1766900000000',
+      'EstimatedRates1767000000000',
     ]);
   });
 

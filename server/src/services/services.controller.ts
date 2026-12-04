@@ -135,6 +135,19 @@ export class ServicesController {
   }
 
   /** How many of the usual repairs have no general service yet. */
+  /** How many estimated rates «Añadir tarifas orientativas» would create. */
+  @Get('estimates')
+  @Roles(UserRole.SUPER_ADMIN)
+  estimatesStatus() {
+    return this.servicesService.estimatesStatus();
+  }
+
+  @Post('estimates')
+  @Roles(UserRole.SUPER_ADMIN)
+  addEstimates() {
+    return this.servicesService.addEstimates();
+  }
+
   @Get('defaults')
   @Roles(UserRole.SUPER_ADMIN)
   @ApiOperation({ summary: 'Servicios básicos que faltan' })

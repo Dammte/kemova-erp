@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { ServicesPage } from "./ServicesPage";
 import { ServiceForm } from "./ServiceForm";
-import { categoryCounts, defaultsAddedText, filterCatalog, modelLabel, serviceBody, serviceDraftFrom, type CatalogRow, type ServiceData } from "./services";
+import { categoryCounts, defaultsAddedText, estimatesAddedText, filterCatalog, modelLabel, serviceBody, serviceDraftFrom, type CatalogRow, type ServiceData } from "./services";
 
 let params = new URLSearchParams();
 const replace = vi.fn((url: string) => {
@@ -106,6 +106,18 @@ describe("catalog logic", () => {
   });
 });
 
+describe("only estimated rates", () => {
+  it("keeps the rates whose price nobody has set yet", () => {
+    const rows = [
+      { id: "a", name: "Pantalla", estimated: true },
+      { id: "b", name: "Batería", estimated: false },
+      { id: "c", name: "Conector" },
+    ] as CatalogRow[];
+    const shown = filterCatalog(rows, { q: "", category: null, hideUnavailable: false, onlyEstimated: true });
+    expect(shown.map((r) => r.id)).toEqual(["a"]);
+  });
+});
+
 describe("ServicesPage", () => {
   it("lists the catalog with withdrawn services marked, and filters in the address", async () => {
     render(<ServicesPage />);
@@ -149,6 +161,37 @@ describe("ServicesPage", () => {
     );
     expect(screen.queryByRole("button", { name: "Añadir servicios básicos" })).toBeNull();
     expect(defaultsAddedText(0)).toBe("Ya estaban todos.");
+  });
+
+  it("adds estimated rates while some models lack them, marked «Orientativo»", async () => {
+    let missing = 2540;
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === "/api/services/estimates" && init?.method === "POST") {
+        const created = missing;
+        missing = 0;
+        return json({ created }, 201);
+      }
+      if (url === "/api/services/estimates") return json({ missing });
+      if (url === "/api/services/catalog" && missing === 0) {
+        const rows = (await (await base(url, init)).json()) as CatalogRow[];
+        return json([...rows, { ...rows[0], id: "est-1", name: "Cambio de batería", price: "69.00", estimated: true }]);
+      }
+      return base(url, init);
+    });
+    render(<ServicesPage />);
+    await act(async () => {});
+    screen.getByText(/2\.?540 tarifas por modelo sin precio todavía/);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Añadir tarifas orientativas" }));
+    });
+    expect(screen.getByRole("status").textContent).toBe("Se han añadido 2540 tarifas orientativas.");
+    expect(screen.queryByRole("button", { name: "Añadir tarifas orientativas" })).toBeNull();
+    screen.getByText("Orientativo");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Solo orientativos" }));
+    expect(replace).toHaveBeenLastCalledWith("/tarifas?orientativos=1", { scroll: false });
+    expect(estimatesAddedText(0)).toBe("Ya tenían todas su tarifa.");
+    expect(estimatesAddedText(1)).toBe("Se ha añadido 1 tarifa orientativa.");
   });
 
   it("keeps store accounts out", () => {
