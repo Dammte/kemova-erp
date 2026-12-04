@@ -59,7 +59,12 @@ import {
   finishProblem,
   transitionProblem,
 } from './status-transitions';
-import { workshopOnStatus, workshopStatusProblem } from './workshop-status';
+import {
+  handoverMove,
+  workshopOnStatus,
+  workshopStatusProblem,
+  type Handover,
+} from './workshop-status';
 import { madridDateTime, receivedAtProblem } from './received-at';
 import type { BulkStatusDto } from './dto/bulk-status.dto';
 import {
@@ -1187,6 +1192,40 @@ export class ServiceOrderService {
         );
       });
     }
+    return this.findOne(id);
+  }
+
+  /**
+   * A partner store's device changing hands at the counter, without a
+   * shipment (administrator only): received at the workshop, or handed back
+   * to the store ready to deliver.
+   */
+  async handover(
+    id: string,
+    to: Handover,
+    actor: AuthUser,
+  ): Promise<ServiceOrder> {
+    const order = await this.findOne(id, actor);
+    const move = handoverMove(order.location, order.status, to);
+    if ('problem' in move) throw new BadRequestException(move.problem);
+    await this.dataSource.transaction(async (m) => {
+      await m.getRepository(ServiceOrder).update(id, {
+        location: move.location,
+        workshopStatus:
+          to === 'workshop' ? WorkshopStatus.RECEIVED : WorkshopStatus.RETURNED,
+      });
+      await m.getRepository(ServiceHistory).save(
+        m.getRepository(ServiceHistory).create({
+          serviceOrderId: id,
+          performedBy: { id: actor.id } as User,
+          action: 'entrega_en_mano',
+          description:
+            to === 'workshop'
+              ? 'Recibido en el taller (entregado en mano)'
+              : 'Devuelto a la tienda (entregado en mano)',
+        }),
+      );
+    });
     return this.findOne(id);
   }
 

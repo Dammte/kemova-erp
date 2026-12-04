@@ -153,6 +153,48 @@ export function WorkshopBadge({ order, onChanged }: { order: OrderDetail; onChan
   );
 }
 
+/**
+ * A nearby partner store brings its devices by hand: the workshop marks one
+ * received, and once done, handed back ready to deliver. No shipment needed.
+ */
+export function HandoverButton({ order, onChanged }: { order: OrderDetail; onChanged?: () => void }) {
+  const { user } = useAuth();
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const closed = order.status === "cancelado" || order.status === "entregado";
+  const to = order.location === "at_store" ? "workshop" : order.location === "at_workshop" ? "store" : null;
+  if (user?.role !== "SUPER_ADMIN" || !onChanged || closed || !to) return null;
+  const hand = async () => {
+    setSaving(true);
+    setProblem(null);
+    try {
+      const res = await apiFetch(`${API_URL}/service-orders/${order.id}/handover`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ to }),
+      });
+      if (!res.ok) setProblem(await errorMessage(res, "No se ha podido registrar la entrega."));
+      else onChanged();
+    } catch {
+      setProblem("No se ha podido registrar. Comprueba la conexión.");
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <span className={styles.location}>
+      <Button variant="secondary" size="sm" loading={saving} onClick={() => void hand()}>
+        {to === "workshop" ? "Recibido en el taller" : "Devuelto a la tienda"}
+      </Button>
+      {problem && (
+        <span role="alert" className={styles.error}>
+          {problem}
+        </span>
+      )}
+    </span>
+  );
+}
+
 /** «3 días en taller · entrada 29/11/2026 09:57». */
 export function headline(order: OrderDetail): string {
   const days = shopDays(order);

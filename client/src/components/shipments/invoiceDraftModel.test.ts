@@ -1,16 +1,17 @@
 import { describe, expect, it } from "vitest";
 import type { CommissionMonth } from "./Commissions";
-import { draftLines, invoiceDrafts } from "./invoiceDraftModel";
+import { draftLines, invoiceDrafts, weekOf } from "./invoiceDraftModel";
 
 const line = (
   id: string,
   paid: string,
   commission: string,
   device: string | null = "Apple iPhone 13",
+  deliveredAt = "2026-10-12T10:00:00Z",
 ) => ({
   orderId: id,
   orderCode: `VC-${id}`,
-  deliveredAt: "2026-10-12T10:00:00Z",
+  deliveredAt,
   clientName: "Iker",
   device,
   amountPaid: paid,
@@ -63,5 +64,30 @@ describe("invoice draft «precio menos comisión»", () => {
         d.lines.map((l) => l.orderCode),
       ),
     ).toEqual([["VC-1"], ["VC-2"]]);
+  });
+
+  it("makes one draft per week, Monday to Sunday in Madrid, cut to the month", () => {
+    const data = month([
+      // Thursday 1 Oct
+      line("1", "50.00", "0.00", "Xiaomi", "2026-10-01T09:00:00Z"),
+      // Sunday 4 Oct at 23:30 in Madrid (21:30 UTC): still the first week
+      line("2", "30.00", "0.00", "Xiaomi", "2026-10-04T21:30:00Z"),
+      // Monday 12 Oct
+      line("3", "129.00", "19.35"),
+      // Saturday 31 Oct: its week ends in November
+      line("4", "20.00", "0.00", "Xiaomi", "2026-10-31T12:00:00Z"),
+    ]);
+    const drafts = invoiceDrafts(data, "weekly");
+    expect(drafts.map((d) => [d.title, d.lines.map((l) => l.orderCode)])).toEqual([
+      ["Factura de la semana del 1 al 4 oct.", ["VC-1", "VC-2"]],
+      ["Factura de la semana del 12 al 18 oct.", ["VC-3"]],
+      ["Factura de la semana del 26 al 31 oct.", ["VC-4"]],
+    ]);
+    expect(drafts[0].total).toBe(8000);
+  });
+
+  it("names the week of a day", () => {
+    expect(weekOf("2026-12-04")).toEqual({ key: "2026-12-01", label: "del 1 al 6 dic." });
+    expect(weekOf("2026-11-30")).toEqual({ key: "2026-11-30", label: "del 30 nov." });
   });
 });

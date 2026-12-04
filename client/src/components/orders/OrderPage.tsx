@@ -17,6 +17,7 @@ import {
   HistoryList,
   LocationBadge,
   WorkshopBadge,
+  HandoverButton,
   MenuLinks,
   Message,
   MoneyTotals,
@@ -141,6 +142,7 @@ function Loaded({ order, payments, notes, notices, onChanged }: LoadedOrder & { 
           <StatusChip status={order.status} />
           <LocationBadge order={order} />
           <WorkshopBadge order={order} onChanged={onChanged} />
+          <HandoverButton order={order} onChanged={onChanged} />
           {order.priority !== "medium" && order.priority !== "low" && (
             <span className={`${panel.priority} ${panel[`p_${order.priority}`]}`}>{PRIORITY_LABEL[order.priority]}</span>
           )}
