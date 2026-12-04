@@ -55,7 +55,9 @@ describe('Store settings: printouts, till and warranty', () => {
     const ok = await patchStore(id, { billingPeriod: 'per_order' });
     expect(ok.status).toBe(200);
     expect(ok.body.billingPeriod).toBe('per_order');
-    const bad = await patchStore(id, { billingPeriod: 'weekly' });
+    const weekly = await patchStore(id, { billingPeriod: 'weekly' });
+    expect(weekly.body.billingPeriod).toBe('weekly');
+    const bad = await patchStore(id, { billingPeriod: 'yearly' });
     expect(bad.status).toBe(400);
     expect(String(bad.body.message)).toMatch(/Periodo de facturación/);
     // The store account cannot change it.

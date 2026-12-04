@@ -16,7 +16,9 @@ export interface DraftLine {
 }
 
 export interface InvoiceDraft {
-  /** The orders it covers: all the month's, or one when invoiced per order. */
+  /** «Factura del mes», «Factura de la semana del 1 al 7 dic.», «Factura de VC-0012». */
+  title: string;
+  /** The orders it covers: the month's, the week's, or one when invoiced per order. */
   lines: DraftLine[];
   base: number;
   vat: number;
@@ -50,8 +52,9 @@ export function draftLines(data: CommissionMonth): DraftLine[] {
     .filter((l) => l.total !== 0);
 }
 
-function sum(lines: DraftLine[]): InvoiceDraft {
+function sum(title: string, lines: DraftLine[]): InvoiceDraft {
   return {
+    title,
     lines,
     base: lines.reduce((n, l) => n + l.base, 0),
     vat: lines.reduce((n, l) => n + l.vat, 0),
@@ -59,14 +62,51 @@ function sum(lines: DraftLine[]): InvoiceDraft {
   };
 }
 
-/** One draft for the month, or one per order, as the store is set up. */
+/** The day in Madrid, as AAAA-MM-DD. */
+const madridDay = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-CA", { timeZone: "Europe/Madrid" });
+
+const SHORT_MONTH = ["ene.", "feb.", "mar.", "abr.", "may.", "jun.", "jul.", "ago.", "sept.", "oct.", "nov.", "dic."];
+
+/**
+ * The week (Monday to Sunday) of a day, cut to the month on screen, so each
+ * month's drafts cover only its own days: «del 29 al 30 nov.».
+ */
+export function weekOf(day: string): { key: string; label: string } {
+  const [y, m, d] = day.split("-").map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d));
+  const monday = d - ((date.getUTCDay() + 6) % 7);
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const from = Math.max(monday, 1);
+  const to = Math.min(monday + 6, last);
+  const name = SHORT_MONTH[m - 1];
+  return {
+    key: `${y}-${String(m).padStart(2, "0")}-${String(from).padStart(2, "0")}`,
+    label: from === to ? `del ${from} ${name}` : `del ${from} al ${to} ${name}`,
+  };
+}
+
+/** One draft for the month, one per week, or one per order, as the store is set up. */
 export function invoiceDrafts(
   data: CommissionMonth,
   period: BillingPeriod,
 ): InvoiceDraft[] {
   const lines = draftLines(data);
   if (lines.length === 0) return [];
-  return period === "per_order" ? lines.map((l) => sum([l])) : [sum(lines)];
+  if (period === "per_order") return lines.map((l) => sum(`Factura de ${l.orderCode}`, [l]));
+  if (period === "weekly") {
+    const weeks = new Map<string, { label: string; lines: DraftLine[] }>();
+    for (const l of lines) {
+      const w = weekOf(madridDay(l.deliveredAt));
+      const week = weeks.get(w.key) ?? { label: w.label, lines: [] };
+      week.lines.push(l);
+      weeks.set(w.key, week);
+    }
+    return [...weeks.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([, w]) => sum(`Factura de la semana ${w.label}`, w.lines));
+  }
+  return [sum("Factura del mes", lines)];
 }
 
 export const euros = (c: number) => (c / 100).toFixed(2);
