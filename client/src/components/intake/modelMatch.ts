@@ -30,6 +30,25 @@ const LINES: [RegExp, string][] = [
   [/^narzo/, "realme"],
 ];
 
+/**
+ * First words people leave out when they say a model: «a54» for «Galaxy A54»,
+ * «note 13 pro» for «Redmi Note 13 Pro», «g54» for «moto g54 5G».
+ */
+const LINE_WORD = /^(galaxy|moto|redmi|mi|pixel|iphone)\s+/i;
+/** A network tag at the end that people leave out too: «Galaxy A54 5G». */
+const NETWORK = /\s+[45]g$/i;
+
+/** The short ways to write a model name, as sameName keys (the name itself first). */
+export function shortNames(name: string): string[] {
+  const n = name.trim();
+  const out = [n, n.replace(NETWORK, "")];
+  if (LINE_WORD.test(n)) {
+    const rest = n.replace(LINE_WORD, "");
+    out.push(rest, rest.replace(NETWORK, ""));
+  }
+  return [...new Set(out.map(sameName).filter(Boolean))];
+}
+
 /** Edits (insert, delete, change one character) from one key to the other. */
 function distance(a: string, b: string): number {
   let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
@@ -125,12 +144,15 @@ export class ModelMatch {
     if (words.length === 0) return [];
     const key = sameName(typed);
     return this.named()
-      .map((n) => ({ full: n.full, key: sameName(n.full), model: sameName(n.model.name) }))
+      .map((n) => ({
+        full: n.full,
+        key: sameName(n.full),
+        starts: [sameName(n.full), ...shortNames(n.model.name)].some((k) => k.startsWith(key)),
+      }))
       .filter((n) => words.every((w) => n.key.includes(w)))
       .sort(
         (a, b) =>
-          Number(!(a.model.startsWith(key) || a.key.startsWith(key))) -
-            Number(!(b.model.startsWith(key) || b.key.startsWith(key))) ||
+          Number(!a.starts) - Number(!b.starts) ||
           a.key.length - b.key.length ||
           a.full.localeCompare(b.full, "es", { numeric: true }),
       )
@@ -142,7 +164,40 @@ export class ModelMatch {
   private exact(typed: string) {
     const key = sameName(typed);
     if (!key) return undefined;
-    return this.named().find((n) => sameName(n.full) === key || sameName(n.model.name) === key);
+    const full = this.named().find((n) => sameName(n.full) === key);
+    if (full) return full;
+    const named = this.named().find((n) => sameName(n.model.name) === key);
+    // «a15» is OPPO's «A15» but also Samsung's «Galaxy A15»: not a sure match.
+    return named && (this.shortIndex().get(key)?.length ?? 0) <= 1 ? named : undefined;
+  }
+
+  /** Each short way of writing a model, with and without its brand, and the models it may mean. */
+  private shortIndex(): Map<string, { full: string; brand: string; model: KnownModel }[]> {
+    if (this.shortCache) return this.shortCache;
+    const index = new Map<string, { full: string; brand: string; model: KnownModel }[]>();
+    for (const n of this.named()) {
+      for (const short of shortNames(n.model.name)) {
+        for (const key of [short, sameName(n.brand) + short]) {
+          const list = index.get(key) ?? [];
+          if (!list.includes(n)) list.push(n);
+          index.set(key, list);
+        }
+      }
+    }
+    this.shortCache = index;
+    return index;
+  }
+  private shortCache?: Map<string, { full: string; brand: string; model: KnownModel }[]>;
+
+  /**
+   * The one model a short name means: «samsung a54» and «a54» are «Galaxy A54»
+   * (Daniel, 2026-12-05). Nothing when it may be more than one.
+   */
+  private short(typed: string) {
+    const key = sameName(typed);
+    if (key.length < 2) return undefined;
+    const found = this.shortIndex().get(key);
+    return found?.length === 1 ? found[0] : undefined;
   }
 
   /** The brand a first word names, as the catalogue spells it. */
@@ -163,6 +218,9 @@ export class ModelMatch {
     const lead = this.leadingBrand(text);
     const found = this.exact(text);
     if (found) return { brand: found.brand, model: lead && sameName(lead.brand) === sameName(found.brand) ? lead.rest : text };
+    // Written short: saved with the catalogue's name, so it keeps its rates and no duplicate is made.
+    const short = this.short(text);
+    if (short) return { brand: short.brand, model: short.model.name };
     if (lead) return { brand: lead.brand, model: lead.rest };
     const line = LINES.find(([re]) => re.test(text.toLowerCase()));
     if (line) return { brand: this.brandOf(line[1])?.name ?? line[1], model: text };
@@ -179,7 +237,7 @@ export class ModelMatch {
     const text = typed.trim();
     if (!text) return null;
     const { model } = this.split(text);
-    const found = this.exact(text);
+    const found = this.exact(text) ?? this.short(text);
     if (found) return found.model.name === model ? null : found.full;
     const key = sameName(text);
     if (key.length < 5) return null;

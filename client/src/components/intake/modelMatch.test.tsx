@@ -96,6 +96,35 @@ describe("ModelMatch", () => {
     expect(match.correction("ipd")).toBeNull();
   });
 
+  it("knows a model written short, with or without the brand (Daniel, 2026-12-05)", () => {
+    const wide = new ModelMatch(
+      [...BRANDS, { id: "b3", name: "Xiaomi" }, { id: "b4", name: "Motorola" }, { id: "b5", name: "OPPO" }],
+      [
+        ...MODELS,
+        { id: "m5", name: "Galaxy A54 5G", brandId: "b2", deviceType: "movil" as const, active: true },
+        { id: "m6", name: "Redmi Note 13 Pro", brandId: "b3", active: true },
+        { id: "m7", name: "moto g54 5G", brandId: "b4", active: true },
+        { id: "m8", name: "Galaxy A15", brandId: "b2", active: true },
+        { id: "m9", name: "A15", brandId: "b5", active: true },
+      ],
+    );
+    expect(wide.split("a54")).toEqual({ brand: "Samsung", model: "Galaxy A54 5G" });
+    expect(wide.split("Samsung A54")).toEqual({ brand: "Samsung", model: "Galaxy A54 5G" });
+    expect(wide.split("note 13 pro")).toEqual({ brand: "Xiaomi", model: "Redmi Note 13 Pro" });
+    expect(wide.split("xiaomi note 13 pro")).toEqual({ brand: "Xiaomi", model: "Redmi Note 13 Pro" });
+    expect(wide.split("g54")).toEqual({ brand: "Motorola", model: "moto g54 5G" });
+    expect(wide.typeOf("Samsung", wide.split("a54").model)).toBe("movil");
+    // Two brands have an «A15»: the brand is asked for, nothing is guessed.
+    expect(wide.split("a15")).toEqual({ brand: "", model: "a15" });
+    expect(wide.split("oppo a15")).toEqual({ brand: "OPPO", model: "a15" });
+    // Already the catalogue's name: nothing to correct.
+    expect(wide.correction("a54")).toBeNull();
+    // Suggestions for short names and words in any order.
+    expect(wide.suggest("samsung a54")).toEqual(["Samsung Galaxy A54 5G"]);
+    expect(wide.suggest("redmi note13")).toEqual(["Xiaomi Redmi Note 13 Pro"]);
+    expect(wide.suggest("a15")).toEqual(["OPPO A15", "Samsung Galaxy A15"]);
+  });
+
   it("proposes the model's device type", () => {
     expect(match.typeOf("Apple", "ipad 9")).toBe("tablet");
     expect(match.typeOf("Samsung", "Galaxy S23")).toBeNull();
@@ -158,6 +187,34 @@ describe("DevicePicker with the catalogue", () => {
     // With the brand written by hand, the field keeps only the model.
     type(/^Modelo/, "3310 4G");
     expect(get()).toMatchObject({ brand: "Nokia", model: "3310 4G" });
+  });
+
+  it("lists the catalogue's models under the field, and saves the one chosen", async () => {
+    const { type, get } = await mount(EMPTY_DEVICE);
+    type(/^Modelo/, "samsung s23");
+    const list = screen.getByRole("listbox", { name: "Sugerencias del catálogo" });
+    const option = screen.getByRole("button", { name: "Samsung Galaxy S23" });
+    expect(list.contains(option)).toBe(true);
+    fireEvent.click(option);
+    expect(get()).toMatchObject({ brand: "Samsung", model: "Galaxy S23" });
+    expect(screen.queryByRole("listbox")).toBeNull();
+  });
+
+  it("picks a suggestion with the arrow keys and Enter", async () => {
+    const { type, get } = await mount(EMPTY_DEVICE);
+    type(/^Modelo/, "ip");
+    const field = screen.getByLabelText(/^Modelo/);
+    fireEvent.keyDown(field, { key: "ArrowDown" });
+    fireEvent.keyDown(field, { key: "ArrowDown" });
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(get()).toMatchObject({ brand: "Apple", model: "iPhone 13" });
+  });
+
+  it("says which catalogue model a short name is saved as", async () => {
+    const { type, get } = await mount(EMPTY_DEVICE);
+    type(/^Modelo/, "s23");
+    expect(get()).toMatchObject({ brand: "Samsung", model: "Galaxy S23" });
+    screen.getByText(/Se guarda como «Galaxy S23»/);
   });
 
   it("shows a device set from outside as one name", async () => {
