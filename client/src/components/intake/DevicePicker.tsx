@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { CircleEllipsis, Grid3x3, Hash, Laptop, LockOpen, Plus, Smartphone, Tablet } from "lucide-react";
 import { SegmentedControl, SelectCards, SelectTiles, TextField, type ChoiceOption } from "@/components/ui";
 import { API_URL, apiFetch } from "@/lib/api";
@@ -8,6 +8,7 @@ import { DEVICE_TYPE_LABEL } from "@/components/orders/orderDetail";
 import PatternLock from "@/components/ui/PatternLock";
 import { DEVICE_TYPES, EMPTY_DEVICE, UNLOCKS, cleanImei, isKnown, type KnownDevice, type NewDevice } from "./intake";
 import { ModelMatch, type KnownBrand, type KnownModel } from "./modelMatch";
+import { sameName } from "@/components/catalog/catalog";
 import styles from "./Intake.module.css";
 
 /** Previous devices shown as one-tap cards; the newest first. */
@@ -33,6 +34,9 @@ const UNLOCK_OPTIONS = UNLOCKS.map(([value, label]) => {
 
 /** "159" or "1 5 9" typed by hand become the stored "1-5-9". */
 export const dashDots = (s: string) => s.replace(/[^1-9]/g, "").split("").slice(0, 9).join("-");
+
+/** Models offered under the field while typing. */
+const SUGGESTED = 8;
 
 const shortDate = new Intl.DateTimeFormat("es-ES", { day: "2-digit", month: "2-digit", year: "numeric" });
 
@@ -124,6 +128,9 @@ export function DevicePicker({
   const [name, setName] = useState(() => (fresh ? `${fresh.brand} ${fresh.model}`.trim() : ""));
   // The brand written by hand: the field then holds only the model.
   const [ownBrand, setOwnBrand] = useState(false);
+  // The suggestions under «Modelo», and the one the arrow keys are on.
+  const [listOpen, setListOpen] = useState(false);
+  const [active, setActive] = useState(-1);
   // A device set from outside (a quote, «Otro dispositivo») rewrites the field.
   useEffect(() => {
     // The brand is read with the catalogue, so this waits for it.
@@ -180,6 +187,38 @@ export function DevicePicker({
     setOwnBrand(true);
     set({ brand });
   };
+  // Our own list, not a <datalist>: browsers hide every option that does not
+  // contain the text as typed, so «samsung a54» never showed «Samsung Galaxy A54».
+  const words = name.split(/\s+/).map((w) => w.toLowerCase()).filter(Boolean);
+  const offered = !name.trim()
+    ? []
+    : (ownBrand
+        ? match.modelNames(value.brand).filter((n) => words.every((w) => n.toLowerCase().includes(w)))
+        : match.suggest(name)
+      )
+        .filter((n) => n !== name.trim())
+        .slice(0, SUGGESTED);
+  const showList = listOpen && offered.length > 0;
+  const choose = (n: string) => {
+    typeName(n);
+    setListOpen(false);
+    setActive(-1);
+  };
+  const onModelKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (!showList) return;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setActive((a) => (a + 1) % offered.length);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActive((a) => (a <= 0 ? offered.length - 1 : a - 1));
+    } else if (e.key === "Enter" && active >= 0) {
+      e.preventDefault();
+      choose(offered[active]);
+    } else if (e.key === "Escape") {
+      setListOpen(false);
+    }
+  };
   const correction = ownBrand ? null : match.correction(name);
   const brandHint = ownBrand ? match.brandLookalike(value.brand) : null;
   const askBrand = ownBrand || (!!name.trim() && !value.brand);
@@ -195,15 +234,39 @@ export function DevicePicker({
             required
             placeholder="iPhone 14 Pro, Galaxy A54…"
             autoComplete="off"
-            list={`${listId}-models`}
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={showList}
+            aria-controls={`${listId}-models`}
             value={name}
-            onChange={(e) => typeName(e.target.value)}
+            onChange={(e) => {
+              typeName(e.target.value);
+              setListOpen(true);
+              setActive(-1);
+            }}
+            onFocus={() => setListOpen(true)}
+            onBlur={() => setListOpen(false)}
+            onKeyDown={onModelKey}
           />
-          <datalist id={`${listId}-models`}>
-            {(ownBrand ? match.modelNames(value.brand) : match.suggest(name)).map((n) => (
-              <option key={n} value={n} />
-            ))}
-          </datalist>
+          {showList && (
+            <ul id={`${listId}-models`} className={styles.results} role="listbox" aria-label="Sugerencias del catálogo">
+              {offered.map((n, i) => (
+                <li key={n} role="option" aria-selected={i === active}>
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    className={styles.result}
+                    // Before the field's blur closes the list.
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => choose(n)}
+                    onMouseEnter={() => setActive(i)}
+                  >
+                    {n}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
           {correction && (
             <p className={styles.muted}>
               ¿Es «{correction}»?{" "}
@@ -214,7 +277,10 @@ export function DevicePicker({
           )}
           {!askBrand && value.brand && (
             <p className={styles.muted}>
-              Marca: {value.brand}.{" "}
+              Marca: {value.brand}.
+              {sameName(value.model) !== sameName(name) && !sameName(name).endsWith(sameName(value.model)) && (
+                <> Se guarda como «{value.model}».</>
+              )}{" "}
               <button type="button" className={styles.linkButton} onClick={() => typeBrand(value.brand)}>
                 Cambiar la marca
               </button>
