@@ -144,15 +144,58 @@ describe('rate import', () => {
         estimatedTime: '1 h',
         description: 'PT3108; coste 37,15',
         estimated: true,
+        partRef: 'PT3108',
+        partCost: 37.15,
       },
     ]);
-    expect(csv.startsWith(`\uFEFF${HEADER};orientativo\n`)).toBe(true);
+    expect(
+      csv.startsWith(`\uFEFF${HEADER};orientativo;ref_pieza;coste_pieza\n`),
+    ).toBe(true);
     expect(csv).toContain(
-      'Apple;iPhone 13;movil;Pantalla;oled_flexible;139,00;45;1 h;"PT3108; coste 37,15";sí',
+      'Apple;iPhone 13;movil;Pantalla;oled_flexible;139,00;45;1 h;"PT3108; coste 37,15";sí;PT3108;37,15',
     );
     expect(parseRates(csv).lines[0]).toMatchObject({
       price: 139,
       quality: 'oled_flexible',
+      partRef: 'PT3108',
+      partCost: 37.15,
     });
+  });
+
+  it('reads the part a price is worked out from, and says when its cost is wrong', () => {
+    const head = `${HEADER};orientativo;ref_pieza;coste_pieza`;
+    const { lines, problems } = parseRates(
+      [
+        head,
+        'Apple;iPhone 13;movil;Pantalla;OLED flexible;139;45;;;;PT3108;37,15',
+        'Apple;iPhone 13;movil;Batería;;59;;;;;;',
+        'Apple;iPhone 13;movil;Conector de carga;;59;;;;;BT1;mucho',
+      ].join('\n'),
+    );
+    expect(lines.map((l) => [l.partRef, l.partCost])).toEqual([
+      ['PT3108', 37.15],
+      [null, null],
+    ]);
+    expect(problems).toEqual([
+      { line: 4, message: 'Coste de la pieza no válido: «mucho»' },
+    ]);
+    // A new part cost is a change, even at the same price.
+    const plan = planImport(
+      lines.slice(0, 1),
+      [{ id: 'b1', name: 'Apple' }],
+      [{ id: 'm13', brandId: 'b1', name: 'iPhone 13' }],
+      [
+        rate({
+          id: 'oled',
+          quality: 'oled_flexible',
+          price: 139,
+          estimatedPrice: false,
+          partRef: 'PT3108',
+          partCost: 30,
+        }),
+      ],
+    );
+    expect(plan.update.map((u) => u.id)).toEqual(['oled']);
+    expect(plan.changes).toEqual([]);
   });
 });

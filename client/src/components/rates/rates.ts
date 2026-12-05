@@ -16,6 +16,58 @@ export interface RateRow {
   stock: { units: number; low: boolean } | null;
   /** Only for the owner: what is left after VAT and the part; null without a cost. */
   margin?: { amount: number; pct: number; low: boolean } | null;
+  /** Only for the owner: how the price splits into VAT, part, bench time, fixed costs and profit. */
+  breakdown?: RateBreakdown | null;
+}
+
+/** GET /api/services/rates: the owner's view of one price, every amount in euros. */
+export interface RateBreakdown {
+  price: number;
+  net: number;
+  vat: number;
+  /** Before VAT: the linked stock part, or the one the rate was priced with. */
+  part: { cost: number; ref: string | null; from: "inventario" | "tarifa" } | null;
+  labour: { minutes: number; perHour: number; amount: number } | null;
+  fixed: number;
+  profit: number;
+  pct: number;
+  low: boolean;
+}
+
+/** One line of «Desglose del precio»: a label, an amount, and whether it is taken off. */
+export interface BreakdownLine {
+  label: string;
+  amount: string;
+  kind: "total" | "minus" | "note" | "result";
+}
+
+/** Design for Daniel (2026-12-05): tapping a rate shows what its price is made of. */
+export function breakdownLines(b: RateBreakdown): BreakdownLine[] {
+  const minus = (n: number) => `− ${formatEur(n)}`;
+  const lines: BreakdownLine[] = [
+    { label: "Precio al cliente (con IVA)", amount: formatEur(b.price), kind: "total" },
+    { label: "IVA 21 %", amount: minus(b.vat), kind: "minus" },
+    { label: "Precio sin IVA", amount: formatEur(b.net), kind: "total" },
+  ];
+  if (b.part) {
+    const ref = b.part.ref ? ` ${b.part.ref}` : "";
+    const from = b.part.from === "inventario" ? "del inventario" : "de la tarifa";
+    lines.push({ label: `Pieza${ref} (${from}, sin IVA)`, amount: minus(b.part.cost), kind: "minus" });
+  } else {
+    lines.push({ label: "Pieza: sin coste guardado", amount: "—", kind: "note" });
+  }
+  if (b.labour) {
+    lines.push({
+      label: `Mano de obra (${b.labour.minutes} min a ${formatEur(b.labour.perHour)}/h)`,
+      amount: minus(b.labour.amount),
+      kind: "minus",
+    });
+  } else {
+    lines.push({ label: "Mano de obra: sin minutos de trabajo", amount: "—", kind: "note" });
+  }
+  if (b.fixed > 0) lines.push({ label: "Consumibles y gastos fijos", amount: minus(b.fixed), kind: "minus" });
+  lines.push({ label: `Te queda (${b.pct} % del precio sin IVA)`, amount: formatEur(b.profit), kind: "result" });
+  return lines;
 }
 
 /** One repair for one model, with a price for each part quality offered. */

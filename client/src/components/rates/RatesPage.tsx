@@ -10,6 +10,7 @@ import { formatEur } from "@/lib/format";
 import { formatMoneyInput, parseMoney } from "@/lib/money";
 import { QUALITY_LABEL } from "@/lib/qualities";
 import {
+  breakdownLines,
   buildMatrix,
   cellRate,
   choicesFor,
@@ -179,6 +180,28 @@ function PriceCell({ rate, label, onSaved }: { rate: RateRow; label: string; onS
   );
 }
 
+/** Owner only: what one price is made of, line by line. */
+function Breakdown({ row }: { row: RateRow }) {
+  if (!row.breakdown) return null;
+  const quality = row.quality ? ` · ${QUALITY_LABEL[row.quality]}` : "";
+  return (
+    <details className={styles.breakdown}>
+      <summary>Desglose del precio{quality}</summary>
+      <dl aria-label={`Desglose del precio${quality}`}>
+        {breakdownLines(row.breakdown).map((l) => (
+          <div key={l.label} className={l.kind === "result" ? (row.breakdown?.low ? styles.resultLow : styles.result) : undefined}>
+            <dt>{l.label}</dt>
+            <dd>{l.amount}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className={styles.muted}>
+        Si la orden llega por una tienda aliada, a lo que te queda se le resta su comisión. Solo tú ves este desglose.
+      </p>
+    </details>
+  );
+}
+
 /** The chosen repair for one model: its prices, the time and the WhatsApp text. */
 function RateCard({
   group,
@@ -223,6 +246,9 @@ function RateCard({
           <dd>{g.estimatedTime ?? "—"}</dd>
         </div>
       </dl>
+      {(g.single ? [g.single] : g.options).map((r) => (
+        <Breakdown key={r.id} row={r} />
+      ))}
       {editing && [g.single, ...g.options].some((r) => r?.id === editing) ? (
         <RateEditor id={editing} onCancel={() => onEditDone(false)} onSaved={() => onEditDone(true)} />
       ) : (

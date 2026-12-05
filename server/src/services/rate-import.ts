@@ -21,6 +21,8 @@ export const RATE_COLUMNS = [
   'tiempo',
   'nota',
   'orientativo',
+  'ref_pieza',
+  'coste_pieza',
 ] as const;
 
 export const MAX_IMPORT_ROWS = 20_000;
@@ -40,6 +42,9 @@ export interface RateLine {
   note: string | null;
   /** «sí»: still a hypothetical price («Orientativo»). */
   estimated: boolean;
+  /** The part the price is worked out from: supplier reference and cost before VAT. */
+  partRef: string | null;
+  partCost: number | null;
 }
 
 export interface LineProblem {
@@ -174,6 +179,12 @@ export function parseRates(text: string): {
       bad(`Minutos no válidos: «${minutesText}»`);
       continue;
     }
+    const costText = get('coste_pieza');
+    const partCost = costText ? parseEuros(costText) : null;
+    if (costText && (partCost === null || partCost < 0 || partCost > 5000)) {
+      bad(`Coste de la pieza no válido: «${costText}»`);
+      continue;
+    }
     const type = keyOf(get('tipo'));
     if (type && type !== 'movil' && type !== 'tablet') {
       bad(`Tipo no válido: «${get('tipo')}» (movil o tablet)`);
@@ -193,6 +204,8 @@ export function parseRates(text: string): {
       estimated: ['si', 'sí', 'true', '1', 'x'].includes(
         get('orientativo').toLowerCase(),
       ),
+      partRef: get('ref_pieza').slice(0, 40) || null,
+      partCost,
     });
   }
   return { lines, problems };
@@ -210,6 +223,8 @@ export interface ExistingRate {
   description: string | null;
   estimatedPrice: boolean;
   available: boolean;
+  partRef?: string | null;
+  partCost?: number | null;
 }
 
 export interface PlannedChange {
@@ -336,7 +351,9 @@ export function planImport(
       found.available &&
       (l.labourMinutes === null || found.labourMinutes === l.labourMinutes) &&
       (l.estimatedTime === null || found.estimatedTime === l.estimatedTime) &&
-      (l.note === null || found.description === l.note);
+      (l.note === null || found.description === l.note) &&
+      (l.partRef === null || found.partRef === l.partRef) &&
+      (l.partCost === null || same(found.partCost ?? null, l.partCost));
     if (unchanged) plan.unchanged++;
     else {
       plan.update.push({ id: found.id, line: l });
@@ -366,6 +383,8 @@ export function ratesCsv(
     estimatedTime: string | null;
     description: string | null;
     estimated: boolean;
+    partRef?: string | null;
+    partCost?: number | null;
   }[],
 ): string {
   const cell = (v: string | number | null) => {
@@ -385,6 +404,8 @@ export function ratesCsv(
       r.estimatedTime,
       r.description,
       r.estimated ? 'sí' : '',
+      r.partRef ?? null,
+      r.partCost != null ? money(r.partCost) : null,
     ]
       .map(cell)
       .join(';'),

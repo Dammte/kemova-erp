@@ -1,4 +1,10 @@
-import { endIn9, marginOf, suggestPrice, partCost } from './pricing';
+import {
+  breakdownOf,
+  endIn9,
+  marginOf,
+  suggestPrice,
+  partCost,
+} from './pricing';
 
 const RULE = { labourPerHour: 30, partMarkupPct: 30, minMarginPct: 25 };
 
@@ -49,5 +55,49 @@ describe('the cost prices start from', () => {
     ).toBe(20);
     expect(partCost({ costPrice: '0' })).toBeNull();
     expect(partCost({})).toBeNull();
+  });
+});
+
+describe('the breakdown of a rate (Daniel, 2026-12-05)', () => {
+  const rule = { labourPerHour: 20, minMarginPct: 25, fixedCostPerRepair: 8 };
+
+  it('takes VAT, the part, the bench time and the fixed costs from the price', () => {
+    expect(
+      breakdownOf(
+        119,
+        { cost: 37.15, ref: 'PT3108', from: 'tarifa' },
+        45,
+        rule,
+      ),
+    ).toEqual({
+      price: 119,
+      net: 98.35,
+      vat: 20.65,
+      part: { cost: 37.15, ref: 'PT3108', from: 'tarifa' },
+      labour: { minutes: 45, perHour: 20, amount: 15 },
+      fixed: 8,
+      profit: 38.2,
+      pct: 39,
+      low: false,
+    });
+  });
+
+  it('flags a price that leaves too little, and works without part or time', () => {
+    const cheap = breakdownOf(
+      49,
+      { cost: 20, ref: null, from: 'inventario' },
+      60,
+      rule,
+    );
+    expect(cheap.profit).toBe(-7.5);
+    expect(cheap.low).toBe(true);
+    expect(
+      breakdownOf(20, null, null, { ...rule, fixedCostPerRepair: 0 }),
+    ).toMatchObject({
+      part: null,
+      labour: null,
+      profit: 16.53,
+      pct: 100,
+    });
   });
 });

@@ -7,6 +7,14 @@ interface Rate {
   model: { name: string; brand: string | null } | null;
   stock: { units: number; low: boolean } | null;
   margin: { amount: number; pct: number; low: boolean } | null;
+  breakdown: {
+    net: number;
+    part: { cost: number; ref: string | null; from: string } | null;
+    labour: { minutes: number; amount: number } | null;
+    fixed: number;
+    profit: number;
+    pct: number;
+  } | null;
 }
 
 describe('Price list (tarifas)', () => {
@@ -155,6 +163,7 @@ describe('Price list (tarifas)', () => {
       labourPerHour: 30,
       partMarkupPct: 30,
       minMarginPct: 25,
+      fixedCostPerRepair: 0,
     });
     expect((await get(store)).status).toBe(403);
     const rule = { labourPerHour: 35.5, partMarkupPct: 40, minMarginPct: 60 };
@@ -167,7 +176,7 @@ describe('Price list (tarifas)', () => {
     });
     expect(bad.status).toBe(400);
     const saved = await send('put', sa, '/api/services/pricing', rule);
-    expect(saved.body).toEqual(rule);
+    expect(saved.body).toEqual({ ...rule, fixedCostPerRepair: 0 });
     expect((await rates('bateria a54'))[0].margin).toMatchObject({ low: true });
     await send('put', sa, '/api/services/pricing', {
       labourPerHour: 30,
@@ -196,6 +205,54 @@ describe('Price list (tarifas)', () => {
     await t.db.query(
       `UPDATE inventory SET "supplierCost" = NULL, "supplierCostStatus" = NULL WHERE sku = 'BAT-A54-C'`,
     );
+  });
+
+  it('breaks the price down for SUPER_ADMIN: part, bench time, fixed costs and profit', async () => {
+    await send('put', sa, '/api/services/pricing', {
+      labourPerHour: 20,
+      partMarkupPct: 30,
+      minMarginPct: 25,
+      fixedCostPerRepair: 8,
+    });
+    // Without a stock part, the part the rate was priced with (Importar tarifas).
+    await t.db.query(
+      `UPDATE services SET "partRef" = 'BT0999', "partCost" = 30, "labourMinutes" = 30
+        WHERE name = 'Batería Galaxy A54' AND quality = 'original'`,
+    );
+    const [compatible, original] = await rates('bateria a54');
+    // 79 / 1.21 = 65.29; minus 30 of part, 10 of bench time and 8 fixed = 17.29.
+    expect(original.breakdown).toMatchObject({
+      net: 65.29,
+      part: { cost: 30, ref: 'BT0999', from: 'tarifa' },
+      labour: { minutes: 30, amount: 10 },
+      fixed: 8,
+      profit: 17.29,
+      pct: 26,
+    });
+    // The linked stock part wins over the rate's own.
+    expect(compatible.breakdown?.part).toEqual({
+      cost: 20,
+      ref: null,
+      from: 'inventario',
+    });
+    expect(
+      (await rates('bateria a54', store)).every((r) => r.breakdown === null),
+    ).toBe(true);
+    // A rule saved without the fixed costs keeps them.
+    await send('put', sa, '/api/services/pricing', {
+      labourPerHour: 30,
+      partMarkupPct: 30,
+      minMarginPct: 25,
+    });
+    expect(
+      (await t.http().get('/api/services/pricing').set('Cookie', sa)).body,
+    ).toMatchObject({ fixedCostPerRepair: 8 });
+    await send('put', sa, '/api/services/pricing', {
+      labourPerHour: 30,
+      partMarkupPct: 30,
+      minMarginPct: 25,
+      fixedCostPerRepair: 0,
+    });
   });
 
   it('keeps the bench time of a rate', async () => {

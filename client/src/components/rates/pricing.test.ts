@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { endIn9, marginOf, marginText, partCost, suggestPrice } from "./pricing";
 
-const RULE = { labourPerHour: 30, partMarkupPct: 30, minMarginPct: 25 };
+const RULE = { labourPerHour: 30, partMarkupPct: 30, minMarginPct: 25, fixedCostPerRepair: 0 };
 
 // The same cases as the server's pricing.spec.ts, so both sides agree.
 describe("rate pricing", () => {

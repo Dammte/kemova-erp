@@ -7,7 +7,7 @@ let role: "SUPER_ADMIN" | "STORE_ADMIN" = "SUPER_ADMIN";
 vi.mock("@/components/auth/AuthProvider", () => ({
   useAuth: () => ({ user: { id: "u1", role } }),
 }));
-import { choicesFor, groupRates, pushRecent, whatsappText, type RateRow } from "./rates";
+import { breakdownLines, choicesFor, groupRates, pushRecent, whatsappText, type RateRow } from "./rates";
 
 const A54 = { id: "m1", name: "Galaxy A54", brand: "Samsung" };
 const row = (over: Partial<RateRow>): RateRow => ({
@@ -295,11 +295,17 @@ describe("RatesPage", () => {
     expect(within(matrix()).getByText("margen bajo")).toBeTruthy();
     const form = screen.getByRole("form", { name: "Regla del precio sugerido" });
     fireEvent.change(within(form).getByRole("textbox", { name: /^Margen mínimo/ }), { target: { value: "30" } });
+    fireEvent.change(within(form).getByRole("textbox", { name: /^Consumibles y gastos fijos/ }), { target: { value: "8" } });
     await act(async () => {
       fireEvent.click(within(form).getByRole("button", { name: "Guardar la regla" }));
     });
     const put = fetchMock.mock.calls.find((c) => (c[1] as RequestInit | undefined)?.method === "PUT");
-    expect(JSON.parse(String((put?.[1] as RequestInit).body))).toEqual({ labourPerHour: 30, partMarkupPct: 30, minMarginPct: 30 });
+    expect(JSON.parse(String((put?.[1] as RequestInit).body))).toEqual({
+      labourPerHour: 30,
+      partMarkupPct: 30,
+      minMarginPct: 30,
+      fixedCostPerRepair: 8,
+    });
     screen.getByRole("status");
   });
 
@@ -341,6 +347,41 @@ describe("RatesPage", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Terminar edición" }));
     expect(within(matrix()).getByRole("button", { name: /^Batería Galaxy A54: 59,90/ })).toBeTruthy();
+  });
+
+  it("breaks the chosen price down for the owner: VAT, part, bench time, fixed costs and what is left", async () => {
+    const breakdown = {
+      price: 45,
+      net: 37.19,
+      vat: 7.81,
+      part: { cost: 6.5, ref: "SM-A546-CON", from: "tarifa" as const },
+      labour: { minutes: 30, perHour: 30, amount: 15 },
+      fixed: 3,
+      profit: 12.69,
+      pct: 34,
+      low: false,
+    };
+    await show([{ ...CONNECTOR, breakdown }]);
+    fireEvent.click(within(matrix()).getByRole("button", { name: /^Conector de carga/ }));
+    const desglose = within(screen.getByRole("region", { name: "Tarifa elegida" })).getByLabelText("Desglose del precio");
+    const text = desglose.textContent ?? "";
+    expect(text).toContain("IVA 21 %− 7,81\u00a0€");
+    expect(text).toContain("Pieza SM-A546-CON (de la tarifa, sin IVA)− 6,50\u00a0€");
+    expect(text).toContain("Mano de obra (30 min a 30,00\u00a0€/h)− 15,00\u00a0€");
+    expect(text).toContain("Consumibles y gastos fijos− 3,00\u00a0€");
+    expect(text).toContain("Te queda (34 % del precio sin IVA)12,69\u00a0€");
+  });
+
+  it("says what is missing when a price has no part cost or bench time", () => {
+    const lines = breakdownLines({ price: 20, net: 16.53, vat: 3.47, part: null, labour: null, fixed: 0, profit: 16.53, pct: 100, low: false });
+    expect(lines.map((l) => l.label)).toEqual([
+      "Precio al cliente (con IVA)",
+      "IVA 21 %",
+      "Precio sin IVA",
+      "Pieza: sin coste guardado",
+      "Mano de obra: sin minutos de trabajo",
+      "Te queda (100 % del precio sin IVA)",
+    ]);
   });
 
   it("does not offer editing to a partner store", async () => {

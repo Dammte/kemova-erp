@@ -13,6 +13,8 @@ export interface PricingRule {
   labourPerHour: number;
   partMarkupPct: number;
   minMarginPct: number;
+  /** Consumables and the month's fixed costs per repair, before VAT: shown in the breakdown, never in prices. */
+  fixedCostPerRepair: number;
 }
 
 /** Up to the next price ending in 9: 83.40 → 89, 89 → 89, 89.50 → 99. */

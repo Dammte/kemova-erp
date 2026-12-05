@@ -484,3 +484,39 @@ button.chip:focus-visible {
   gap: var(--k-space-1) var(--k-space-3);
   font: var(--k-text-sm);
 }
+
+/* Owner only: «Desglose del precio» under the chosen rate. */
+.breakdown {
+  padding: var(--k-space-2) 0;
+  border-top: var(--k-border-w) solid var(--k-border);
+}
+.breakdown > summary {
+  cursor: pointer;
+  font: var(--k-text-sm);
+  font-weight: 500;
+}
+.breakdown dl {
+  display: grid;
+  gap: var(--k-space-1);
+  margin: var(--k-space-2) 0;
+}
+.breakdown dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--k-space-3);
+  font: var(--k-text-sm);
+}
+.breakdown dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.result,
+.resultLow {
+  padding-top: var(--k-space-1);
+  border-top: var(--k-border-w) solid var(--k-border);
+  font-weight: 600;
+}
+.resultLow {
+  color: var(--k-warning, var(--k-text-muted));
+}

@@ -12,7 +12,7 @@ import { UpdateServiceDto } from './dto/update-service.dto';
 import { foldSql, likeTerms } from '../common/text-search';
 import { PricingSettings } from './entities/pricing-settings.entity';
 import { PricingSettingsDto } from './dto/pricing-settings.dto';
-import { marginOf, partCost } from './pricing';
+import { breakdownOf, marginOf, partCost, type RateBreakdown } from './pricing';
 import { DEFAULT_SERVICES } from './default-services';
 import { estimatesFor } from './estimated-rates';
 import {
@@ -53,6 +53,8 @@ export interface PricingRuleView {
   labourPerHour: number;
   partMarkupPct: number;
   minMarginPct: number;
+  /** The month's fixed costs per repair, before VAT. */
+  fixedCostPerRepair: number;
 }
 
 /** One row of the price list, as the counter screen shows it. */
@@ -73,6 +75,8 @@ export interface RateRow {
    * null when hidden or the part has no cost.
    */
   margin: { amount: number; pct: number; low: boolean } | null;
+  /** Only for SUPER_ADMIN: how the price breaks down; null when hidden. */
+  breakdown: RateBreakdown | null;
 }
 
 /** One service of the catalog (design 3.5). */
@@ -117,6 +121,7 @@ export class ServicesService implements OnApplicationBootstrap {
       labourPerHour: Number(row.labourPerHour ?? 30),
       partMarkupPct: row.partMarkupPct ?? 30,
       minMarginPct: row.minMarginPct ?? 25,
+      fixedCostPerRepair: Number(row.fixedCostPerRepair ?? 0),
     };
   }
 
@@ -127,6 +132,9 @@ export class ServicesService implements OnApplicationBootstrap {
         labourPerHour: dto.labourPerHour.toFixed(2),
         partMarkupPct: dto.partMarkupPct,
         minMarginPct: dto.minMarginPct,
+        ...(dto.fixedCostPerRepair !== undefined && {
+          fixedCostPerRepair: dto.fixedCostPerRepair.toFixed(2),
+        }),
       },
       ['id'],
     );
@@ -255,10 +263,12 @@ export class ServicesService implements OnApplicationBootstrap {
       estimatedTime: string | null;
       description: string | null;
       estimatedPrice: boolean;
+      partRef: string | null;
+      partCost: string | null;
     }[] = await this.servicesRepository.manager.query(
       `SELECT b.name AS brand, m.name AS model, m."deviceType", s.category, s.name,
               s.quality, s.price, s."labourMinutes", s."estimatedTime", s.description,
-              s."estimatedPrice"
+              s."estimatedPrice", s."partRef", s."partCost"
          FROM services s
          JOIN model m ON m.id = s."modelId"
          LEFT JOIN brand b ON b.id = m."brandId"
@@ -273,6 +283,7 @@ export class ServicesService implements OnApplicationBootstrap {
         price: Number(r.price),
         description: r.description || null,
         estimated: r.estimatedPrice,
+        partCost: r.partCost === null ? null : Number(r.partCost),
       })),
     );
   }
@@ -297,12 +308,17 @@ export class ServicesService implements OnApplicationBootstrap {
     const existing: ExistingRate[] = (
       (await m.query(
         `SELECT id, "modelId", coalesce(category, name) AS category, quality, price,
-                "labourMinutes", "estimatedTime", description, "estimatedPrice", available
+                "labourMinutes", "estimatedTime", description, "estimatedPrice", available,
+                "partRef", "partCost"
            FROM services WHERE "modelId" IS NOT NULL`,
-      )) as (ExistingRate & { price: string })[]
+      )) as (Omit<ExistingRate, 'partCost'> & {
+        price: string;
+        partCost: string | null;
+      })[]
     ).map((r) => ({
       ...r,
       price: Number(r.price),
+      partCost: r.partCost === null ? null : Number(r.partCost),
     }));
     const plan = planImport(lines, brands, models, existing);
     plan.problems.unshift(...problems);
@@ -367,6 +383,8 @@ export class ServicesService implements OnApplicationBootstrap {
             estimatedTime: l.estimatedTime ?? undefined,
             available: true,
             estimatedPrice: l.estimated,
+            partRef: l.partRef,
+            partCost: l.partCost === null ? null : l.partCost.toFixed(2),
             modelId: modelIdOf(l.brand, l.model),
           }),
         ),
@@ -382,6 +400,8 @@ export class ServicesService implements OnApplicationBootstrap {
           ...(l.labourMinutes !== null && { labourMinutes: l.labourMinutes }),
           ...(l.estimatedTime !== null && { estimatedTime: l.estimatedTime }),
           ...(l.note !== null && { description: l.note }),
+          ...(l.partRef !== null && { partRef: l.partRef }),
+          ...(l.partCost !== null && { partCost: l.partCost.toFixed(2) }),
         });
       }
       if (plan.hide.length) {
@@ -461,7 +481,23 @@ export class ServicesService implements OnApplicationBootstrap {
 
     return rows.map((s) => {
       const part = withStock ? s.inventory : null;
-      const cost = part ? partCost(part) : null;
+      const stockCost = part ? partCost(part) : null;
+      // The linked stock part first; else the part the rate was priced with.
+      const priced =
+        stockCost !== null
+          ? {
+              cost: stockCost,
+              ref: part?.supplierRef ?? null,
+              from: 'inventario' as const,
+            }
+          : withStock && s.partCost !== null
+            ? {
+                cost: Number(s.partCost),
+                ref: s.partRef,
+                from: 'tarifa' as const,
+              }
+            : null;
+      const cost = priced?.cost ?? null;
       const units = part ? (part.stock ?? 0) : 0;
       return {
         id: s.id,
@@ -486,6 +522,9 @@ export class ServicesService implements OnApplicationBootstrap {
           : null,
         margin:
           rule && cost !== null ? marginOf(Number(s.price), cost, rule) : null,
+        breakdown: rule
+          ? breakdownOf(Number(s.price), priced, s.labourMinutes, rule)
+          : null,
       };
     });
   }
