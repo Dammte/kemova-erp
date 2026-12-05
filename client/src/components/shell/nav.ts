@@ -8,6 +8,7 @@ import {
   MessageSquareText,
   Package,
   PackageSearch,
+  PiggyBank,
   Store,
   Tags,
   Trash2,
@@ -36,6 +37,8 @@ const QUOTES: NavItem = { label: "Presupuestos", href: "/presupuestos", icon: Fi
 const RATES: NavItem = { label: "Tarifas", href: "/tarifas", icon: Tags };
 const CLIENTS: NavItem = { label: "Clientes", href: "/clientes", icon: Users };
 const MONEY: NavItem = { label: "Dinero", href: "/dinero", icon: Coins };
+// Costs and profit of the business, owner only (Daniel, 2026-12-06).
+const FINANCE: NavItem = { label: "Finanzas", href: "/finanzas", icon: PiggyBank };
 const INVENTORY: NavItem = { label: "Inventario", href: "/inventario", icon: Package };
 const TEMPLATES: NavItem = { label: "Plantillas", href: "/plantillas", icon: MessageSquareText };
 const USERS: NavItem = { label: "Usuarios", href: "/usuarios", icon: UserCog };
@@ -59,7 +62,7 @@ export function navFor(role: Role, shipments = false): NavSections {
   const ship = shipments ? [SHIPMENTS] : [];
   if (role === "SUPER_ADMIN") {
     return {
-      main: [PANEL, ORDERS, ...ship, QUOTES, RATES, CLIENTS, INVENTORY, SUPPLIERS, MONEY],
+      main: [PANEL, ORDERS, ...ship, QUOTES, RATES, CLIENTS, INVENTORY, SUPPLIERS, MONEY, FINANCE],
       settings: [CATALOG, TEMPLATES, USERS, STORE, TRASH, BACKUP],
     };
   }
