@@ -6,7 +6,7 @@ const labels = (items: { label: string }[]) => items.map((i) => i.label);
 describe("navFor", () => {
   it("the partners see stock and settings", () => {
     const nav = navFor("SUPER_ADMIN", true);
-    expect(labels(nav.main)).toEqual(["Panel", "Órdenes", "Envíos", "Presupuestos", "Tarifas", "Clientes", "Inventario", "Proveedores", "Dinero", "Facturación"]);
+    expect(labels(nav.main)).toEqual(["Panel", "Órdenes", "Envíos", "Presupuestos", "Tarifas", "Clientes", "Inventario", "Proveedores", "Dinero", "Facturación", "Finanzas"]);
     expect(labels(nav.settings)).toEqual(["Catálogo", "Plantillas", "Usuarios", "Tienda", "Papelera", "Copia de seguridad"]);
   });
 

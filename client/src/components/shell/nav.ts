@@ -8,6 +8,7 @@ import {
   MessageSquareText,
   Package,
   PackageSearch,
+  PiggyBank,
   Receipt,
   Store,
   Tags,
@@ -38,6 +39,8 @@ const RATES: NavItem = { label: "Tarifas", href: "/tarifas", icon: Tags };
 const CLIENTS: NavItem = { label: "Clientes", href: "/clientes", icon: Users };
 const MONEY: NavItem = { label: "Dinero", href: "/dinero", icon: Coins };
 // What Kemova invoices the partner stores, reviewed before Odoo (Daniel, 2026-12-06).
+// Costs and profit of the business, owner only (Daniel, 2026-12-06).
+const FINANCE: NavItem = { label: "Finanzas", href: "/finanzas", icon: PiggyBank };
 const BILLING: NavItem = { label: "Facturación", href: "/facturacion", icon: Receipt };
 const INVENTORY: NavItem = { label: "Inventario", href: "/inventario", icon: Package };
 const TEMPLATES: NavItem = { label: "Plantillas", href: "/plantillas", icon: MessageSquareText };
@@ -62,7 +65,7 @@ export function navFor(role: Role, shipments = false): NavSections {
   const ship = shipments ? [SHIPMENTS] : [];
   if (role === "SUPER_ADMIN") {
     return {
-      main: [PANEL, ORDERS, ...ship, QUOTES, RATES, CLIENTS, INVENTORY, SUPPLIERS, MONEY, BILLING],
+      main: [PANEL, ORDERS, ...ship, QUOTES, RATES, CLIENTS, INVENTORY, SUPPLIERS, MONEY, BILLING, FINANCE],
       settings: [CATALOG, TEMPLATES, USERS, STORE, TRASH, BACKUP],
     };
   }

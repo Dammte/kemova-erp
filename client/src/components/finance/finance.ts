@@ -1,0 +1,111 @@
+export type ExpenseCategory =
+  | "rent"
+  | "social_security"
+  | "advisor"
+  | "supplies"
+  | "tools"
+  | "marketing"
+  | "other";
+
+export const CATEGORY_LABEL: Record<ExpenseCategory, string> = {
+  rent: "Alquiler y local",
+  social_security: "Cuota de autónomos",
+  advisor: "Gestoría",
+  supplies: "Suministros y seguros",
+  tools: "Herramientas y equipos",
+  marketing: "Publicidad",
+  other: "Otros",
+};
+export const CATEGORIES = Object.keys(CATEGORY_LABEL) as ExpenseCategory[];
+
+/** GET /api/finance/expenses?month=. Amounts before VAT. */
+export interface Expense {
+  id: string;
+  concept: string;
+  category: ExpenseCategory;
+  date: string;
+  month: string;
+  amount: string;
+  vatPct: number;
+  status: "pending" | "paid";
+  paidOn: string | null;
+  recurringId: string | null;
+  note: string | null;
+}
+
+/** GET /api/finance/recurring. */
+export interface RecurringExpense {
+  id: string;
+  concept: string;
+  category: ExpenseCategory;
+  amount: string;
+  vatPct: number;
+  dayOfMonth: number;
+  startMonth: string;
+  endMonth: string | null;
+}
+
+export interface FinanceMonth {
+  month: string;
+  directIncome: string;
+  partnerIncome: string;
+  income: string;
+  parts: string;
+  expenses: string;
+  fixedExpenses: string;
+  profit: string;
+  vat: string;
+  irpf: string;
+  repairs: number;
+  pending: string;
+}
+
+/** GET /api/finance/summary. */
+export interface FinanceSummary {
+  from: string;
+  to: string;
+  months: FinanceMonth[];
+  totals: {
+    income: string;
+    parts: string;
+    expenses: string;
+    profit: string;
+    vat: string;
+    irpf: string;
+    repairs: number;
+    pending: string;
+    marginPerRepair: string | null;
+    breakEvenRepairs: number | null;
+  };
+}
+
+/** With VAT: what a cost before VAT really takes out of the account. */
+export const withVat = (e: Pick<Expense, "amount" | "vatPct">) =>
+  Math.round(Number(e.amount) * (100 + e.vatPct)) / 100;
+
+const SHORT = [
+  "ene",
+  "feb",
+  "mar",
+  "abr",
+  "may",
+  "jun",
+  "jul",
+  "ago",
+  "sept",
+  "oct",
+  "nov",
+  "dic",
+];
+/** «2026-11» → «nov 2026». */
+export const shortMonth = (m: string) =>
+  `${SHORT[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
+
+/** «Necesitas 12 reparaciones al mes para cubrir los gastos fijos». */
+export function breakEvenText(t: FinanceSummary["totals"]): string {
+  if (t.breakEvenRepairs === null)
+    return "Aún no hay reparaciones con las que calcularlo.";
+  if (t.breakEvenRepairs === 0) return "No hay gastos fijos que cubrir.";
+  const n = t.breakEvenRepairs;
+  return `Con lo que deja de media cada reparación (${t.marginPerRepair?.replace(".", ",")} € tras las piezas), cubres los gastos fijos con ${n} ${n === 1 ? "reparación" : "reparaciones"} al mes.`;
+}

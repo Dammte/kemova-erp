@@ -1,0 +1,595 @@
+"use client";
+
+import { useEffect, useState, type FormEvent } from "react";
+import { Button, MoneyInput, TextField } from "@/components/ui";
+import { currentMonth } from "@/components/shipments/Commissions";
+import { API_URL, apiFetch, errorMessage } from "@/lib/api";
+import { formatEur } from "@/lib/format";
+import {
+  CATEGORIES,
+  CATEGORY_LABEL,
+  breakEvenText,
+  shortMonth,
+  withVat,
+  type Expense,
+  type ExpenseCategory,
+  type FinanceSummary,
+  type RecurringExpense,
+} from "./finance";
+import styles from "./Finance.module.css";
+
+const URL_FINANCE = `${API_URL}/finance`;
+
+async function load<T>(url: string): Promise<T | null> {
+  try {
+    const res = await apiFetch(url);
+    return res.ok ? ((await res.json()) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Finanzas (Daniel, 2026-12-06): how the business is doing, for the owner.
+ * An estimate to decide with: the books and the tax returns are the gestoría's.
+ */
+export function FinancePage() {
+  const now = currentMonth();
+  const [from, setFrom] = useState(`${now.slice(0, 4)}-01`);
+  const [to, setTo] = useState(now);
+  const [month, setMonth] = useState(now);
+  const [summary, setSummary] = useState<FinanceSummary | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [reload, setReload] = useState(0);
+  const changed = () => setReload((n) => n + 1);
+
+  useEffect(() => {
+    let live = true;
+    setFailed(false);
+    void load<FinanceSummary>(
+      `${URL_FINANCE}/summary?from=${from}&to=${to}`,
+    ).then((s) => {
+      if (!live) return;
+      setSummary(s);
+      setFailed(!s);
+    });
+    return () => {
+      live = false;
+    };
+  }, [from, to, reload]);
+
+  const t = summary?.totals;
+  return (
+    <div className={styles.page}>
+      <header className={styles.top}>
+        <h1 className={styles.title}>Finanzas</h1>
+        <div className={styles.range}>
+          <label>
+            Desde
+            <input
+              type="month"
+              value={from}
+              max={to}
+              onChange={(e) => e.target.value && setFrom(e.target.value)}
+            />
+          </label>
+          <label>
+            Hasta
+            <input
+              type="month"
+              value={to}
+              min={from}
+              max={now}
+              onChange={(e) => e.target.value && setTo(e.target.value)}
+            />
+          </label>
+        </div>
+      </header>
+      <p className={styles.muted}>
+        Importes sin IVA. Es una estimación para que veas cómo va el negocio;
+        los libros y los impuestos los presenta tu gestoría.
+      </p>
+
+      {failed && (
+        <p role="alert" className={styles.error}>
+          No se han podido cargar las finanzas. Comprueba la conexión.
+        </p>
+      )}
+      {!summary && !failed && <p className={styles.muted}>Cargando…</p>}
+
+      {t && summary && (
+        <>
+          <section className={styles.tiles} aria-label="Resultado del periodo">
+            <Tile label="Ingresos" value={t.income} />
+            <Tile label="Piezas" value={t.parts} minus />
+            <Tile label="Gastos" value={t.expenses} minus />
+            <Tile label="Beneficio" value={t.profit} strong />
+            <Tile
+              label="IVA a apartar"
+              value={t.vat}
+              hint="IVA cobrado menos el de piezas y gastos"
+            />
+            <Tile
+              label="IRPF a apartar"
+              value={t.irpf}
+              hint="20 % del beneficio (modelo 130)"
+            />
+          </section>
+          <p className={styles.muted}>
+            {t.repairs}{" "}
+            {t.repairs === 1
+              ? "reparación entregada"
+              : "reparaciones entregadas"}
+            . {breakEvenText(t)}
+            {Number(t.pending) > 0 &&
+              ` Gastos pendientes de pago: ${formatEur(t.pending)} con IVA.`}
+          </p>
+
+          <section className={styles.card} aria-labelledby="finance-months">
+            <h2 id="finance-months" className={styles.cardTitle}>
+              Mes a mes
+            </h2>
+            <div className={styles.tableWrap}>
+              <table className={styles.table} aria-label="Resultado por mes">
+                <thead>
+                  <tr>
+                    <th scope="col">Mes</th>
+                    <th scope="col" className={styles.num}>
+                      Ingresos
+                    </th>
+                    <th scope="col" className={styles.num}>
+                      Piezas
+                    </th>
+                    <th scope="col" className={styles.num}>
+                      Gastos
+                    </th>
+                    <th scope="col" className={styles.num}>
+                      Beneficio
+                    </th>
+                    <th scope="col" className={styles.num}>
+                      Reparaciones
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {summary.months.map((m) => (
+                    <tr key={m.month}>
+                      <td>
+                        <button
+                          type="button"
+                          className={styles.link}
+                          onClick={() => setMonth(m.month)}
+                        >
+                          {shortMonth(m.month)}
+                        </button>
+                      </td>
+                      <td className={styles.num}>{formatEur(m.income)}</td>
+                      <td className={styles.num}>{formatEur(m.parts)}</td>
+                      <td className={styles.num}>{formatEur(m.expenses)}</td>
+                      <td
+                        className={`${styles.num} ${Number(m.profit) < 0 ? styles.negative : ""}`}
+                      >
+                        {formatEur(m.profit)}
+                      </td>
+                      <td className={styles.num}>{m.repairs}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </>
+      )}
+
+      <Expenses
+        month={month}
+        onMonth={setMonth}
+        onChange={changed}
+        reload={reload}
+      />
+      <Recurring onChange={changed} />
+    </div>
+  );
+}
+
+function Tile({
+  label,
+  value,
+  hint,
+  minus,
+  strong,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+  minus?: boolean;
+  strong?: boolean;
+}) {
+  return (
+    <div className={styles.tile}>
+      <p className={styles.muted}>{label}</p>
+      <p
+        className={`${styles.amount} ${strong && Number(value) < 0 ? styles.negative : ""}`}
+      >
+        {minus && Number(value) > 0 ? "− " : ""}
+        {formatEur(value)}
+      </p>
+      {hint && <p className={styles.hint}>{hint}</p>}
+    </div>
+  );
+}
+
+const today = () =>
+  new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Madrid" });
+
+/** The month's costs: mark them paid, add a one-off. */
+function Expenses({
+  month,
+  onMonth,
+  onChange,
+  reload,
+}: {
+  month: string;
+  onMonth: (m: string) => void;
+  onChange: () => void;
+  reload: number;
+}) {
+  const [rows, setRows] = useState<Expense[] | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    void load<Expense[]>(`${URL_FINANCE}/expenses?month=${month}`).then(
+      (r) => live && setRows(r),
+    );
+    return () => {
+      live = false;
+    };
+  }, [month, reload]);
+
+  const toggle = async (e: Expense) => {
+    setProblem(null);
+    const res = await apiFetch(`${URL_FINANCE}/expenses/${e.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        status: e.status === "paid" ? "pending" : "paid",
+      }),
+    }).catch(() => null);
+    if (!res?.ok) {
+      setProblem(
+        res
+          ? await errorMessage(res, "No se ha podido guardar.")
+          : "No se ha podido guardar.",
+      );
+      return;
+    }
+    onChange();
+  };
+
+  return (
+    <section className={styles.card} aria-labelledby="finance-expenses">
+      <div className={styles.cardHead}>
+        <h2 id="finance-expenses" className={styles.cardTitle}>
+          Gastos de {shortMonth(month)}
+        </h2>
+        <label className={styles.range}>
+          Mes
+          <input
+            type="month"
+            value={month}
+            onChange={(e) => e.target.value && onMonth(e.target.value)}
+          />
+        </label>
+      </div>
+      {!rows ? (
+        <p className={styles.muted}>Cargando…</p>
+      ) : rows.length === 0 ? (
+        <p className={styles.muted}>Ningún gasto este mes.</p>
+      ) : (
+        <ul className={styles.list}>
+          {rows.map((e) => (
+            <li key={e.id} className={styles.row}>
+              <span>
+                <strong>{e.concept}</strong>
+                <span className={styles.hint}>
+                  {CATEGORY_LABEL[e.category]}
+                  {e.recurringId ? " · fijo" : ""} · {formatEur(e.amount)} + IVA{" "}
+                  {e.vatPct} %
+                </span>
+              </span>
+              <span className={styles.num}>{formatEur(withVat(e))}</span>
+              <label className={styles.paid}>
+                <input
+                  type="checkbox"
+                  checked={e.status === "paid"}
+                  onChange={() => void toggle(e)}
+                />
+                {e.status === "paid" ? "Pagado" : "Pendiente"}
+              </label>
+            </li>
+          ))}
+        </ul>
+      )}
+      {problem && (
+        <p role="alert" className={styles.error}>
+          {problem}
+        </p>
+      )}
+      {adding ? (
+        <ExpenseForm
+          kind="one-off"
+          month={month}
+          onCancel={() => setAdding(false)}
+          onSaved={() => {
+            setAdding(false);
+            onChange();
+          }}
+        />
+      ) : (
+        <p>
+          <Button size="sm" onClick={() => setAdding(true)}>
+            Añadir un gasto
+          </Button>
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** The costs that come back each month. */
+function Recurring({ onChange }: { onChange: () => void }) {
+  const [rows, setRows] = useState<RecurringExpense[] | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [reload, setReload] = useState(0);
+  const now = currentMonth();
+
+  useEffect(() => {
+    let live = true;
+    void load<RecurringExpense[]>(`${URL_FINANCE}/recurring`).then(
+      (r) => live && setRows(r),
+    );
+    return () => {
+      live = false;
+    };
+  }, [reload]);
+
+  const stop = async (r: RecurringExpense) => {
+    await apiFetch(`${URL_FINANCE}/recurring/${r.id}`, {
+      method: "DELETE",
+    }).catch(() => null);
+    setReload((n) => n + 1);
+    onChange();
+  };
+
+  const active = rows?.filter((r) => !r.endMonth || r.endMonth >= now) ?? [];
+  return (
+    <section className={styles.card} aria-labelledby="finance-recurring">
+      <h2 id="finance-recurring" className={styles.cardTitle}>
+        Gastos fijos
+      </h2>
+      <p className={styles.muted}>
+        Cada mes se apuntan solos como «pendiente»; tú marcas cuándo los pagas.
+      </p>
+      {rows && active.length === 0 && (
+        <p className={styles.muted}>Aún no hay gastos fijos.</p>
+      )}
+      {active.length > 0 && (
+        <ul className={styles.list}>
+          {active.map((r) => (
+            <li key={r.id} className={styles.row}>
+              <span>
+                <strong>{r.concept}</strong>
+                <span className={styles.hint}>
+                  {CATEGORY_LABEL[r.category]} · día {r.dayOfMonth} · desde{" "}
+                  {shortMonth(r.startMonth)}
+                  {r.endMonth ? ` hasta ${shortMonth(r.endMonth)}` : ""}
+                </span>
+              </span>
+              <span className={styles.num}>
+                {formatEur(r.amount)} + IVA {r.vatPct} %
+              </span>
+              <Button size="sm" variant="ghost" onClick={() => void stop(r)}>
+                Dejar de apuntarlo
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {adding ? (
+        <ExpenseForm
+          kind="recurring"
+          month={now}
+          onCancel={() => setAdding(false)}
+          onSaved={() => {
+            setAdding(false);
+            setReload((n) => n + 1);
+            onChange();
+          }}
+        />
+      ) : (
+        <p>
+          <Button size="sm" onClick={() => setAdding(true)}>
+            Añadir un gasto fijo
+          </Button>
+        </p>
+      )}
+    </section>
+  );
+}
+
+function ExpenseForm({
+  kind,
+  month,
+  onCancel,
+  onSaved,
+}: {
+  kind: "one-off" | "recurring";
+  month: string;
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const recurring = kind === "recurring";
+  const [concept, setConcept] = useState("");
+  const [category, setCategory] = useState<ExpenseCategory>(
+    recurring ? "rent" : "tools",
+  );
+  const [amount, setAmount] = useState<number | null>(null);
+  const [vatPct, setVatPct] = useState(21);
+  const [date, setDate] = useState(
+    month === currentMonth() ? today() : `${month}-01`,
+  );
+  const [paid, setPaid] = useState(!recurring);
+  const [startMonth, setStartMonth] = useState(month);
+  const [day, setDay] = useState("1");
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const missing = !concept.trim()
+    ? "Escribe el concepto."
+    : amount === null || amount <= 0
+      ? "Escribe el importe."
+      : undefined;
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    if (missing || saving) return;
+    setSaving(true);
+    setProblem(null);
+    const body = recurring
+      ? {
+          concept,
+          category,
+          amount,
+          vatPct,
+          startMonth,
+          dayOfMonth: Math.min(28, Math.max(1, Number(day) || 1)),
+        }
+      : {
+          concept,
+          category,
+          amount,
+          vatPct,
+          date,
+          status: paid ? "paid" : "pending",
+        };
+    try {
+      const res = await apiFetch(
+        `${URL_FINANCE}/${recurring ? "recurring" : "expenses"}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        },
+      );
+      if (!res.ok) {
+        setProblem(await errorMessage(res, "No se ha podido guardar."));
+        return;
+      }
+      onSaved();
+    } catch {
+      setProblem("No se ha podido guardar. Comprueba la conexión.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form
+      className={styles.form}
+      onSubmit={save}
+      aria-label={recurring ? "Nuevo gasto fijo" : "Nuevo gasto"}
+    >
+      <TextField
+        label="Concepto"
+        value={concept}
+        maxLength={80}
+        onChange={(e) => setConcept(e.target.value)}
+      />
+      <label className={styles.select}>
+        Categoría
+        <select
+          value={category}
+          onChange={(e) => setCategory(e.target.value as ExpenseCategory)}
+        >
+          {CATEGORIES.map((c) => (
+            <option key={c} value={c}>
+              {CATEGORY_LABEL[c]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <MoneyInput label="Importe sin IVA" value={amount} onChange={setAmount} />
+      <label className={styles.select}>
+        IVA
+        <select
+          value={vatPct}
+          onChange={(e) => setVatPct(Number(e.target.value))}
+        >
+          <option value={21}>21 %</option>
+          <option value={10}>10 %</option>
+          <option value={4}>4 %</option>
+          <option value={0}>Sin IVA</option>
+        </select>
+      </label>
+      {recurring ? (
+        <>
+          <label className={styles.select}>
+            Desde
+            <input
+              type="month"
+              value={startMonth}
+              onChange={(e) => e.target.value && setStartMonth(e.target.value)}
+            />
+          </label>
+          <TextField
+            label="Día del mes"
+            inputMode="numeric"
+            value={day}
+            onChange={(e) => setDay(e.target.value)}
+          />
+        </>
+      ) : (
+        <>
+          <label className={styles.select}>
+            Fecha
+            <input
+              type="date"
+              value={date}
+              onChange={(e) => e.target.value && setDate(e.target.value)}
+            />
+          </label>
+          <label className={styles.paid}>
+            <input
+              type="checkbox"
+              checked={paid}
+              onChange={(e) => setPaid(e.target.checked)}
+            />
+            Ya pagado
+          </label>
+        </>
+      )}
+      {problem && (
+        <p role="alert" className={styles.error}>
+          {problem}
+        </p>
+      )}
+      <p className={styles.actions}>
+        <Button
+          type="submit"
+          size="sm"
+          variant="primary"
+          loading={saving}
+          loadingText="Guardando…"
+          disabledReason={missing}
+        >
+          Guardar
+        </Button>
+        <Button size="sm" variant="ghost" onClick={onCancel}>
+          Cancelar
+        </Button>
+      </p>
+    </form>
+  );
+}
