@@ -1,4 +1,14 @@
-import { Body, Controller, Get, Post, Put, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Put,
+  Query,
+} from '@nestjs/common';
 import { IsOptional, IsUUID, Matches } from 'class-validator';
 import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -6,7 +16,10 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { UserRole } from '../users/entities/user.entity';
 import { CashService } from './cash.service';
 import { CorrectCashLineDto } from './dto/correct-cash-line.dto';
-import { CreateCashMovementDto } from './dto/create-cash-movement.dto';
+import {
+  CreateCashMovementDto,
+  UpdateCashMovementDto,
+} from './dto/create-cash-movement.dto';
 import { SaveCashCountDto } from './dto/save-cash-count.dto';
 
 class CashDayQueryDto {
@@ -46,6 +59,15 @@ export class CashController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.cash.addMovement(user, dto);
+  }
+
+  /** Whether an entry or exit counts in Finanzas. */
+  @Patch('movements/:id')
+  setInFinance(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateCashMovementDto,
+  ) {
+    return this.cash.setInFinance(id, dto);
   }
 
   /** Design 3.2 «Corregir un día cerrado»: partners only, with a reason. */

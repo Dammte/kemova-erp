@@ -49,6 +49,13 @@ export class CashMovement {
   @Column({ type: 'varchar', length: 200 })
   reason: string;
 
+  /**
+   * Counts in Finanzas as income (entry) or cost (exit) of the business.
+   * Off by default: most entries and exits only move cash around.
+   */
+  @Column({ type: 'boolean', default: false })
+  inFinance: boolean;
+
   @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({
     name: 'createdById',

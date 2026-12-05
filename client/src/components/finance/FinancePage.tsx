@@ -59,6 +59,8 @@ export function FinancePage() {
   }, [from, to, reload]);
 
   const t = summary?.totals;
+  // Only when something in Dinero is marked to count in Finanzas.
+  const hasCash = summary?.months.some((m) => Number(m.cash) !== 0) ?? false;
   return (
     <div className={styles.page}>
       <header className={styles.top}>
@@ -103,6 +105,13 @@ export function FinancePage() {
             <Tile label="Ingresos" value={t.income} />
             <Tile label="Piezas" value={t.parts} minus />
             <Tile label="Gastos" value={t.expenses} minus />
+            {hasCash && (
+              <Tile
+                label="Dinero marcado"
+                value={t.cash}
+                hint="Entradas menos salidas de Dinero que cuentan en Finanzas"
+              />
+            )}
             <Tile label="Beneficio" value={t.profit} strong />
             <Tile
               label="IVA a apartar"
@@ -143,6 +152,11 @@ export function FinancePage() {
                     <th scope="col" className={styles.num}>
                       Gastos
                     </th>
+                    {hasCash && (
+                      <th scope="col" className={styles.num}>
+                        Dinero
+                      </th>
+                    )}
                     <th scope="col" className={styles.num}>
                       Beneficio
                     </th>
@@ -166,6 +180,9 @@ export function FinancePage() {
                       <td className={styles.num}>{formatEur(m.income)}</td>
                       <td className={styles.num}>{formatEur(m.parts)}</td>
                       <td className={styles.num}>{formatEur(m.expenses)}</td>
+                      {hasCash && (
+                        <td className={styles.num}>{formatEur(m.cash)}</td>
+                      )}
                       <td
                         className={`${styles.num} ${Number(m.profit) < 0 ? styles.negative : ""}`}
                       >

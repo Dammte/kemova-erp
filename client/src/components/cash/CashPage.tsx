@@ -277,6 +277,9 @@ export function CashPage() {
                           )}
                           {m.orderId && m.note && <span className={styles.muted}> · {m.note}</span>}
                           {m.offHours && <span className={styles.offHours}>{offHoursNote(m)}</span>}
+                          {data.store.isMain && (m.kind === "in" || m.kind === "out") && (
+                            <FinanceToggle line={m} onSaved={reload} />
+                          )}
                           {m.corrected && (
                             <span className={styles.corrected} title={`Motivo: ${m.corrected.reason}`}>
                               {correctedNote(m)}
@@ -342,7 +345,7 @@ export function CashPage() {
               {(open || data.count) && (
                 <CountForm day={data} storeId={storeId} editable={open} onSaved={reload} />
               )}
-              {open && <MovementForm storeId={storeId} onSaved={reload} />}
+              {open && <MovementForm storeId={storeId} canCount={data.store.isMain === true} onSaved={reload} />}
             </aside>
           </div>
         </>
@@ -442,8 +445,61 @@ function CountForm({
   );
 }
 
-function MovementForm({ storeId, onSaved }: { storeId: string; onSaved: (message: string) => void }) {
+/**
+ * Whether an entry or exit counts in Finanzas as income or cost of the
+ * business. Most only move cash around (change from the bank), so it is off
+ * unless marked.
+ */
+function FinanceToggle({ line, onSaved }: { line: CashLine; onSaved: (message: string) => void }) {
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const toggle = async () => {
+    setSaving(true);
+    setProblem(null);
+    try {
+      const res = await apiFetch(`${API_URL}/cash/movements/${line.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ inFinance: !line.inFinance }),
+      });
+      if (!res.ok) {
+        setProblem(await errorMessage(res, "No se ha podido cambiar."));
+        return;
+      }
+      onSaved(line.inFinance ? "Ya no cuenta en Finanzas" : "Cuenta en Finanzas");
+    } catch {
+      setProblem("No se ha podido cambiar: se ha perdido la conexión.");
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <>
+      <label className={`${styles.inFinance} ${styles.noPrint}`}>
+        <input type="checkbox" checked={line.inFinance === true} disabled={saving} onChange={() => void toggle()} />
+        Cuenta en Finanzas
+      </label>
+      {problem && (
+        <span role="alert" className={styles.error}>
+          {problem}
+        </span>
+      )}
+    </>
+  );
+}
+
+function MovementForm({
+  storeId,
+  canCount,
+  onSaved,
+}: {
+  storeId: string;
+  /** Kemova's own workshop: its entries and exits can count in Finanzas. */
+  canCount: boolean;
+  onSaved: (message: string) => void;
+}) {
   const [kind, setKind] = useState<"in" | "out">("out");
+  const [inFinance, setInFinance] = useState(false);
   const [amount, setAmount] = useState<number | null>(null);
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
@@ -459,7 +515,13 @@ function MovementForm({ storeId, onSaved }: { storeId: string; onSaved: (message
       const res = await apiFetch(`${API_URL}/cash/movements`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ storeId: storeId || undefined, kind, amount, reason: reason.trim() }),
+        body: JSON.stringify({
+          storeId: storeId || undefined,
+          kind,
+          amount,
+          reason: reason.trim(),
+          ...(canCount && inFinance ? { inFinance: true } : {}),
+        }),
       });
       if (!res.ok) {
         // Amount and reason stay, so nothing has to be typed again.
@@ -469,6 +531,7 @@ function MovementForm({ storeId, onSaved }: { storeId: string; onSaved: (message
       onSaved(`${kind === "in" ? "Entrada" : "Salida"} de ${formatEur(amount)} anotada`);
       setAmount(null);
       setReason("");
+      setInFinance(false);
     } catch {
       setProblem("No se ha podido anotar: se ha perdido la conexión.");
     } finally {
@@ -490,6 +553,12 @@ function MovementForm({ storeId, onSaved }: { storeId: string; onSaved: (message
       </div>
       <MoneyInput label="Importe" value={amount} onChange={setAmount} />
       <TextField label="Motivo" value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} />
+      {canCount && (
+        <label className={styles.inFinance}>
+          <input type="checkbox" checked={inFinance} onChange={(e) => setInFinance(e.target.checked)} />
+          Cuenta en Finanzas ({kind === "in" ? "es un ingreso del negocio" : "es un gasto del negocio"})
+        </label>
+      )}
       {problem && (
         <p role="alert" className={styles.error}>
           {problem}

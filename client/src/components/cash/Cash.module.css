@@ -393,3 +393,13 @@
 .methods {
   grid-template-columns: repeat(2, 1fr);
 }
+
+/* An entry or exit that counts in Finanzas (Kemova's own workshop only). */
+.inFinance {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-1);
+  margin-top: 2px;
+  color: var(--k-text-muted);
+  font: var(--k-text-sm);
+}

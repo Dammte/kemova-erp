@@ -125,6 +125,87 @@ describe('Finanzas: costs and the profit of each month', () => {
     expect(res.body.months).toHaveLength(2);
   });
 
+  it('adds the till entries and exits marked «Cuenta en Finanzas», and only those', async () => {
+    const add = (body: object) =>
+      send('post', '/api/cash/movements', { kind: 'in', ...body });
+    const sale = await add({
+      amount: 60,
+      reason: 'Venta de una funda',
+      inFinance: true,
+    });
+    expect(sale.status).toBe(201);
+    // Change brought from the bank: cash moved around, not income.
+    await add({ amount: 200, reason: 'Cambio del banco' });
+    const cable = await add({
+      kind: 'out',
+      amount: 15,
+      reason: 'Cable para el taller',
+    });
+
+    const day = await get('/api/cash/day');
+    expect(day.body.store.isMain).toBe(true);
+    expect(day.body.movements).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: sale.body.id, inFinance: true }),
+        expect.objectContaining({ id: cable.body.id, inFinance: false }),
+      ]),
+    );
+
+    const marked = await send('patch', `/api/cash/movements/${cable.body.id}`, {
+      inFinance: true,
+    });
+    expect(marked.body).toEqual({ id: cable.body.id, inFinance: true });
+
+    const summary = async () =>
+      (await get(`/api/finance/summary?from=${now}&to=${now}`)).body;
+    const s = await summary();
+    expect(s.months[0].cash).toBe('45.00');
+    expect(s.totals.cash).toBe('45.00');
+
+    // Unmarking takes it out again.
+    await send('patch', `/api/cash/movements/${sale.body.id}`, {
+      inFinance: false,
+    });
+    const after = await summary();
+    expect(after.months[0].cash).toBe('-15.00');
+    expect(Number(after.months[0].profit)).toBeCloseTo(
+      Number(s.months[0].profit) - 60,
+    );
+
+    // A partner store's till is the store's money, never Kemova's.
+    const store = (
+      await send('post', '/api/stores', {
+        name: 'Villarcayo',
+        city: 'Villarcayo',
+        prefix: 'VC',
+      })
+    ).body.id;
+    const partner = await add({
+      storeId: store,
+      amount: 10,
+      reason: 'x',
+      inFinance: true,
+    });
+    expect(partner.status).toBe(400);
+    const plain = await add({ storeId: store, amount: 10, reason: 'Fondo' });
+    expect(
+      (
+        await send('patch', `/api/cash/movements/${plain.body.id}`, {
+          inFinance: true,
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await send(
+          'patch',
+          '/api/cash/movements/00000000-0000-4000-8000-000000000000',
+          { inFinance: true },
+        )
+      ).status,
+    ).toBe(404);
+  });
+
   it('is only for the owner', async () => {
     expect((await t.http().get('/api/finance/summary')).status).toBe(401);
   });

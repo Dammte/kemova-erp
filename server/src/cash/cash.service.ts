@@ -12,7 +12,10 @@ import { Store } from '../stores/entities/store.entity';
 import { OrderPayment } from '../service-order/entities/order-payment.entity';
 import { PaymentMethod } from '../service-order/entities/service-order.entity';
 import { CorrectCashLineDto } from './dto/correct-cash-line.dto';
-import { CreateCashMovementDto } from './dto/create-cash-movement.dto';
+import {
+  CreateCashMovementDto,
+  UpdateCashMovementDto,
+} from './dto/create-cash-movement.dto';
 import { SaveCashCountDto } from './dto/save-cash-count.dto';
 import {
   CashCorrection,
@@ -53,6 +56,9 @@ const TILL = `p.method <> 'credit' AND p.origin <> 'migrated'`;
 const signed = `CASE WHEN p.kind = 'refund' THEN -p.amount ELSE p.amount END`;
 const manualSigned = `CASE WHEN m.kind = 'out' THEN -m.amount ELSE m.amount END`;
 
+const NOT_MAIN =
+  'Solo el dinero del taller de Kemova cuenta en Finanzas: el de una tienda aliada es suyo';
+
 /** One line of a cash day: a payment of an order, or cash put in or taken out by hand. */
 export interface CashLine {
   id: string;
@@ -69,6 +75,8 @@ export interface CashLine {
   orderCode: string | null;
   clientName: string | null;
   userName: string | null;
+  /** An entry or exit that counts in Finanzas; always false for a payment. */
+  inFinance: boolean;
   /** The last correction of a closed day's line, if any. */
   corrected: {
     by: string | null;
@@ -80,7 +88,14 @@ export interface CashLine {
 }
 
 export interface CashDay {
-  store: { id: string; name: string; opensAt: string; closesAt: string };
+  store: {
+    id: string;
+    name: string;
+    /** Kemova's own workshop: only its entries and exits can count in Finanzas. */
+    isMain: boolean;
+    opensAt: string;
+    closesAt: string;
+  };
   date: string;
   /** open: the current cash day; closed: an earlier one. */
   status: 'open' | 'closed';
@@ -191,7 +206,7 @@ export class CashService {
                 p.method, (${signed})::numeric(12,2)::text AS amount, p.note,
                 o.id AS "orderId", o.code AS "orderCode",
                 trim(c."firstName" || ' ' || coalesce(c."lastName", '')) AS "clientName",
-                u."fullName" AS "userName",
+                u."fullName" AS "userName", false AS "inFinance",
                 (SELECT json_build_object('by', cu."fullName", 'at', k."createdAt", 'before', k.before, 'reason', k.reason)
                    FROM cash_corrections k LEFT JOIN users cu ON cu.id = k."createdById"
                   WHERE k."paymentId" = p.id ORDER BY k."createdAt" DESC LIMIT 1) AS corrected
@@ -204,7 +219,7 @@ export class CashService {
          UNION ALL
          SELECT m.id, m.kind, m."createdAt", ${offHours('m."createdAt"')},
                 'cash', (${manualSigned})::numeric(12,2)::text, m.reason,
-                NULL, NULL, NULL, u."fullName",
+                NULL, NULL, NULL, u."fullName", m."inFinance",
                 (SELECT json_build_object('by', cu."fullName", 'at', k."createdAt", 'before', k.before, 'reason', k.reason)
                    FROM cash_corrections k LEFT JOIN users cu ON cu.id = k."createdById"
                   WHERE k."movementId" = m.id ORDER BY k."createdAt" DESC LIMIT 1) AS corrected
@@ -272,6 +287,7 @@ export class CashService {
       store: {
         id: store.id,
         name: store.name,
+        isMain: store.isMain,
         opensAt: store.cashOpensAt.slice(0, 5),
         closesAt: store.cashClosesAt.slice(0, 5),
       },
@@ -411,6 +427,7 @@ export class CashService {
       store: {
         id: store.id,
         name: store.name,
+        isMain: store.isMain,
         opensAt: store.cashOpensAt.slice(0, 5),
         closesAt: store.cashClosesAt.slice(0, 5),
       },
@@ -436,11 +453,15 @@ export class CashService {
     dto: CreateCashMovementDto,
   ): Promise<{ id: string; date: string }> {
     const store = await this.storeFor(actor, dto.storeId);
+    if (dto.inFinance && !store.isMain) {
+      throw new BadRequestException(NOT_MAIN);
+    }
     const saved = await this.db.getRepository(CashMovementEntity).save({
       storeId: store.id,
       kind: dto.kind,
       amount: dto.amount.toFixed(2),
       reason: dto.reason,
+      inFinance: dto.inFinance ?? false,
       createdById: actor.id,
     });
     const [{ date }] = await this.db.query<{ date: string }[]>(
@@ -448,6 +469,27 @@ export class CashService {
       [store.id, saved.createdAt],
     );
     return { id: saved.id, date };
+  }
+
+  /**
+   * Marks or unmarks an entry or exit as counting in Finanzas. It changes
+   * no amount, so closed days can be marked too.
+   */
+  async setInFinance(
+    id: string,
+    dto: UpdateCashMovementDto,
+  ): Promise<{ id: string; inFinance: boolean }> {
+    const repo = this.db.getRepository(CashMovementEntity);
+    const movement = await repo.findOne({
+      where: { id },
+      relations: { store: true },
+    });
+    if (!movement) throw new NotFoundException('Movimiento no encontrado');
+    if (dto.inFinance && !movement.store?.isMain) {
+      throw new BadRequestException(NOT_MAIN);
+    }
+    await repo.update(id, { inFinance: dto.inFinance });
+    return { id, inFinance: dto.inFinance };
   }
 
   /**
