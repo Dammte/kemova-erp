@@ -53,6 +53,8 @@ export interface FinanceMonth {
   parts: string;
   expenses: string;
   fixedExpenses: string;
+  /** Entries minus exits marked «Cuenta en Finanzas» in Dinero, as they are. */
+  cash: string;
   profit: string;
   vat: string;
   irpf: string;
@@ -69,6 +71,7 @@ export interface FinanceSummary {
     income: string;
     parts: string;
     expenses: string;
+    cash: string;
     profit: string;
     vat: string;
     irpf: string;

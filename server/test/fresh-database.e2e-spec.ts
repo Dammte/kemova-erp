@@ -92,6 +92,7 @@ describe('Migrations on an empty database', () => {
       'RateCosts1767200000000',
       'InvoiceReports1767300000000',
       'Finance1767400000000',
+      'CashInFinance1767500000000',
     ]);
   });
 

@@ -1,5 +1,6 @@
 import { Transform } from 'class-transformer';
 import {
+  IsBoolean,
   IsEnum,
   IsNotEmpty,
   IsNumber,
@@ -32,4 +33,14 @@ export class CreateCashMovementDto {
   @IsNotEmpty({ message: 'Escribe el motivo' })
   @MaxLength(200)
   reason: string;
+
+  /** Counts in Finanzas (the main workshop only). */
+  @IsOptional()
+  @IsBoolean()
+  inFinance?: boolean;
+}
+
+export class UpdateCashMovementDto {
+  @IsBoolean({ message: 'Indica si cuenta en Finanzas' })
+  inFinance: boolean;
 }

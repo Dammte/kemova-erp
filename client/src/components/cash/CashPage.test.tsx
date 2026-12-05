@@ -180,6 +180,45 @@ describe("CashPage", () => {
     expect(await screen.findByText("Salida de 12,50 € anotada")).toBeTruthy();
   });
 
+  it("counts an entry or exit in Finanzas only when marked, and only at Kemova's workshop", async () => {
+    // A partner store's till never offers it.
+    render(<CashPage />);
+    await screen.findByRole("button", { name: "Anotar salida" });
+    expect(screen.queryByText(/Cuenta en Finanzas/)).toBeNull();
+    cleanup();
+
+    const main: CashDay = { ...DAY, store: { ...DAY.store, isMain: true } };
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url.startsWith("/api/cash/day")) return json(main);
+      if (url === "/api/cash/movements") return json({ id: "m2", date: DAY.date }, 201);
+      if (url === "/api/cash/movements/m1") return json({ id: "m1", inFinance: true });
+      return json([]);
+    });
+    render(<CashPage />);
+    await screen.findByRole("button", { name: "Anotar salida" });
+    fireEvent.change(screen.getByLabelText("Importe"), { target: { value: "15" } });
+    fireEvent.change(screen.getByLabelText("Motivo"), { target: { value: "Cable para el taller" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Cuenta en Finanzas (es un gasto del negocio)" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Anotar salida" }));
+    });
+    const post = fetchMock.mock.calls.find(([url]) => url === "/api/cash/movements");
+    expect(JSON.parse(post?.[1].body as string)).toEqual({
+      kind: "out",
+      amount: 15,
+      reason: "Cable para el taller",
+      inFinance: true,
+    });
+
+    // An exit already written down is marked from its row.
+    await act(async () => {
+      fireEvent.click(screen.getByRole("checkbox", { name: "Cuenta en Finanzas" }));
+    });
+    const patch = fetchMock.mock.calls.find(([url]) => url === "/api/cash/movements/m1");
+    expect(patch?.[1].method).toBe("PATCH");
+    expect(JSON.parse(patch?.[1].body as string)).toEqual({ inFinance: true });
+  });
+
   it("opens a closed day read-only", async () => {
     render(<CashPage />);
     fireEvent.click(await screen.findByRole("button", { name: "Jue 29/10" }));

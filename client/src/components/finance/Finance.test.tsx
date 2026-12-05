@@ -23,6 +23,7 @@ const TOTALS: FinanceSummary["totals"] = {
   income: "2000.00",
   parts: "500.00",
   expenses: "590.00",
+  cash: "0.00",
   profit: "910.00",
   vat: "250.00",
   irpf: "182.00",
@@ -99,6 +100,8 @@ describe("FinancePage", () => {
       screen.getByText(/cubres los gastos fijos con 10 reparaciones/),
     ).toBeTruthy();
     expect(screen.getByRole("list").textContent).toContain("484,00");
+    // Nothing in Dinero counts: no tile nor column for it.
+    expect(within(tiles).queryByText("Dinero marcado")).toBeNull();
 
     await act(async () => {
       fireEvent.click(screen.getByRole("checkbox", { name: "Pendiente" }));
@@ -110,6 +113,45 @@ describe("FinancePage", () => {
     expect(JSON.parse(String((patch?.[1] as RequestInit).body))).toEqual({
       status: "paid",
     });
+  });
+
+  it("shows the Dinero entries and exits that count in Finanzas", async () => {
+    const month = {
+      month: "2026-12",
+      directIncome: "0.00",
+      partnerIncome: "0.00",
+      income: "0.00",
+      parts: "0.00",
+      expenses: "0.00",
+      fixedExpenses: "0.00",
+      cash: "45.00",
+      profit: "45.00",
+      vat: "0.00",
+      irpf: "9.00",
+      repairs: 0,
+      pending: "0.00",
+    };
+    fetchMock.mockImplementation(async (url: string) =>
+      url.includes("/summary")
+        ? new Response(
+            JSON.stringify({
+              from: "2026-12",
+              to: "2026-12",
+              months: [month],
+              totals: { ...TOTALS, cash: "45.00" },
+            }),
+          )
+        : new Response("[]"),
+    );
+    render(<FinancePage />);
+    await act(async () => {});
+    const tiles = screen.getByRole("region", { name: "Resultado del periodo" });
+    expect(within(tiles).getByText("Dinero marcado")).toBeTruthy();
+    const table = screen.getByRole("table", { name: "Resultado por mes" });
+    expect(
+      within(table).getByRole("columnheader", { name: "Dinero" }),
+    ).toBeTruthy();
+    expect(table.textContent).toContain("45,00");
   });
 
   it("adds a recurring cost", async () => {

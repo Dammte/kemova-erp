@@ -63,6 +63,11 @@ export interface FinanceMonth {
   expenses: string;
   /** Without VAT, of `expenses`: the ones that come back each month. */
   fixedExpenses: string;
+  /**
+   * Entries minus exits of the till marked «Cuenta en Finanzas», taken as
+   * they are (no VAT): other income or costs of the business.
+   */
+  cash: string;
   profit: string;
   /** VAT charged minus VAT paid on parts and costs: to set aside. */
   vat: string;
@@ -315,6 +320,13 @@ export class FinanceService {
               < $1::date + make_interval(months => $2::int)
         GROUP BY 1`,
     );
+    const marked = await byMonth(
+      `SELECT ${madrid('m."createdAt"')} AS month,
+              sum(CASE WHEN m.kind = 'out' THEN -m.amount ELSE m.amount END)::text AS v
+         FROM cash_movements m JOIN stores s ON s.id = m."storeId" AND s."isMain"
+        WHERE m."inFinance" AND ${window('m."createdAt"')}
+        GROUP BY 1`,
+    );
     const costs = await this.expenses.find({
       where: { month: Between(first, last) },
     });
@@ -334,7 +346,8 @@ export class FinanceService {
         (n, e) => n + Math.round((cents(e.amount) * e.vatPct) / 100),
         0,
       );
-      const profit = income - partsNet - net;
+      const cash = cents(marked.get(month)?.v);
+      const profit = income - partsNet - net + cash;
       const vat = gross - income - Math.round((partsNet * VAT) / 100) - costVat;
       return {
         month,
@@ -344,6 +357,7 @@ export class FinanceService {
         parts: euros(partsNet),
         expenses: euros(net),
         fixedExpenses: euros(fixed),
+        cash: euros(cash),
         profit: euros(profit),
         vat: euros(vat),
         irpf: euros(Math.max(0, Math.round((profit * IRPF_PCT) / 100))),
@@ -379,6 +393,7 @@ export class FinanceService {
         income: euros(income),
         parts: euros(partsTotal),
         expenses: euros(sum('expenses')),
+        cash: euros(sum('cash')),
         profit: euros(profit),
         vat: euros(sum('vat')),
         // IRPF goes on the period's profit, not month by month.

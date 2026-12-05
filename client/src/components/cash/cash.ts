@@ -16,11 +16,13 @@ export interface CashLine {
   orderCode: string | null;
   clientName: string | null;
   userName: string | null;
+  /** An entry or exit that counts in Finanzas (only Kemova's own workshop). */
+  inFinance?: boolean;
   /** The last correction of a closed day's line (design 3.2). */
   corrected: { by: string | null; at: string; before: string; reason: string } | null;
 }
 export interface CashDay {
-  store: { id: string; name: string; opensAt: string; closesAt: string };
+  store: { id: string; name: string; isMain?: boolean; opensAt: string; closesAt: string };
   date: string;
   status: "open" | "closed";
   byMethod: Record<CashMethod, { amount: string; count: number }>;
