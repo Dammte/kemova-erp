@@ -1,0 +1,131 @@
+import { ORIGIN, TestContext, createTestApp } from './utils/harness';
+
+const month = (offset: number) => {
+  const [y, m] = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Madrid',
+    year: 'numeric',
+    month: '2-digit',
+  })
+    .format(new Date())
+    .split('-')
+    .map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + offset, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+};
+
+describe('Finanzas: costs and the profit of each month', () => {
+  let t: TestContext;
+  let sa: string;
+  const now = month(0);
+  const before = month(-1);
+
+  const send = (
+    method: 'post' | 'patch' | 'delete',
+    url: string,
+    body: object = {},
+  ) => t.http()[method](url).set('Cookie', sa).set('Origin', ORIGIN).send(body);
+  const get = (url: string) => t.http().get(url).set('Cookie', sa);
+
+  beforeAll(async () => {
+    t = await createTestApp();
+    sa = await t.login(t.superAdmin.email);
+  });
+  afterAll(() => t.close());
+
+  it('creates each month of a recurring cost on its own, as pending, once', async () => {
+    const rent = await send('post', '/api/finance/recurring', {
+      concept: 'Alquiler (subarriendo)',
+      category: 'rent',
+      amount: 400,
+      vatPct: 21,
+      dayOfMonth: 1,
+      startMonth: before,
+    });
+    expect(rent.status).toBe(201);
+    await send('post', '/api/finance/recurring', {
+      concept: 'Cuota de autónomos',
+      category: 'social_security',
+      amount: 90,
+      vatPct: 0,
+      startMonth: before,
+    });
+
+    const list = await get(`/api/finance/expenses?month=${before}`);
+    expect(list.status).toBe(200);
+    expect(list.body).toEqual([
+      expect.objectContaining({
+        concept: 'Alquiler (subarriendo)',
+        amount: '400.00',
+        status: 'pending',
+        date: `${before}-01`,
+      }),
+      expect.objectContaining({ concept: 'Cuota de autónomos' }),
+    ]);
+    // Reading again does not double anything.
+    await get(`/api/finance/expenses?month=${before}`);
+    const [{ n }] = await t.db.query(
+      `SELECT count(*)::int AS n FROM expenses WHERE month = $1`,
+      [before],
+    );
+    expect(n).toBe(2);
+
+    const paid = await send(
+      'patch',
+      `/api/finance/expenses/${list.body[0].id}`,
+      { status: 'paid' },
+    );
+    expect(paid.body).toMatchObject({ status: 'paid', paidOn: `${before}-01` });
+
+    const del = await send(
+      'delete',
+      `/api/finance/expenses/${list.body[0].id}`,
+    );
+    expect(del.status).toBe(400);
+  });
+
+  it('works out income, costs, profit, VAT and IRPF of each month', async () => {
+    const [{ id: mainId }] = await t.db.query(
+      `SELECT id FROM stores WHERE "isMain"`,
+    );
+    // A one-off cost with VAT, paid.
+    await send('post', '/api/finance/expenses', {
+      concept: 'Estación de soldadura',
+      category: 'tools',
+      amount: 100,
+      date: `${before}-10`,
+      status: 'paid',
+    });
+    // 242 € charged at the workshop last month.
+    const [{ id: userId }] = await t.db.query(`SELECT id FROM users LIMIT 1`);
+    const clientId = (await send('post', '/api/clients', { firstName: 'Ana' }))
+      .body.id;
+    const orderId = (
+      await send('post', '/api/service-orders', { clientId, totalPrice: 242 })
+    ).body.id;
+    await t.db.query(
+      `INSERT INTO order_payments ("orderId", "storeId", kind, method, amount, "createdById", "createdAt")
+       VALUES ($1, $2, 'charge', 'card', 242, $3, ($4 || '-12 12:00')::timestamp AT TIME ZONE 'Europe/Madrid')`,
+      [orderId, mainId, userId, before],
+    );
+
+    const res = await get(`/api/finance/summary?from=${before}&to=${now}`);
+    expect(res.status).toBe(200);
+    expect(res.body.months[0]).toMatchObject({
+      month: before,
+      directIncome: '242.00',
+      income: '200.00',
+      // 400 rent + 90 fee + 100 tools.
+      expenses: '590.00',
+      fixedExpenses: '490.00',
+      profit: '-390.00',
+      // 42 charged − 84 on the rent − 21 on the tools.
+      vat: '-63.00',
+      irpf: '0.00',
+    });
+    expect(res.body.months).toHaveLength(2);
+  });
+
+  it('is only for the owner', async () => {
+    expect((await t.http().get('/api/finance/summary')).status).toBe(401);
+  });
+});

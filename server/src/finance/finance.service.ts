@@ -1,0 +1,397 @@
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Between, DataSource, Repository } from 'typeorm';
+import {
+  CreateExpenseDto,
+  CreateRecurringExpenseDto,
+  UpdateExpenseDto,
+  UpdateRecurringExpenseDto,
+} from './dto/expense.dto';
+import {
+  Expense,
+  ExpenseStatus,
+  RecurringExpense,
+} from './entities/expense.entity';
+
+const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+const thisMonth = () =>
+  new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Madrid',
+    year: 'numeric',
+    month: '2-digit',
+  }).format(new Date());
+const cents = (v: string | number | null | undefined) =>
+  Math.round(Number(v ?? 0) * 100);
+const euros = (c: number) => (c / 100).toFixed(2);
+
+/** The months from `from` to `to`, both included. */
+export function monthsBetween(from: string, to: string): string[] {
+  const out: string[] = [];
+  let [y, m] = from.split('-').map(Number);
+  const [ty, tm] = to.split('-').map(Number);
+  while (y < ty || (y === ty && m <= tm)) {
+    out.push(`${y}-${String(m).padStart(2, '0')}`);
+    m += 1;
+    if (m === 13) {
+      m = 1;
+      y += 1;
+    }
+  }
+  return out;
+}
+
+/** Spanish VAT on repairs; an estimate, the gestoría files the real return. */
+const VAT = 21;
+/** Modelo 130: 20 % of the quarter's profit, paid on account of IRPF. */
+const IRPF_PCT = 20;
+
+export interface FinanceMonth {
+  month: string;
+  /** With VAT: the workshop's own charges, minus refunds. */
+  directIncome: string;
+  /** With VAT: what the partner stores' delivered orders leave Kemova. */
+  partnerIncome: string;
+  /** Without VAT. */
+  income: string;
+  /** Without VAT: parts bought (purchase invoices). */
+  parts: string;
+  /** Without VAT: the month's costs, paid or not. */
+  expenses: string;
+  /** Without VAT, of `expenses`: the ones that come back each month. */
+  fixedExpenses: string;
+  profit: string;
+  /** VAT charged minus VAT paid on parts and costs: to set aside. */
+  vat: string;
+  /** 20 % of the profit (modelo 130), when there is profit. */
+  irpf: string;
+  /** Orders delivered (the workshop's and the partner stores'). */
+  repairs: number;
+  /** Costs still unpaid. */
+  pending: string;
+}
+
+/**
+ * Finanzas (Daniel, 2026-12-06): how the business is doing. An estimate for
+ * the owner, never the books: those, and the tax returns, are the gestoría's.
+ */
+@Injectable()
+export class FinanceService {
+  constructor(
+    @InjectRepository(Expense) private readonly expenses: Repository<Expense>,
+    @InjectRepository(RecurringExpense)
+    private readonly recurring: Repository<RecurringExpense>,
+    private readonly db: DataSource,
+  ) {}
+
+  private static month(m: string | undefined, fallback: string): string {
+    const v = m ?? fallback;
+    if (!MONTH.test(v)) {
+      throw new BadRequestException('El mes debe tener la forma AAAA-MM');
+    }
+    return v;
+  }
+
+  // ---- Recurring costs ----
+
+  listRecurring() {
+    return this.recurring.find({ order: { concept: 'ASC' } });
+  }
+
+  async createRecurring(dto: CreateRecurringExpenseDto) {
+    const saved = await this.recurring.save(
+      this.recurring.create({
+        concept: dto.concept.trim(),
+        category: dto.category,
+        amount: dto.amount.toFixed(2),
+        vatPct: dto.vatPct ?? 21,
+        dayOfMonth: dto.dayOfMonth ?? 1,
+        startMonth: dto.startMonth,
+        endMonth: dto.endMonth ?? null,
+      }),
+    );
+    await this.generate(thisMonth());
+    return saved;
+  }
+
+  /** Changes apply to the months still to be created; past ones stay. */
+  async updateRecurring(id: string, dto: UpdateRecurringExpenseDto) {
+    const r = await this.recurring.findOneBy({ id });
+    if (!r) throw new NotFoundException('Gasto fijo no encontrado');
+    Object.assign(r, {
+      ...dto,
+      ...(dto.concept !== undefined ? { concept: dto.concept.trim() } : {}),
+      ...(dto.amount !== undefined ? { amount: dto.amount.toFixed(2) } : {}),
+    });
+    if (r.endMonth && r.endMonth < r.startMonth) {
+      throw new BadRequestException(
+        'El último mes no puede ser anterior al primero',
+      );
+    }
+    return this.recurring.save(r);
+  }
+
+  /** Stops it after this month; one that has not started yet is deleted. */
+  async removeRecurring(id: string) {
+    const r = await this.recurring.findOneBy({ id });
+    if (!r) throw new NotFoundException('Gasto fijo no encontrado');
+    // Kept, with this month as its last: past months still count as fixed.
+    r.endMonth = thisMonth() < r.startMonth ? r.startMonth : thisMonth();
+    if (r.startMonth > thisMonth()) {
+      await this.recurring.delete({ id });
+      return;
+    }
+    await this.recurring.save(r);
+  }
+
+  /**
+   * Creates, as «pendiente», each recurring cost's months up to `upTo` that do
+   * not exist yet. Run whenever expenses are read, so the PC being off on the
+   * 1st never loses a month; the unique index keeps it from doubling one.
+   */
+  async generate(upTo: string): Promise<void> {
+    const last = upTo < thisMonth() ? upTo : thisMonth();
+    for (const r of await this.recurring.find()) {
+      const end = r.endMonth && r.endMonth < last ? r.endMonth : last;
+      if (end < r.startMonth) continue;
+      const months = monthsBetween(r.startMonth, end);
+      const have = new Set(
+        (
+          await this.expenses.find({
+            where: { recurringId: r.id },
+            select: { month: true },
+          })
+        ).map((e) => e.month),
+      );
+      const missing = months.filter((m) => !have.has(m));
+      if (!missing.length) continue;
+      await this.expenses
+        .createQueryBuilder()
+        .insert()
+        .values(
+          missing.map((m) => ({
+            concept: r.concept,
+            category: r.category,
+            date: `${m}-${String(r.dayOfMonth).padStart(2, '0')}`,
+            month: m,
+            amount: r.amount,
+            vatPct: r.vatPct,
+            recurringId: r.id,
+          })),
+        )
+        .orIgnore()
+        .execute();
+    }
+  }
+
+  // ---- Expenses ----
+
+  async listExpenses(month: string | undefined) {
+    const m = FinanceService.month(month, thisMonth());
+    await this.generate(m);
+    return this.expenses.find({
+      where: { month: m },
+      order: { date: 'ASC', concept: 'ASC' },
+    });
+  }
+
+  createExpense(dto: CreateExpenseDto) {
+    const status = (dto.status ?? ExpenseStatus.PENDING) as ExpenseStatus;
+    return this.expenses.save(
+      this.expenses.create({
+        concept: dto.concept.trim(),
+        category: dto.category,
+        date: dto.date,
+        month: dto.date.slice(0, 7),
+        amount: dto.amount.toFixed(2),
+        vatPct: dto.vatPct ?? 21,
+        status,
+        paidOn: status === ExpenseStatus.PAID ? (dto.paidOn ?? dto.date) : null,
+        note: dto.note?.trim() || null,
+      }),
+    );
+  }
+
+  async updateExpense(id: string, dto: UpdateExpenseDto) {
+    const e = await this.expenses.findOneBy({ id });
+    if (!e) throw new NotFoundException('Gasto no encontrado');
+    if (dto.concept !== undefined) e.concept = dto.concept.trim();
+    if (dto.category !== undefined) e.category = dto.category;
+    if (dto.amount !== undefined) e.amount = dto.amount.toFixed(2);
+    if (dto.vatPct !== undefined) e.vatPct = dto.vatPct;
+    if (dto.note !== undefined) e.note = dto.note?.trim() || null;
+    if (dto.date !== undefined) {
+      e.date = dto.date;
+      e.month = dto.date.slice(0, 7);
+    }
+    if (dto.status !== undefined) {
+      e.status = dto.status as ExpenseStatus;
+      e.paidOn =
+        e.status === ExpenseStatus.PAID
+          ? (dto.paidOn ?? e.paidOn ?? e.date)
+          : null;
+    } else if (dto.paidOn !== undefined && e.status === ExpenseStatus.PAID) {
+      e.paidOn = dto.paidOn;
+    }
+    return this.expenses.save(e);
+  }
+
+  /** A recurring month deleted by hand is not created again. */
+  async removeExpense(id: string) {
+    const e = await this.expenses.findOneBy({ id });
+    if (!e) throw new NotFoundException('Gasto no encontrado');
+    if (e.recurringId) {
+      throw new BadRequestException(
+        'Es un mes de un gasto fijo: márcalo como pagado o cambia su importe',
+      );
+    }
+    await this.expenses.delete({ id });
+  }
+
+  // ---- Result ----
+
+  /** Each month from `from` to `to` (default: this year so far), and the totals. */
+  async summary(from: string | undefined, to: string | undefined) {
+    const now = thisMonth();
+    const last = FinanceService.month(to, now);
+    const first = FinanceService.month(from, `${last.slice(0, 4)}-01`);
+    if (first > last) {
+      throw new BadRequestException('El primer mes va antes que el último');
+    }
+    const months = monthsBetween(first, last);
+    if (months.length > 36) {
+      throw new BadRequestException('Como mucho 36 meses de una vez');
+    }
+    await this.generate(last);
+    const start = `${first}-01`;
+    const range = [start, months.length] as const;
+    const byMonth = async (sql: string) =>
+      new Map(
+        (
+          await this.db.query<{ month: string; v: string; n?: string }[]>(sql, [
+            ...range,
+          ])
+        ).map((r) => [r.month, r]),
+      );
+    // Periods in Madrid time: from the first day of `first` for N months.
+    const madrid = (col: string) =>
+      `to_char(${col} AT TIME ZONE 'Europe/Madrid', 'YYYY-MM')`;
+    const window = (col: string) =>
+      `${col} >= ($1::date)::timestamp AT TIME ZONE 'Europe/Madrid'
+       AND ${col} < (($1::date) + make_interval(months => $2::int))::timestamp AT TIME ZONE 'Europe/Madrid'`;
+
+    const direct = await byMonth(
+      `SELECT ${madrid('p."createdAt"')} AS month,
+              sum(CASE WHEN p.kind = 'refund' THEN -p.amount ELSE p.amount END)::text AS v
+         FROM order_payments p JOIN stores s ON s.id = p."storeId" AND s."isMain"
+        WHERE p.method <> 'credit' AND ${window('p."createdAt"')}
+        GROUP BY 1`,
+    );
+    const partner = await byMonth(
+      `SELECT ${madrid('o."deliveredAt"')} AS month,
+              sum(coalesce(o."amountPaid", 0) - o."commissionAmount")::text AS v
+         FROM service_orders o
+        WHERE o."deletedAt" IS NULL AND o."commissionAmount" IS NOT NULL
+          AND ${window('o."deliveredAt"')}
+        GROUP BY 1`,
+    );
+    const repairs = await byMonth(
+      `SELECT ${madrid('o."deliveredAt"')} AS month, count(*)::text AS v
+         FROM service_orders o
+        WHERE o."deletedAt" IS NULL AND o.status = 'entregado'
+          AND o."warrantyOfId" IS NULL AND ${window('o."deliveredAt"')}
+        GROUP BY 1`,
+    );
+    const parts = await byMonth(
+      `SELECT to_char(coalesce(i."invoiceDate", (i."createdAt" AT TIME ZONE 'Europe/Madrid')::date), 'YYYY-MM') AS month,
+              sum(l.quantity * l."unitCost")::text AS v
+         FROM purchase_invoice_lines l JOIN purchase_invoices i ON i.id = l."invoiceId"
+        WHERE coalesce(i."invoiceDate", (i."createdAt" AT TIME ZONE 'Europe/Madrid')::date)
+              >= $1::date
+          AND coalesce(i."invoiceDate", (i."createdAt" AT TIME ZONE 'Europe/Madrid')::date)
+              < $1::date + make_interval(months => $2::int)
+        GROUP BY 1`,
+    );
+    const costs = await this.expenses.find({
+      where: { month: Between(first, last) },
+    });
+
+    const rows: FinanceMonth[] = months.map((month) => {
+      const d = cents(direct.get(month)?.v);
+      const p = cents(partner.get(month)?.v);
+      const gross = d + p;
+      const income = Math.round((gross * 100) / (100 + VAT));
+      const partsNet = cents(parts.get(month)?.v);
+      const mine = costs.filter((e) => e.month === month);
+      const net = mine.reduce((n, e) => n + cents(e.amount), 0);
+      const fixed = mine
+        .filter((e) => e.recurringId)
+        .reduce((n, e) => n + cents(e.amount), 0);
+      const costVat = mine.reduce(
+        (n, e) => n + Math.round((cents(e.amount) * e.vatPct) / 100),
+        0,
+      );
+      const profit = income - partsNet - net;
+      const vat = gross - income - Math.round((partsNet * VAT) / 100) - costVat;
+      return {
+        month,
+        directIncome: euros(d),
+        partnerIncome: euros(p),
+        income: euros(income),
+        parts: euros(partsNet),
+        expenses: euros(net),
+        fixedExpenses: euros(fixed),
+        profit: euros(profit),
+        vat: euros(vat),
+        irpf: euros(Math.max(0, Math.round((profit * IRPF_PCT) / 100))),
+        repairs: Number(repairs.get(month)?.v ?? 0),
+        pending: euros(
+          mine
+            .filter((e) => e.status === ExpenseStatus.PENDING)
+            .reduce(
+              (n, e) =>
+                n +
+                cents(e.amount) +
+                Math.round((cents(e.amount) * e.vatPct) / 100),
+              0,
+            ),
+        ),
+      };
+    });
+
+    const sum = (k: keyof FinanceMonth) =>
+      rows.reduce((n, r) => n + cents(r[k] as string), 0);
+    const income = sum('income');
+    const partsTotal = sum('parts');
+    const profit = sum('profit');
+    const count = rows.reduce((n, r) => n + r.repairs, 0);
+    // What a repair leaves after its parts, and how many cover a month's fixed costs.
+    const perRepair = count ? (income - partsTotal) / count : null;
+    const fixedPerMonth = sum('fixedExpenses') / months.length;
+    return {
+      from: first,
+      to: last,
+      months: rows,
+      totals: {
+        income: euros(income),
+        parts: euros(partsTotal),
+        expenses: euros(sum('expenses')),
+        profit: euros(profit),
+        vat: euros(sum('vat')),
+        // IRPF goes on the period's profit, not month by month.
+        irpf: euros(Math.max(0, Math.round((profit * IRPF_PCT) / 100))),
+        repairs: count,
+        pending: euros(sum('pending')),
+        marginPerRepair:
+          perRepair === null ? null : euros(Math.round(perRepair)),
+        breakEvenRepairs:
+          perRepair && perRepair > 0
+            ? Math.ceil(fixedPerMonth / perRepair)
+            : null,
+      },
+    };
+  }
+}
