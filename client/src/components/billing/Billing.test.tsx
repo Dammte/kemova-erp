@@ -1,0 +1,181 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
+import { BillingPage } from "./BillingPage";
+import {
+  monthName,
+  previousMonth,
+  reportCsv,
+  type InvoiceReport,
+} from "./billing";
+
+vi.mock("@/components/auth/AuthProvider", () => ({
+  useAuth: () => ({ user: { id: "u1", role: "SUPER_ADMIN" } }),
+}));
+
+const line = (
+  orderId: string,
+  code: string,
+  paid: string,
+  commission: string,
+  excluded: { reason: string } | null = null,
+) => ({
+  orderId,
+  orderCode: code,
+  deliveredAt: "2026-11-15T11:00:00.000Z",
+  device: "Galaxy A54",
+  amountPaid: paid,
+  commissionAmount: commission,
+  toKenova: (Number(paid) - Number(commission)).toFixed(2),
+  excluded,
+});
+
+const REPORT: InvoiceReport = {
+  id: "rep1",
+  store: { id: "s1", name: "Medina" },
+  month: "2026-11",
+  status: "review",
+  lines: [
+    line("o1", "MD-0001", "119.00", "20.00"),
+    line("o2", "MD-0002", "30.00", "20.00"),
+  ],
+  orders: 2,
+  collected: "149.00",
+  commission: "40.00",
+  toKenova: "109.00",
+  odooRef: null,
+  note: null,
+  readyAt: null,
+  registeredAt: null,
+};
+
+describe("billing helpers", () => {
+  it("names months and goes back one", () => {
+    expect(monthName("2026-11")).toBe("noviembre de 2026");
+    expect(previousMonth("2026-01")).toBe("2025-12");
+    expect(previousMonth("2026-12")).toBe("2026-11");
+  });
+
+  it("writes the invoiced orders with base and VAT for Odoo, leaving out the excluded", () => {
+    const csv = reportCsv({
+      ...REPORT,
+      lines: [
+        REPORT.lines[0],
+        line("o2", "MD-0002", "30.00", "20.00", { reason: "Garantía" }),
+      ],
+    });
+    const rows = csv.replace("﻿", "").trim().split("\r\n");
+    expect(rows).toEqual([
+      "orden;fecha;equipo;cobrado;comision;base;iva;total",
+      "MD-0001;2026-11-15;Galaxy A54;119,00;20,00;81,82;17,18;99,00",
+      "Total;;;;;81,82;17,18;99,00",
+    ]);
+  });
+});
+
+describe("BillingPage", () => {
+  const fetchMock = vi.fn();
+  beforeEach(() => {
+    fetchMock.mockReset();
+    vi.stubGlobal("fetch", fetchMock);
+  });
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
+
+  it("leaves an order out with a reason and then marks the month ready", async () => {
+    // The server's state: each change is what the next load returns.
+    let state: InvoiceReport = REPORT;
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/history")) return new Response("[]");
+      if (init?.method === "PUT") {
+        expect(JSON.parse(String(init.body))).toEqual({
+          reason: "Garantía de otra orden",
+        });
+        state = {
+          ...REPORT,
+          lines: [
+            REPORT.lines[0],
+            {
+              ...REPORT.lines[1],
+              excluded: { reason: "Garantía de otra orden" },
+            },
+          ],
+          orders: 1,
+          toKenova: "99.00",
+        };
+        return new Response(JSON.stringify(state));
+      }
+      if (init?.method === "POST") {
+        state = { ...state, status: "ready" };
+        return new Response(JSON.stringify(state));
+      }
+      return new Response(JSON.stringify([state]));
+    });
+    render(<BillingPage />);
+    await act(async () => {});
+    const card = screen.getByRole("region", { name: "Facturación de Medina" });
+    expect(within(card).getByText("En revisión")).toBeTruthy();
+    const rows = within(card).getAllByRole("row");
+    fireEvent.click(
+      within(rows[2]).getByRole("button", { name: "Quitar de la factura" }),
+    );
+    fireEvent.change(
+      within(card).getByRole("textbox", {
+        name: "Por qué no se factura MD-0002",
+      }),
+      {
+        target: { value: "Garantía de otra orden" },
+      },
+    );
+    await act(async () => {
+      fireEvent.click(within(card).getByRole("button", { name: "Quitar" }));
+    });
+    expect(
+      within(card).getByText("No se factura: Garantía de otra orden"),
+    ).toBeTruthy();
+    expect(within(card).getByText(/1 orden ·/)).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.click(
+        within(card).getByRole("button", { name: "Listo para Odoo" }),
+      );
+    });
+    const post = fetchMock.mock.calls.find(
+      (c) => (c[1] as RequestInit | undefined)?.method === "POST",
+    );
+    expect(String(post?.[0])).toMatch(/\/invoice-reports\/rep1\/ready$/);
+    expect(within(card).getByText("Listo para Odoo")).toBeTruthy();
+    expect(
+      within(card).getByRole("textbox", { name: "Número de factura de Odoo" }),
+    ).toBeTruthy();
+  });
+
+  it("offers to start the review of a month nobody has opened", async () => {
+    fetchMock.mockImplementation(
+      async (url: string) =>
+        new Response(
+          url.endsWith("/history")
+            ? "[]"
+            : JSON.stringify([{ ...REPORT, id: null, status: null }]),
+        ),
+    );
+    render(<BillingPage />);
+    await act(async () => {});
+    const card = screen.getByRole("region", { name: "Facturación de Medina" });
+    expect(within(card).getByText("Sin abrir")).toBeTruthy();
+    expect(
+      within(card).getByRole("button", { name: "Empezar la revisión" }),
+    ).toBeTruthy();
+    expect(
+      within(card).queryByRole("button", { name: "Quitar de la factura" }),
+    ).toBeNull();
+  });
+});

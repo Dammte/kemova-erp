@@ -1,0 +1,110 @@
+import { VAT_PCT } from "@/components/shipments/invoiceDraftModel";
+
+export type ReportStatus = "review" | "ready" | "registered";
+
+export const STATUS_LABEL: Record<ReportStatus | "none", string> = {
+  none: "Sin abrir",
+  review: "En revisión",
+  ready: "Listo para Odoo",
+  registered: "Registrado en Odoo",
+};
+
+/** GET /api/invoice-reports?month=: one order of a store's month. */
+export interface ReportLine {
+  orderId: string;
+  orderCode: string;
+  deliveredAt: string;
+  device: string | null;
+  amountPaid: string;
+  commissionAmount: string;
+  /** What the customer paid minus the store's commission. */
+  toKenova: string;
+  excluded: { reason: string } | null;
+}
+
+/** GET /api/invoice-reports?month=: a partner store's month, opened or not. */
+export interface InvoiceReport {
+  id: string | null;
+  store: { id: string; name: string };
+  month: string;
+  status: ReportStatus | null;
+  lines: ReportLine[];
+  orders: number;
+  collected: string;
+  commission: string;
+  toKenova: string;
+  odooRef: string | null;
+  note: string | null;
+  readyAt: string | null;
+  registeredAt: string | null;
+}
+
+/** GET /api/invoice-reports/history. */
+export interface ReportSummary {
+  id: string;
+  store: { id: string; name: string };
+  month: string;
+  status: ReportStatus;
+  odooRef: string | null;
+  orders: number | null;
+  toKenova: string | null;
+}
+
+/** «2026-11» → «noviembre de 2026». */
+export function monthName(month: string): string {
+  const [y, m] = month.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("es-ES", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+/** The month before `month`, AAAA-MM. */
+export function previousMonth(month: string): string {
+  const [y, m] = month.split("-").map(Number);
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
+}
+
+const cell = (v: string) =>
+  /[;"\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+const comma = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
+
+/**
+ * The report as a sheet to copy into Odoo: one row per invoiced order with
+ * its base and VAT (rounded per line, as Odoo does), and the total.
+ */
+export function reportCsv(r: InvoiceReport): string {
+  const head = "orden;fecha;equipo;cobrado;comision;base;iva;total";
+  let base = 0;
+  let vat = 0;
+  const rows = r.lines
+    .filter((l) => !l.excluded)
+    .map((l) => {
+      const total = Math.round(Number(l.toKenova) * 100);
+      const b = Math.round((total * 100) / (100 + VAT_PCT));
+      base += b;
+      vat += total - b;
+      return [
+        cell(l.orderCode),
+        l.deliveredAt.slice(0, 10),
+        cell(l.device ?? ""),
+        comma(Math.round(Number(l.amountPaid) * 100)),
+        comma(Math.round(Number(l.commissionAmount) * 100)),
+        comma(b),
+        comma(total - b),
+        comma(total),
+      ].join(";");
+    });
+  const sum = [
+    "Total",
+    "",
+    "",
+    "",
+    "",
+    comma(base),
+    comma(vat),
+    comma(base + vat),
+  ].join(";");
+  return `﻿${[head, ...rows, sum].join("\r\n")}\r\n`;
+}
