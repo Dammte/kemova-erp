@@ -28,11 +28,13 @@ describe('commissionFor', () => {
     ).toBe('7.50');
   });
 
-  it('pays a fixed amount per device, whatever was charged', () => {
-    expect(
-      commissionFor(store(CommissionType.FIXED, '8.00'), { amountPaid: 0 })
-        .commissionAmount,
-    ).toBe('8.00');
+  it('pays a fixed amount per device, never more than was charged', () => {
+    const fixed = (paid: number) =>
+      commissionFor(store(CommissionType.FIXED, '20.00'), { amountPaid: paid })
+        .commissionAmount;
+    expect(fixed(129)).toBe('20.00');
+    expect(fixed(15)).toBe('15.00');
+    expect(fixed(0)).toBe('0.00');
   });
 
   it('a warranty claim earns nothing', () => {
