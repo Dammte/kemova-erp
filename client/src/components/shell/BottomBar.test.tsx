@@ -52,6 +52,7 @@ describe("BottomBar", () => {
       "Inventario",
       "Proveedores",
       "Dinero",
+      "Facturación",
       "Catálogo",
       "Plantillas",
       "Usuarios",

@@ -1,0 +1,152 @@
+.page {
+  display: grid;
+  gap: var(--k-space-4);
+  max-width: 960px;
+  padding: var(--k-space-4);
+}
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--k-space-3);
+}
+.title {
+  margin: 0;
+  font: var(--k-text-xl);
+  font-weight: 600;
+}
+.month {
+  display: grid;
+  gap: var(--k-space-1);
+  font: var(--k-text-sm);
+}
+.month input {
+  min-height: 40px;
+  padding: 0 var(--k-space-2);
+  border: var(--k-border-w) solid var(--k-border);
+  border-radius: var(--k-radius-md);
+  background: var(--k-surface);
+  color: inherit;
+}
+.muted {
+  margin: 0;
+  color: var(--k-text-muted);
+  font: var(--k-text-sm);
+}
+.error {
+  margin: 0;
+  color: var(--k-danger);
+}
+.card {
+  display: grid;
+  gap: var(--k-space-3);
+  padding: var(--k-space-3) var(--k-space-4);
+  border: var(--k-border-w) solid var(--k-border);
+  border-radius: var(--k-radius-md);
+  background: var(--k-surface);
+}
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cardTitle {
+  margin: 0;
+  font: var(--k-text-md);
+  font-weight: 600;
+}
+.headSum {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.chip_none,
+.chip_review,
+.chip_ready,
+.chip_registered {
+  padding: 2px var(--k-space-2);
+  border-radius: 999px;
+  font: var(--k-text-xs);
+  background: var(--k-surface-2, var(--k-border));
+}
+.chip_review {
+  color: var(--k-warning, inherit);
+}
+.chip_registered {
+  color: var(--k-success, inherit);
+}
+.totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-4);
+  margin: 0;
+}
+.totals dt {
+  color: var(--k-text-muted);
+  font: var(--k-text-xs);
+}
+.totals dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.strong dd {
+  font-weight: 600;
+}
+.tableWrap {
+  overflow-x: auto;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font: var(--k-text-sm);
+}
+.table th,
+.table td {
+  padding: var(--k-space-2);
+  border-bottom: var(--k-border-w) solid var(--k-border);
+  text-align: left;
+  vertical-align: top;
+}
+.num {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.out td {
+  color: var(--k-text-muted);
+}
+.out .num {
+  text-decoration: line-through;
+}
+.reason {
+  display: block;
+  font: var(--k-text-xs);
+}
+.leave {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--k-space-2);
+}
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--k-accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--k-space-2);
+}

@@ -1,0 +1,94 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Put,
+  Query,
+} from '@nestjs/common';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { Roles } from '../auth/decorators/roles.decorator';
+import type { AuthUser } from '../auth/auth.types';
+import { UserRole } from '../users/entities/user.entity';
+import {
+  ExcludeOrderDto,
+  MarkReadyDto,
+  OpenInvoiceReportDto,
+  RegisterInvoiceDto,
+} from './dto/invoice-report.dto';
+import { InvoiceReportsService } from './invoice-reports.service';
+
+/** Facturación: the partner stores' months, reviewed before Odoo. Owner only. */
+@Controller('invoice-reports')
+@Roles(UserRole.SUPER_ADMIN)
+export class InvoiceReportsController {
+  constructor(private readonly reports: InvoiceReportsService) {}
+
+  /** Every partner store's report for ?month=AAAA-MM (this month by default). */
+  @Get()
+  month(
+    @Query('month') month: string | undefined,
+    @CurrentUser() actor: AuthUser,
+  ) {
+    return this.reports.month(month, actor);
+  }
+
+  /** Every report opened so far, newest first. */
+  @Get('history')
+  history() {
+    return this.reports.history();
+  }
+
+  @Post()
+  open(@Body() dto: OpenInvoiceReportDto, @CurrentUser() actor: AuthUser) {
+    return this.reports.open(dto.storeId, dto.month, actor);
+  }
+
+  @Put(':id/exclusions/:orderId')
+  exclude(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Body() dto: ExcludeOrderDto,
+    @CurrentUser() actor: AuthUser,
+  ) {
+    return this.reports.exclude(id, orderId, dto.reason, actor);
+  }
+
+  @Delete(':id/exclusions/:orderId')
+  include(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @CurrentUser() actor: AuthUser,
+  ) {
+    return this.reports.include(id, orderId, actor);
+  }
+
+  @Post(':id/ready')
+  ready(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: MarkReadyDto,
+    @CurrentUser() actor: AuthUser,
+  ) {
+    return this.reports.markReady(id, dto.note, actor);
+  }
+
+  @Post(':id/review')
+  reopen(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() actor: AuthUser,
+  ) {
+    return this.reports.reopen(id, actor);
+  }
+
+  @Post(':id/registered')
+  register(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: RegisterInvoiceDto,
+    @CurrentUser() actor: AuthUser,
+  ) {
+    return this.reports.register(id, dto.odooRef, actor);
+  }
+}
