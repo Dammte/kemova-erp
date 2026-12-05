@@ -31,66 +31,26 @@ export interface NavSections {
   settings: NavItem[];
 }
 
-const PANEL: NavItem = {
-  label: "Panel",
-  href: "/panel",
-  icon: LayoutDashboard,
-};
-const ORDERS: NavItem = {
-  label: "Órdenes",
-  href: "/ordenes",
-  icon: ClipboardList,
-};
-const QUOTES: NavItem = {
-  label: "Presupuestos",
-  href: "/presupuestos",
-  icon: FileText,
-};
+const PANEL: NavItem = { label: "Panel", href: "/panel", icon: LayoutDashboard };
+const ORDERS: NavItem = { label: "Órdenes", href: "/ordenes", icon: ClipboardList };
+const QUOTES: NavItem = { label: "Presupuestos", href: "/presupuestos", icon: FileText };
 const RATES: NavItem = { label: "Tarifas", href: "/tarifas", icon: Tags };
 const CLIENTS: NavItem = { label: "Clientes", href: "/clientes", icon: Users };
 const MONEY: NavItem = { label: "Dinero", href: "/dinero", icon: Coins };
 // What Kemova invoices the partner stores, reviewed before Odoo (Daniel, 2026-12-06).
-const BILLING: NavItem = {
-  label: "Facturación",
-  href: "/facturacion",
-  icon: Receipt,
-};
-const INVENTORY: NavItem = {
-  label: "Inventario",
-  href: "/inventario",
-  icon: Package,
-};
-const TEMPLATES: NavItem = {
-  label: "Plantillas",
-  href: "/plantillas",
-  icon: MessageSquareText,
-};
+const BILLING: NavItem = { label: "Facturación", href: "/facturacion", icon: Receipt };
+const INVENTORY: NavItem = { label: "Inventario", href: "/inventario", icon: Package };
+const TEMPLATES: NavItem = { label: "Plantillas", href: "/plantillas", icon: MessageSquareText };
 const USERS: NavItem = { label: "Usuarios", href: "/usuarios", icon: UserCog };
 const SHIPMENTS: NavItem = { label: "Envíos", href: "/envios", icon: Truck };
 // Design R3 3.6: daily use, so it opens on the orders bought from the suppliers.
-const SUPPLIERS: NavItem = {
-  label: "Proveedores",
-  href: "/proveedores/pedidos",
-  icon: PackageSearch,
-};
-const CATALOG: NavItem = {
-  label: "Catálogo",
-  href: "/catalogo",
-  icon: Library,
-};
+const SUPPLIERS: NavItem = { label: "Proveedores", href: "/proveedores/pedidos", icon: PackageSearch };
+const CATALOG: NavItem = { label: "Catálogo", href: "/catalogo", icon: Library };
 const TRASH: NavItem = { label: "Papelera", href: "/papelera", icon: Trash2 };
 const STORE: NavItem = { label: "Tienda", href: "/tienda", icon: Store };
-const BACKUP: NavItem = {
-  label: "Copia de seguridad",
-  href: "/copia-seguridad",
-  icon: DatabaseBackup,
-};
+const BACKUP: NavItem = { label: "Copia de seguridad", href: "/copia-seguridad", icon: DatabaseBackup };
 // A store downloads only its own orders and clients there (Daniel, 2026-12-03).
-const EXPORT: NavItem = {
-  label: "Exportar datos",
-  href: "/copia-seguridad",
-  icon: DatabaseBackup,
-};
+const EXPORT: NavItem = { label: "Exportar datos", href: "/copia-seguridad", icon: DatabaseBackup };
 
 /**
  * The menu approved for each role. Stock belongs to the partners only; a store's
@@ -102,26 +62,12 @@ export function navFor(role: Role, shipments = false): NavSections {
   const ship = shipments ? [SHIPMENTS] : [];
   if (role === "SUPER_ADMIN") {
     return {
-      main: [
-        PANEL,
-        ORDERS,
-        ...ship,
-        QUOTES,
-        RATES,
-        CLIENTS,
-        INVENTORY,
-        SUPPLIERS,
-        MONEY,
-        BILLING,
-      ],
+      main: [PANEL, ORDERS, ...ship, QUOTES, RATES, CLIENTS, INVENTORY, SUPPLIERS, MONEY, BILLING],
       settings: [CATALOG, TEMPLATES, USERS, STORE, TRASH, BACKUP],
     };
   }
   // Envíos and Dinero are for the partners only (Daniel, 2026-12-03).
-  return {
-    main: [PANEL, ORDERS, QUOTES, RATES, CLIENTS],
-    settings: [TEMPLATES, EXPORT],
-  };
+  return { main: [PANEL, ORDERS, QUOTES, RATES, CLIENTS], settings: [TEMPLATES, EXPORT] };
 }
 
 /**
