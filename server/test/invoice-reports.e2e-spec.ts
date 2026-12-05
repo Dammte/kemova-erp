@@ -1,0 +1,211 @@
+import { ORIGIN, PASSWORD, TestContext, createTestApp } from './utils/harness';
+
+/** Last month in Madrid, as AAAA-MM. */
+const lastMonth = () => {
+  const [y, m] = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Madrid',
+    year: 'numeric',
+    month: '2-digit',
+  })
+    .format(new Date())
+    .split('-')
+    .map(Number);
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
+};
+
+describe('Facturación: a partner store month reviewed before Odoo', () => {
+  let t: TestContext;
+  let sa: string;
+  let vc: string;
+  let vcId: string;
+  let clientId: string;
+  const month = lastMonth();
+
+  const send = (
+    method: 'post' | 'patch' | 'put' | 'delete',
+    cookie: string,
+    url: string,
+    body: object = {},
+  ) =>
+    t
+      .http()
+      [method](url)
+      .set('Cookie', cookie)
+      .set('Origin', ORIGIN)
+      .send(body);
+  const get = (cookie: string, url: string) =>
+    t.http().get(url).set('Cookie', cookie);
+
+  /** An order of the store, paid and delivered last month. */
+  const delivered = async (paid: number) => {
+    const id = (
+      await send('post', vc, '/api/service-orders', {
+        clientId,
+        totalPrice: paid,
+        amountPaid: paid,
+      })
+    ).body.id as string;
+    await send('patch', vc, `/api/service-orders/${id}`, {
+      status: 'entregado',
+    });
+    await t.db.query(
+      `UPDATE service_orders SET "deliveredAt" = ($2 || '-15 12:00')::timestamp AT TIME ZONE 'Europe/Madrid' WHERE id = $1`,
+      [id, month],
+    );
+    return id;
+  };
+
+  beforeAll(async () => {
+    t = await createTestApp();
+    sa = await t.login(t.superAdmin.email);
+    vcId = (
+      await send('post', sa, '/api/stores', {
+        name: 'Villarcayo',
+        city: 'Villarcayo',
+        prefix: 'VC',
+      })
+    ).body.id;
+    await send('patch', sa, `/api/stores/${vcId}`, {
+      commissionType: 'fixed',
+      commissionValue: 20,
+    });
+    await send('post', sa, '/api/users', {
+      username: 'villarcayo',
+      fullName: 'Tienda Villarcayo',
+      email: 'vc@kenova.test',
+      temporaryPassword: PASSWORD,
+      storeId: vcId,
+    });
+    await t.db.query(
+      `UPDATE users SET "mustChangePassword" = false WHERE email = 'vc@kenova.test'`,
+    );
+    vc = await t.login('vc@kenova.test');
+    clientId = (await send('post', vc, '/api/clients', { firstName: 'Iker' }))
+      .body.id;
+  });
+  afterAll(() => t.close());
+
+  it('reviews the month, leaves an order out, freezes it and records the Odoo number', async () => {
+    const screen = await delivered(119);
+    const warrantyLike = await delivered(30);
+
+    const before = await get(sa, `/api/invoice-reports?month=${month}`);
+    expect(before.status).toBe(200);
+    expect(before.body).toHaveLength(1);
+    expect(before.body[0]).toMatchObject({
+      id: null,
+      status: null,
+      orders: 2,
+      toKenova: '109.00',
+    });
+
+    const opened = await send('post', sa, '/api/invoice-reports', {
+      storeId: vcId,
+      month,
+    });
+    expect(opened.status).toBe(201);
+    expect(opened.body.status).toBe('review');
+    const id = opened.body.id as string;
+
+    const noReason = await send(
+      'put',
+      sa,
+      `/api/invoice-reports/${id}/exclusions/${warrantyLike}`,
+      { reason: ' ' },
+    );
+    expect(noReason.status).toBe(400);
+
+    const out = await send(
+      'put',
+      sa,
+      `/api/invoice-reports/${id}/exclusions/${warrantyLike}`,
+      { reason: 'Garantía de otra orden' },
+    );
+    expect(out.status).toBe(200);
+    expect(out.body).toMatchObject({ orders: 1, toKenova: '99.00' });
+    expect(
+      out.body.lines.find(
+        (l: { orderId: string }) => l.orderId === warrantyLike,
+      ).excluded,
+    ).toEqual({ reason: 'Garantía de otra orden' });
+
+    const ready = await send('post', sa, `/api/invoice-reports/${id}/ready`);
+    expect(ready.status).toBe(201);
+    expect(ready.body).toMatchObject({ status: 'ready', orders: 1 });
+
+    // Frozen: a later change to the order does not touch what was reviewed.
+    await t.db.query(
+      `UPDATE service_orders SET "amountPaid" = 200 WHERE id = $1`,
+      [screen],
+    );
+    const still = await get(sa, `/api/invoice-reports?month=${month}`);
+    expect(still.body[0]).toMatchObject({ toKenova: '99.00', orders: 1 });
+    expect(
+      (
+        await send(
+          'delete',
+          sa,
+          `/api/invoice-reports/${id}/exclusions/${warrantyLike}`,
+        )
+      ).status,
+    ).toBe(409);
+
+    const registered = await send(
+      'post',
+      sa,
+      `/api/invoice-reports/${id}/registered`,
+      { odooRef: 'INV/2026/00012' },
+    );
+    expect(registered.status).toBe(201);
+    expect(registered.body).toMatchObject({
+      status: 'registered',
+      odooRef: 'INV/2026/00012',
+    });
+    const back = await send('post', sa, `/api/invoice-reports/${id}/review`);
+    expect(back.status).toBe(409);
+    expect(back.body.message).toMatch(/rectificativa/);
+
+    const history = await get(sa, '/api/invoice-reports/history');
+    expect(history.body).toEqual([
+      expect.objectContaining({
+        month,
+        status: 'registered',
+        orders: 1,
+        toKenova: '99.00',
+      }),
+    ]);
+  });
+
+  it('is only for the owner', async () => {
+    expect((await get(vc, `/api/invoice-reports?month=${month}`)).status).toBe(
+      403,
+    );
+    expect(
+      (
+        await send('post', vc, '/api/invoice-reports', {
+          storeId: vcId,
+          month,
+        })
+      ).status,
+    ).toBe(403);
+  });
+
+  it('does not close a month that has not ended', async () => {
+    const now = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Europe/Madrid',
+      year: 'numeric',
+      month: '2-digit',
+    }).format(new Date());
+    const opened = await send('post', sa, '/api/invoice-reports', {
+      storeId: vcId,
+      month: now,
+    });
+    expect(opened.status).toBe(201);
+    const ready = await send(
+      'post',
+      sa,
+      `/api/invoice-reports/${opened.body.id}/ready`,
+    );
+    expect(ready.status).toBe(400);
+  });
+});
