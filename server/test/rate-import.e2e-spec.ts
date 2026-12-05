@@ -148,14 +148,18 @@ describe('Rate import and export («Importar tarifas»)', () => {
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toContain('text/csv');
     const csv = res.text;
-    expect(csv.split('\n')[0]).toBe(`\uFEFF${HEADER};orientativo`);
+    expect(csv.split('\n')[0]).toBe(
+      `\uFEFF${HEADER};orientativo;ref_pieza;coste_pieza`,
+    );
     expect(csv).toContain(
-      'Apple;iPhone 13;movil;Pantalla;oled_flexible;139,00;45;1 h;PT3108;\n',
+      'Apple;iPhone 13;movil;Pantalla;oled_flexible;139,00;45;1 h;PT3108;;;\n',
     );
     const again = (await upload(sa, csv)).body as Result;
     expect(again.problems).toEqual([]);
     // Estimated rates go out marked «sí» and come back still estimated.
-    expect(csv).toMatch(/;Conector de carga;;\d+,00;\d+;[^;\n]*;[^;\n]*;sí\n/);
+    expect(csv).toMatch(
+      /;Conector de carga;;\d+,00;\d+;[^;\n]*;[^;\n]*;sí;;\n/,
+    );
     expect(again).toMatchObject({ created: 0, updated: 0, hidden: 0 });
     expect(again.unchanged).toBe(again.rows);
   });

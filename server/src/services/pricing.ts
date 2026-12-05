@@ -55,3 +55,61 @@ export function partCost(part: {
   const average = part.costPrice != null ? Number(part.costPrice) : null;
   return average !== null && average > 0 ? average : null;
 }
+
+/** How a rate's price breaks down (Daniel, 2026-12-05). Amounts before VAT unless said. */
+export interface RateBreakdown {
+  /** The price with VAT, as the customer pays it. */
+  price: number;
+  /** The price without VAT: what the business keeps before costs. */
+  net: number;
+  vat: number;
+  /** The part: the linked stock part, or the one the rate was priced with. */
+  part: {
+    cost: number;
+    ref: string | null;
+    from: 'inventario' | 'tarifa';
+  } | null;
+  labour: { minutes: number; perHour: number; amount: number } | null;
+  /** The month's fixed costs shared out per repair. */
+  fixed: number;
+  /** What is left after the part, the bench time and the fixed costs. */
+  profit: number;
+  /** Profit over the price without VAT, in percent. */
+  pct: number;
+  low: boolean;
+}
+
+const cents = (n: number) => Math.round(n * 100) / 100;
+
+export function breakdownOf(
+  price: number,
+  part: RateBreakdown['part'],
+  minutes: number | null,
+  rule: Pick<PricingRule, 'labourPerHour' | 'minMarginPct'> & {
+    fixedCostPerRepair: number;
+  },
+): RateBreakdown {
+  const net = cents(price / (1 + VAT));
+  const labour =
+    minutes !== null && minutes > 0
+      ? {
+          minutes,
+          perHour: rule.labourPerHour,
+          amount: cents((minutes / 60) * rule.labourPerHour),
+        }
+      : null;
+  const fixed = cents(rule.fixedCostPerRepair);
+  const profit = cents(net - (part?.cost ?? 0) - (labour?.amount ?? 0) - fixed);
+  const pct = net > 0 ? Math.round((profit / net) * 100) : 0;
+  return {
+    price,
+    net,
+    vat: cents(price - net),
+    part,
+    labour,
+    fixed,
+    profit,
+    pct,
+    low: pct < rule.minMarginPct,
+  };
+}

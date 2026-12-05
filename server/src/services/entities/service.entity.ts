@@ -46,6 +46,7 @@ export type ServiceQuality = (typeof SERVICE_QUALITIES)[number];
 export const QUALITY_CHECK = SERVICE_QUALITIES.map((q) => `'${q}'`).join(', ');
 
 @Entity('services')
+@Check('CHK_services_part_cost', `"partCost" IS NULL OR "partCost" >= 0`)
 @Check('CHK_services_quality', `"quality" IN (${QUALITY_CHECK})`)
 export class Service {
   @PrimaryGeneratedColumn('uuid')
@@ -150,6 +151,14 @@ export class Service {
   /** Bench time of the repair, for the suggested price («Coste y margen»). */
   @Column({ type: 'int', nullable: true })
   labourMinutes: number | null;
+
+  /** The supplier's reference of the part this rate is priced with. */
+  @Column({ type: 'varchar', length: 40, nullable: true })
+  partRef: string | null;
+
+  /** What that part costs, before VAT, when the rate was priced (Daniel, 2026-12-05). */
+  @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true })
+  partCost: string | null;
 
   @ManyToMany(() => ServiceOrder, (serviceOrder) => serviceOrder.services)
   serviceOrders: ServiceOrder[];

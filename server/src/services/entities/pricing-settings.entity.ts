@@ -32,6 +32,10 @@ export class PricingSettings {
   @Column({ type: 'int', default: 25 })
   minMarginPct: number;
 
+  /** The month's fixed costs shared out per repair (rent, autónomo, gestoría…), before VAT. */
+  @Column({ type: 'decimal', precision: 8, scale: 2, default: 0 })
+  fixedCostPerRepair: string;
+
   @UpdateDateColumn({ type: 'timestamptz' })
   updatedAt: Date;
 }

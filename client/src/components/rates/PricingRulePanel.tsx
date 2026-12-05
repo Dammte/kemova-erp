@@ -17,7 +17,7 @@ const pct = (s: string) => (/^\d{1,3}$/.test(s.trim()) ? Number(s) : null);
  */
 export function PricingRulePanel({ lowCount }: { lowCount: number }) {
   const [rule, setRule] = useState<PricingRule | null>(null);
-  const [form, setForm] = useState({ labour: null as number | null, markup: "", min: "" });
+  const [form, setForm] = useState({ labour: null as number | null, markup: "", min: "", fixed: 0 as number | null });
   const [saving, setSaving] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -30,7 +30,12 @@ export function PricingRulePanel({ lowCount }: { lowCount: number }) {
       .then((r) => {
         if (!live || typeof r?.labourPerHour !== "number") return;
         setRule(r);
-        setForm({ labour: r.labourPerHour, markup: String(r.partMarkupPct), min: String(r.minMarginPct) });
+        setForm({
+          labour: r.labourPerHour,
+          markup: String(r.partMarkupPct),
+          min: String(r.minMarginPct),
+          fixed: r.fixedCostPerRepair ?? 0,
+        });
       });
     return () => {
       live = false;
@@ -46,7 +51,9 @@ export function PricingRulePanel({ lowCount }: { lowCount: number }) {
         ? "Falta el margen sobre la pieza."
         : min === null || min > 95
           ? "El margen mínimo va de 0 a 95 %."
-          : null;
+          : form.fixed !== null && form.fixed > 500
+            ? "Los gastos por reparación van de 0 a 500 €."
+            : null;
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
@@ -58,7 +65,12 @@ export function PricingRulePanel({ lowCount }: { lowCount: number }) {
       const res = await apiFetch(URL_RULE, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ labourPerHour: form.labour, partMarkupPct: markup, minMarginPct: min }),
+        body: JSON.stringify({
+          labourPerHour: form.labour,
+          partMarkupPct: markup,
+          minMarginPct: min,
+          fixedCostPerRepair: form.fixed ?? 0,
+        }),
       });
       if (!res.ok) {
         setProblem(await errorMessage(res, "No se ha podido guardar la regla."));
@@ -110,6 +122,12 @@ export function PricingRulePanel({ lowCount }: { lowCount: number }) {
               inputMode="numeric"
               value={form.min}
               onChange={(e) => setForm({ ...form, min: e.target.value })}
+            />
+            <MoneyInput
+              label="Consumibles y gastos fijos por reparación · sin IVA"
+              hint="Solo para el desglose de cada precio: no cambia ningún precio."
+              value={form.fixed}
+              onChange={(fixed) => setForm({ ...form, fixed })}
             />
           </div>
           {problem && (
