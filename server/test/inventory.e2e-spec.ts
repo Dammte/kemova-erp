@@ -147,6 +147,7 @@ describe('Inventory and parts consumption', () => {
         h.action === 'piezas_usadas' && h.description.includes('Pieza H1'),
     );
     expect(entry.performedBy.id).toBe(t.superAdmin.id);
+    expect(entry.description).toMatch(/^Repuestos? utilizados?: .*Pieza H1/);
   });
 
   it('bulk import adds stock atomically instead of overwriting it', async () => {

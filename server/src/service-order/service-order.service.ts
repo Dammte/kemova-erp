@@ -1393,7 +1393,8 @@ export class ServiceOrderService {
       serviceOrderId: orderId,
       performedBy: { id: actorUserId } as any,
       action: 'piezas_usadas',
-      description: result.map((p) => `${p.name} x${p.quantity}`).join(', '),
+      // Daniel, 2026-12-06: the history says plainly which part went in.
+      description: `${result.length === 1 ? 'Repuesto utilizado' : 'Repuestos utilizados'}: ${result.map((p) => `${p.name} x${p.quantity}`).join(', ')}`,
       partsReplaced: result.map((p) => `${p.name} x${p.quantity}`).join(', '),
     });
     await this.audit.record(

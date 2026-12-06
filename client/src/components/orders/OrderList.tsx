@@ -27,7 +27,7 @@ import { QUICK_STATUSES, StatusMenu } from "./StatusMenu";
 import { FinishDialog } from "./FinishDialog";
 import { PaymentDialog } from "./PaymentDialog";
 import { RowMenu } from "./RowMenu";
-import { WORKSHOP_LABEL, finishBlocked } from "./orderDetail";
+import { WORKSHOP_LABEL, awayReason, finishBlocked } from "./orderDetail";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { shipmentFromOrders } from "@/components/shipments/shipments";
 import styles from "./OrderList.module.css";
@@ -239,6 +239,8 @@ export default function OrderList() {
   };
 
   const [finishing, setFinishing] = useState<OrderRow | null>(null);
+  /** The order opened from «Entregado…»: its panel starts at the delivery. */
+  const [delivering, setDelivering] = useState<string | null>(null);
   const [paying, setPaying] = useState<OrderRow | null>(null);
   const { user } = useAuth();
   const rows = data?.rows ?? [];
@@ -425,6 +427,10 @@ export default function OrderList() {
                   onOpen={() => openOrder(row.id)}
                   onStatus={(from, to) => void changeStatus(row, from, to)}
                   onFinish={() => setFinishing(row)}
+                  onDeliver={() => {
+                    setDelivering(row.id);
+                    openOrder(row.id);
+                  }}
                   onPay={() => setPaying(row)}
                   finishBlocked={finishBlocked(row.location, user?.role)}
                   storeLabel={
@@ -481,7 +487,11 @@ export default function OrderList() {
           code={rows.find((r) => r.id === openId)?.code}
           fullHref={orderHref(openId)}
           justCreated={params.get("creada") === "1"}
-          onClose={() => closeOrder(openId)}
+          startDelivery={delivering === openId}
+          onClose={() => {
+            setDelivering(null);
+            closeOrder(openId);
+          }}
           onChanged={retry}
         />
       )}
@@ -520,6 +530,7 @@ function Row({
   onOpen,
   onStatus,
   onFinish,
+  onDeliver,
   onPay,
   finishBlocked: blocked,
   picked,
@@ -542,6 +553,8 @@ function Row({
   onFinish: () => void;
   /** Why «Finalizar…» is not offered to this user, if so. */
   finishBlocked: string | null;
+  /** «Entregado…» in the status menu: the panel opens at the delivery. */
+  onDeliver: () => void;
   /** Total · saldo: the payment dialog opens over the list. */
   onPay: () => void;
 }) {
@@ -598,6 +611,8 @@ function Row({
           onFinish={onFinish}
           finishBlocked={blocked}
           onOpen={onOpen}
+          onDeliver={onDeliver}
+          deliverBlocked={awayReason(row)}
         />
         {row.workshopStatus && <span className={styles.workshop}>Taller: {WORKSHOP_LABEL[row.workshopStatus]}</span>}
       </td>

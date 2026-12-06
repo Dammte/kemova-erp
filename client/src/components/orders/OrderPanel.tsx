@@ -43,6 +43,7 @@ export default function OrderPanel({
   onClose,
   onChanged,
   justCreated = false,
+  startDelivery = false,
 }: {
   id: string;
   /** The number from the list, shown while the order loads. */
@@ -54,6 +55,8 @@ export default function OrderPanel({
   onChanged?: () => void;
   /** Opened right after creating the order: the focus goes to printing. */
   justCreated?: boolean;
+  /** Opened from «Entregado…» in the list: straight to the delivery. */
+  startDelivery?: boolean;
 }) {
   const { data, error, retry } = useOrder(id);
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -149,7 +152,7 @@ export default function OrderPanel({
           ) : !data ? (
             <p className={styles.loading}>Cargando…</p>
           ) : (
-            <Sections {...data} onChanged={changed} />
+            <Sections {...data} onChanged={changed} startDelivery={startDelivery} />
           )}
         </div>
       </aside>
@@ -165,7 +168,14 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
 
-function Sections({ order, payments, notes, notices, onChanged }: LoadedOrder & { onChanged: () => void }) {
+function Sections({
+  order,
+  payments,
+  notes,
+  notices,
+  onChanged,
+  startDelivery,
+}: LoadedOrder & { onChanged: () => void; startDelivery: boolean }) {
   const [tab, setTab] = useState<Tab>("trabajo");
   const [money, setMoney] = useState<MoneyStep>("idle");
   const [noticing, setNoticing] = useState(false);
@@ -187,6 +197,7 @@ function Sections({ order, payments, notes, notices, onChanged }: LoadedOrder & 
         order={order}
         payments={payments}
         onChanged={onChanged}
+        startDelivery={startDelivery}
         onCharge={
           order.status === "cancelado"
             ? undefined

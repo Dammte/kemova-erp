@@ -27,7 +27,8 @@ export function finishPayload(
 ) {
   return {
     status: "finalizado" as const,
-    workDone: workDone.trim(),
+    // Optional (Daniel, 2026-12-06): an empty box clears it.
+    workDone: workDone.trim() || null,
     testsDone: TESTS.map(([t]) => t).filter((t) => tests.includes(t)),
     result,
     notRepairedReason: result === "not_repaired" ? reason.trim() : null,
@@ -49,6 +50,7 @@ export function FinishForm({
   reported,
   onCancel,
   onSubmit,
+  onSubmitAndDeliver,
 }: {
   initialWork: string;
   /** In the order's panel it is a card of its own; a dialog already frames it. */
@@ -60,6 +62,11 @@ export function FinishForm({
   withParts: boolean;
   onCancel: () => void;
   onSubmit: (payload: ReturnType<typeof finishPayload>) => void;
+  /**
+   * Daniel, 2026-12-06: the customer is waiting at the counter, so finish
+   * and go straight on to the delivery (its payment and receipt).
+   */
+  onSubmitAndDeliver?: (payload: ReturnType<typeof finishPayload>) => void;
 }) {
   const [work, setWork] = useState(initialWork);
   const [tests, setTests] = useState<Test[]>([]);
@@ -67,9 +74,9 @@ export function FinishForm({
   const [reason, setReason] = useState("");
   const [used, setUsed] = useState<UsedPart[]>([]);
 
-  const missing = !work.trim()
-    ? "Escribe el trabajo realizado."
-    : result === "not_repaired" && !reason.trim()
+  // Daniel, 2026-12-06: the work done is optional.
+  const missing =
+    result === "not_repaired" && !reason.trim()
       ? "Indica por qué no se repara."
       : shortParts(used).length
         ? "Corrige las piezas sin stock."
@@ -92,7 +99,7 @@ export function FinishForm({
 
       <section className={styles.finishSection}>
         <label className={styles.label} htmlFor="finish-work">
-          Trabajo realizado <span className={styles.muted}>· sale en el resguardo de entrega</span>
+          Trabajo realizado <span className={styles.muted}>· opcional, sale en el resguardo de entrega</span>
         </label>
         <textarea
           id="finish-work"
@@ -104,6 +111,12 @@ export function FinishForm({
           onChange={(e) => setWork(e.target.value)}
         />
       </section>
+
+      {withParts && (
+        <section className={styles.finishSection}>
+          <PartsPicker used={used} onChange={setUsed} />
+        </section>
+      )}
 
       <fieldset className={`${styles.group} ${styles.finishSection}`}>
         <legend className={styles.label}>Resultado</legend>
@@ -152,16 +165,18 @@ export function FinishForm({
         </div>
       </fieldset>
 
-      {withParts && (
-        <section className={styles.finishSection}>
-          <PartsPicker used={used} onChange={setUsed} />
-        </section>
-      )}
-
       <footer className={styles.finishFoot}>
         <Button variant="ghost" onClick={onCancel}>
           Volver
         </Button>
+        {onSubmitAndDeliver && !missing && (
+          <Button
+            loading={saving}
+            onClick={() => onSubmitAndDeliver(finishPayload(work, tests, result, reason, used))}
+          >
+            Finalizar y entregar…
+          </Button>
+        )}
         <Button type="submit" variant="primary" loading={saving} disabledReason={missing}>
           Finalizar orden
         </Button>
