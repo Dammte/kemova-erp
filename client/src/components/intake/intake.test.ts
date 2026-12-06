@@ -16,7 +16,10 @@ import {
   suggestedServices,
   type IntakeState,
   sinCodigo,
+  EMPTY_APPOINTMENT,
+  appointmentIso,
 } from "./intake";
+import { appointmentFields, appointmentLabel } from "@/components/orders/orderDetail";
 import { dashDots } from "./DevicePicker";
 import { withClient } from "./IntakeForm";
 
@@ -335,5 +338,36 @@ describe("mobile steps", () => {
     expect(shortName({ firstName: "Lucía", lastName: null })).toBe("Lucía");
     expect(shortName({ firstName: " ", lastName: "", phoneNumber: "612345678" })).toBe("612345678");
     expect(shortName({ ...EMPTY_CLIENT, name: "María del Carmen" })).toBe("María D.");
+  });
+});
+
+describe("estado al crear y cita (Daniel, 2026-12-06)", () => {
+  const ready: IntakeState = { ...BASE, client: LUCIA, device: IPHONE, faults: ["battery"] };
+
+  it("starts «En progreso» unless another open status is chosen", () => {
+    expect(intakePayload(ready).order.status).toBe("en_progreso");
+    expect(intakePayload({ ...ready, start: "pendiente_piezas" }).order.status).toBe("pendiente_piezas");
+  });
+
+  it("sends the appointment only with «Pendiente cliente», read in local time", () => {
+    const appointment = { date: "2026-12-12", time: "10:30", note: "  Trae el cargador " };
+    const p = intakePayload({ ...ready, start: "pendiente_cliente", appointment }).order;
+    expect(p).toMatchObject({ status: "pendiente_cliente", appointmentNote: "Trae el cargador" });
+    expect(p.appointmentAt).toBe(new Date(2026, 11, 12, 10, 30).toISOString());
+    expect(appointmentLabel(p.appointmentAt!)).toBe("Sáb 12/12 · 10:30");
+    // Changed its mind: back to «En progreso», the appointment is not sent.
+    const back = intakePayload({ ...ready, start: "en_progreso", appointment }).order;
+    expect(back).not.toHaveProperty("appointmentAt");
+    expect(back).not.toHaveProperty("appointmentNote");
+  });
+
+  it("takes a day without an hour as «todo el día», and asks for the day if only the hour is written", () => {
+    const iso = appointmentIso({ date: "2026-12-12", time: "" })!;
+    expect(appointmentLabel(iso)).toBe("Sáb 12/12 · todo el día");
+    expect(appointmentFields(iso, null)).toEqual({ date: "2026-12-12", time: "", note: "" });
+    expect(missing({ ...ready, start: "pendiente_cliente", appointment: { ...EMPTY_APPOINTMENT } })).toEqual([]);
+    const half = { ...ready, start: "pendiente_cliente" as const, appointment: { date: "", time: "10:00", note: "" } };
+    expect(missing(half).map((m) => m.field)).toEqual(["appointment-date"]);
+    expect(stepOf("appointment-date")).toBe(2);
   });
 });

@@ -25,15 +25,18 @@ import { DevicePicker } from "./DevicePicker";
 import { ImeiWarning } from "./ImeiWarning";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { ServicePicker } from "./ServicePicker";
+import { AppointmentFields } from "./AppointmentFields";
 import { useModelRates } from "./modelRates";
 import { agoText, clearDraft, loadDraft, restore, saveDraft, type IntakeDraft } from "./intakeDraft";
 import {
   ACCESSORY_CHIPS,
   CONDITION_CHIPS,
+  EMPTY_APPOINTMENT,
   EMPTY_DEVICE,
   EMPTY_DRAFT,
   FAULTS,
   PRIORITIES,
+  START_STATUSES,
   STEPS,
   blocksDone,
   fromQuote,
@@ -76,6 +79,8 @@ const PRIORITY_OPTIONS = PRIORITIES.map(([value, label]) => ({
   label,
   tone: value === "urgent" ? ("danger" as const) : undefined,
 }));
+
+const START_OPTIONS = START_STATUSES.map(([value, label]) => ({ value, label }));
 
 const START: IntakeState = {
   client: null,
@@ -491,6 +496,20 @@ export function IntakeForm() {
               value={s.priority}
               onChange={(priority) => set({ priority })}
             />
+            {/* Daniel, 2026-12-06: the status it starts in; «En progreso» unless changed. */}
+            <SegmentedControl
+              label="Estado al crear"
+              name="start"
+              options={START_OPTIONS}
+              value={s.start ?? "en_progreso"}
+              onChange={(start) => set({ start })}
+            />
+            {s.start === "pendiente_cliente" && (
+              <AppointmentFields
+                value={s.appointment ?? EMPTY_APPOINTMENT}
+                onChange={(appointment) => set({ appointment })}
+              />
+            )}
           </Block>
 
           <Block n={4} title="Servicios y precio" done={done.services} hidden={step !== 3}>

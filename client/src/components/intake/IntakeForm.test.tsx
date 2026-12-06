@@ -146,6 +146,40 @@ describe("IntakeForm", () => {
     expect(push).toHaveBeenCalledWith("/ordenes?orden=o9&creada=1");
   });
 
+  it("starts the order «Pendiente cliente» with the day the client comes (Daniel, 2026-12-06)", async () => {
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.includes("/clients/search")) return json([LUCIA]);
+      if (url.includes("/devices/client/c1")) return json([IPHONE]);
+      if (url.includes("/services")) return json(SERVICES);
+      if (init?.method === "POST") return json({ id: "o9" }, 201);
+      return json({});
+    });
+    render(<IntakeForm />);
+    await search("lucía");
+    fireEvent.click(screen.getByRole("button", { name: /Lucía Fernández/ }));
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("radio", { name: /Apple iPhone 13/ }));
+    fireEvent.click(screen.getByLabelText("Batería"));
+
+    const start = screen.getByRole("group", { name: "Estado al crear" });
+    expect(within(start).getByLabelText("En progreso")).toHaveProperty("checked", true);
+    expect(screen.queryByLabelText("Día")).toBeNull();
+    fireEvent.click(within(start).getByLabelText("Pendiente cliente"));
+    // An hour without the day would be lost: it asks for the day.
+    fireEvent.change(screen.getByLabelText(/^Hora/), { target: { value: "17:30" } });
+    expect(create().getAttribute("aria-disabled") === "true" || create().hasAttribute("disabled")).toBe(true);
+    fireEvent.change(screen.getByLabelText("Día"), { target: { value: "2026-12-12" } });
+    fireEvent.change(screen.getByLabelText("Nota de la cita"), { target: { value: "Deja el móvil por la tarde" } });
+    await act(async () => {
+      fireEvent.click(create());
+    });
+    expect(posted()?.body.order).toMatchObject({
+      status: "pendiente_cliente",
+      appointmentAt: new Date(2026, 11, 12, 17, 30).toISOString(),
+      appointmentNote: "Deja el móvil por la tarde",
+    });
+  });
+
   it("starts a new client from the search and opens the device form", async () => {
     fetchMock.mockImplementation(async () => json([]));
     render(<IntakeForm />);

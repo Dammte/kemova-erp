@@ -19,6 +19,10 @@ export const UNCOLLECTED_DAYS = 30;
 export const QUOTE_WARN_DAYS_LEFT = QUOTE_VALID_DAYS - 25;
 /** Rows shown in each list; the total says how many there are. */
 const LIST_LIMIT = 5;
+/** Appointments are the day's plan: show more of them. */
+const APPOINTMENT_LIMIT = 20;
+/** An appointment the client missed stays on the Panel this many days. */
+export const MISSED_APPOINTMENT_DAYS = 14;
 const TZ = 'Europe/Madrid';
 
 /** Local (Spain) calendar day of a timestamptz column, for "today". */
@@ -96,6 +100,22 @@ export interface TodaySummary {
     fromStore: string;
     devices: number;
     sentAt: string;
+  }>;
+  /**
+   * Daniel, 2026-12-06: clients expected today or tomorrow on open orders,
+   * and those expected earlier still «Pendiente cliente» (they did not come).
+   */
+  appointments: List<{
+    id: string;
+    code: string;
+    clientName: string;
+    phone: string | null;
+    model: string | null;
+    status: string;
+    at: string;
+    note: string | null;
+    /** 0 today, 1 tomorrow, negative: overdue. */
+    dayOffset: number;
   }>;
   /** Partners only: supplier orders still to check and receive. */
   supplierOrders: List<{
@@ -250,6 +270,22 @@ export class TodayService {
             [],
           )
         : null;
+    const apptDay = day('o."appointmentAt"');
+    const appointments = await list<
+      TodaySummary['appointments']['rows'][number]
+    >(
+      `SELECT o.id, o.code, ${name} AS "clientName", c."phoneNumber" AS phone, d.model,
+              o.status, o."appointmentAt" AS at, o."appointmentNote" AS note,
+              (${apptDay} - ${TODAY})::int AS "dayOffset",
+              count(*) OVER () AS total
+         ${from}
+        WHERE ${orders} AND o."appointmentAt" IS NOT NULL
+          AND o.status IN ('en_progreso', 'pendiente_cliente', 'pendiente_piezas')
+          AND (${apptDay} BETWEEN ${TODAY} AND ${TODAY} + 1
+               OR (o.status = 'pendiente_cliente' AND ${apptDay} >= ${TODAY} - ${MISSED_APPOINTMENT_DAYS}
+                   AND ${apptDay} < ${TODAY}))
+        ORDER BY o."appointmentAt" ASC LIMIT ${APPOINTMENT_LIMIT}`,
+    );
     const own = scopedStoreId(actor);
     const incoming = await list<TodaySummary['incoming']['rows'][number]>(
       `SELECT s.id, 'ENV-' || lpad(s.number::text, 4, '0') AS code, f.name AS "fromStore",
@@ -307,6 +343,7 @@ export class TodayService {
       lowStock,
       incoming,
       supplierOrders,
+      appointments,
     };
   }
 }

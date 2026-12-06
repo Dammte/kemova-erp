@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
-import { AlertTriangle, Banknote, FileText, MapPin, MessageCircle, Phone, Printer, Send, Tag, Undo2 } from "lucide-react";
+import { AlertTriangle, Banknote, CalendarClock, FileText, MapPin, MessageCircle, Phone, Printer, Send, Tag, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
@@ -13,6 +13,8 @@ import {
   LOCATION_LABEL,
   METHOD_LABEL,
   WORKSHOP_LABEL,
+  appointmentFields,
+  appointmentLabel,
   canQuote,
   canSetWorkshop,
   formatDateTime,
@@ -24,6 +26,8 @@ import {
   type WorkshopStatus,
 } from "./orderDetail";
 import { FAULT_LABEL } from "./orderListModel";
+import { AppointmentFields } from "@/components/intake/AppointmentFields";
+import { EMPTY_APPOINTMENT, appointmentIso, type AppointmentDraft } from "@/components/intake/intake";
 import type { OrderNotice } from "@/components/notices/notices";
 import { NoticeForm } from "./NoticeForm";
 import { ChargeForm, type Charged } from "./ChargeForm";
@@ -504,6 +508,109 @@ export function FaultBlock({ order, action }: { order: OrderDetail; action?: Rea
         </p>
       )}
       {order.observations && <p className={styles.faultMeta}>Observaciones: {order.observations}</p>}
+    </section>
+  );
+}
+
+const OPEN_STATUSES = ["en_progreso", "pendiente_cliente", "pendiente_piezas"];
+
+/**
+ * Daniel, 2026-12-06: when the client is expected. Shown while the order is
+ * open and has one, or waits on the client (to add one); the Panel lists the
+ * day's appointments.
+ */
+export function AppointmentBlock({ order, onChanged }: { order: OrderDetail; onChanged: () => void }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState<AppointmentDraft>(EMPTY_APPOINTMENT);
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const open = OPEN_STATUSES.includes(order.status);
+  if (!open || (!order.appointmentAt && order.status !== "pendiente_cliente")) return null;
+
+  const save = async (body: { appointmentAt: string | null; appointmentNote: string | null }) => {
+    setSaving(true);
+    setProblem(null);
+    try {
+      const res = await apiFetch(`${API_URL}/service-orders/${order.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) {
+        setProblem(await errorMessage(res, "No se ha podido guardar la cita."));
+        return;
+      }
+      setEditing(false);
+      onChanged();
+    } catch {
+      setProblem("No se ha podido guardar la cita. Comprueba la conexión.");
+    } finally {
+      setSaving(false);
+    }
+  };
+  const at = appointmentIso(draft);
+  const startEditing = () => {
+    setDraft(appointmentFields(order.appointmentAt, order.appointmentNote));
+    setProblem(null);
+    setEditing(true);
+  };
+
+  return (
+    <section className={styles.appointment} aria-label="Cita con el cliente">
+      <div className={styles.blockHead}>
+        <h3 className={styles.appointmentTitle}>
+          <CalendarClock size={14} aria-hidden />
+          Cita con el cliente
+        </h3>
+        {!editing && (
+          <div className={styles.appointmentActions}>
+            <Button size="sm" variant="ghost" onClick={startEditing}>
+              {order.appointmentAt ? "Cambiar" : "Añadir cita"}
+            </Button>
+            {order.appointmentAt && (
+              <Button
+                size="sm"
+                variant="ghost"
+                loading={saving}
+                onClick={() => void save({ appointmentAt: null, appointmentNote: null })}
+              >
+                Quitar
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+      {editing ? (
+        <>
+          <AppointmentFields value={draft} onChange={setDraft} />
+          <div className={styles.appointmentActions}>
+            <Button
+              size="sm"
+              variant="primary"
+              loading={saving}
+              disabledReason={at ? undefined : "Indica el día"}
+              onClick={() => void save({ appointmentAt: at, appointmentNote: draft.note.trim() || null })}
+            >
+              Guardar cita
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
+              No cambiar
+            </Button>
+          </div>
+        </>
+      ) : order.appointmentAt ? (
+        <>
+          <p className={styles.appointmentWhen}>{appointmentLabel(order.appointmentAt)}</p>
+          {order.appointmentNote && <p>{order.appointmentNote}</p>}
+        </>
+      ) : (
+        <p className={styles.faultMeta}>Sin cita. Si el cliente dice cuándo viene, apúntalo y sale en el Panel ese día.</p>
+      )}
+      {problem && (
+        <span role="alert" className={styles.error}>
+          {problem}
+        </span>
+      )}
     </section>
   );
 }

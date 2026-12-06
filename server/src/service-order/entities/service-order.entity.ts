@@ -348,6 +348,17 @@ export class ServiceOrder {
   @Column({ type: 'varchar', length: 300, nullable: true })
   cancelReason?: string | null;
 
+  /**
+   * Daniel, 2026-12-06: when the client is expected (an order waiting on the
+   * client), so the day's work keeps room for it. 00:00 Madrid means «todo el
+   * día», no hour given. The Panel lists today's and tomorrow's.
+   */
+  @Column({ type: 'timestamptz', nullable: true })
+  appointmentAt?: Date | null;
+
+  @Column({ type: 'varchar', length: 200, nullable: true })
+  appointmentNote?: string | null;
+
   /** What was done, printed on the delivery receipt. */
   @Column({ type: 'varchar', length: 1000, nullable: true })
   workDone?: string | null;

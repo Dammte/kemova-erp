@@ -88,6 +88,40 @@ describe("TodayPage", () => {
     screen.getByText("Stock 0 · mín. 2");
   });
 
+  it("puts the day's appointments first, and a missed one in red (Daniel, 2026-12-06)", async () => {
+    const at = (d: number, h: number, m = 0) => new Date(2026, 9, 29 + d, h, m).toISOString();
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url.startsWith("/api/today"))
+        return json({
+          ...SUMMARY,
+          appointments: {
+            total: 3,
+            rows: [
+              { id: "a1", code: "MP-0140", clientName: "Irene Gil", phone: null, model: "iPhone 13", status: "pendiente_cliente", at: at(-2, 10), note: null, dayOffset: -2 },
+              { id: "a2", code: "MP-0141", clientName: "Luis Sanz", phone: null, model: null, status: "pendiente_cliente", at: at(0, 17, 30), note: "Viene con la factura", dayOffset: 0 },
+              { id: "a3", code: "MP-0142", clientName: "Ana Ruiz", phone: null, model: null, status: "en_progreso", at: at(1, 0), note: null, dayOffset: 1 },
+            ],
+          },
+        });
+      return json([]);
+    });
+    render(<TodayPage />);
+    await act(async () => {});
+    const card = screen.getByRole("region", { name: /Citas de hoy y mañana/ });
+    within(card).getByText("Hace 2 días · no ha venido · MP-0140 · Irene Gil · iPhone 13");
+    within(card).getByText("Hoy · 17:30 · MP-0141 · Luis Sanz");
+    within(card).getByText("Viene con la factura");
+    within(card).getByText("Mañana · todo el día · MP-0142 · Ana Ruiz");
+    within(card).getByText("Orden en marcha");
+    expect(within(card).getAllByRole("link", { name: "Ver orden" })[1].getAttribute("href")).toBe("/ordenes?orden=a2");
+  });
+
+  it("shows no appointments card when there are none", async () => {
+    render(<TodayPage />);
+    await act(async () => {});
+    expect(screen.queryByRole("region", { name: /Citas de hoy/ })).toBeNull();
+  });
+
   it("lets a partner look at one store", async () => {
     render(<TodayPage />);
     await act(async () => {});
