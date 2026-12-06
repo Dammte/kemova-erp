@@ -169,6 +169,39 @@ describe("OrderPanel", () => {
     expect(screen.queryByText("Cambio de pantalla")).toBeNull();
   });
 
+  it("shows the client's appointment and lets it be moved or removed (Daniel, 2026-12-06)", async () => {
+    const at = new Date(2026, 11, 12, 10, 30).toISOString();
+    await open({ status: "pendiente_cliente", appointmentAt: at, appointmentNote: "Trae la factura" });
+    const box = screen.getByRole("region", { name: "Cita con el cliente" });
+    within(box).getByText("Sáb 12/12 · 10:30");
+    within(box).getByText("Trae la factura");
+
+    fireEvent.click(within(box).getByRole("button", { name: "Cambiar" }));
+    expect(within(box).getByLabelText("Día")).toHaveProperty("value", "2026-12-12");
+    fireEvent.change(within(box).getByLabelText(/^Hora/), { target: { value: "" } });
+    fireEvent.change(within(box).getByLabelText("Día"), { target: { value: "2026-12-13" } });
+    await act(async () => {
+      fireEvent.click(within(box).getByRole("button", { name: "Guardar cita" }));
+    });
+    expect(patches()).toEqual([
+      [
+        "/api/service-orders/o1",
+        { appointmentAt: new Date(2026, 11, 13).toISOString(), appointmentNote: "Trae la factura" },
+      ],
+    ]);
+  });
+
+  it("offers an appointment only while the order waits on the client or has one", async () => {
+    await open();
+    expect(screen.queryByRole("region", { name: "Cita con el cliente" })).toBeNull();
+    cleanup();
+    await open({ status: "pendiente_cliente" });
+    const box = screen.getByRole("region", { name: "Cita con el cliente" });
+    fireEvent.click(within(box).getByRole("button", { name: "Añadir cita" }));
+    expect(within(box).getByRole("button", { name: "Guardar cita" })).toHaveProperty("disabled", true);
+    within(box).getByText("Indica el día");
+  });
+
   it("moves between tabs with the arrow keys", async () => {
     await open();
     fireEvent.keyDown(screen.getByRole("tab", { name: "Trabajo" }), { key: "ArrowLeft" });

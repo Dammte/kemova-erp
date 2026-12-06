@@ -9,7 +9,7 @@ import { PickupReminders } from "@/components/notices/PickupReminders";
 import { Button } from "@/components/ui";
 import { API_URL, apiFetch } from "@/lib/api";
 import { formatEur } from "@/lib/format";
-import { ago, expiresIn, longDate, sentOn, versusLastWeek, type TodaySummary } from "./today";
+import { ago, appointmentWhen, expiresIn, longDate, sentOn, versusLastWeek, type TodaySummary } from "./today";
 import styles from "./Today.module.css";
 
 interface StoreOption {
@@ -134,6 +134,23 @@ export function TodayPage() {
           <PickupReminders />
 
           <div className={styles.cards}>
+            {data.appointments && data.appointments.total > 0 && (
+              <Card title="Citas de hoy y mañana" total={data.appointments.total} empty="" more="/ordenes?tab=pendiente_cliente">
+                {data.appointments.rows.map((r) => (
+                  <Row
+                    key={r.id}
+                    head={`${appointmentWhen(r.at, r.dayOffset)} · ${r.code} · ${r.clientName}${r.model ? ` · ${r.model}` : ""}`}
+                    sub={r.note ?? (r.status === "pendiente_cliente" ? "Pendiente del cliente" : "Orden en marcha")}
+                    late={r.dayOffset < 0}
+                    action={
+                      <Link href={order(r.id)} className={styles.action}>
+                        Ver orden
+                      </Link>
+                    }
+                  />
+                ))}
+              </Card>
+            )}
             <Card
               title="Para avisar"
               total={data.toNotify.total}

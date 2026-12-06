@@ -7,6 +7,7 @@ import {
   IsBoolean,
   IsEnum,
   IsIn,
+  IsISO8601,
   IsNumber,
   IsOptional,
   IsString,
@@ -15,6 +16,7 @@ import {
   MaxLength,
   Min,
   MinLength,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import {
@@ -74,6 +76,21 @@ export class CreateServiceOrderDto {
   @IsEnum(ServiceStatus)
   @IsOptional()
   status?: ServiceStatus;
+
+  /** When the client is expected; only with «Pendiente cliente» at intake. */
+  @ValidateIf((_, v) => v !== null)
+  @IsISO8601({ strict: true })
+  @IsOptional()
+  appointmentAt?: string | null;
+
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() || null : value,
+  )
+  @ValidateIf((_, v) => v !== null)
+  @IsString()
+  @MaxLength(200)
+  @IsOptional()
+  appointmentNote?: string | null;
 
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2, allowNaN: false, allowInfinity: false })

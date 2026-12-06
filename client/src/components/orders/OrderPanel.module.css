@@ -975,3 +975,35 @@ button.chip:focus-visible {
 .chips > .muted {
   align-self: center;
 }
+
+/* Daniel, 2026-12-06: when the client is expected. */
+.appointment {
+  display: grid;
+  gap: var(--k-space-2);
+  padding: var(--k-space-4);
+  border: var(--k-border-w) solid var(--k-border);
+  border-radius: var(--k-radius-lg);
+  background: var(--k-surface);
+}
+.appointment p {
+  margin: 0;
+}
+.appointmentTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+  margin: 0;
+  color: var(--k-text-muted);
+  font: var(--k-text-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+}
+.appointmentWhen {
+  font: var(--k-text-md);
+  font-weight: 600;
+}
+.appointmentActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-2);
+}

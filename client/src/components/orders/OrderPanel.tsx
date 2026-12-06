@@ -10,6 +10,7 @@ import {
   Card,
   ClientCard,
   DeviceCard,
+  AppointmentBlock,
   FaultBlock,
   FlaggedNotes,
   HistoryList,
@@ -231,6 +232,7 @@ function Sections({
       </div>
 
       <FaultBlock order={order} />
+      <AppointmentBlock order={order} onChanged={onChanged} />
       <FlaggedNotes notes={notes} />
 
       <div className={styles.tabs} role="tablist" aria-label="Detalle de la orden" onKeyDown={onTabKey}>

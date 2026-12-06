@@ -36,12 +36,30 @@ const LABEL = {
   physicalCondition: 'Estado físico',
   accessories: 'Accesorios',
   observations: 'Observaciones',
+  appointmentAt: 'Cita',
+  appointmentNote: 'Nota de la cita',
 } as const;
 export type EditedField = keyof typeof LABEL;
 
 const MAX = 60;
+/** «12/12 10:30» in Madrid; «12/12 (todo el día)» at 00:00, no hour given. */
+export function appointmentText(value: Date | string): string {
+  const parts = new Intl.DateTimeFormat('es-ES', {
+    timeZone: 'Europe/Madrid',
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date(value));
+  const get = (t: string) =>
+    (parts.find((p) => p.type === t)?.value ?? '').padStart(2, '0');
+  const time = `${get('hour')}:${get('minute')}`;
+  return `${get('day')}/${get('month')} ${time === '00:00' ? '(todo el día)' : time}`;
+}
 const shown = (field: EditedField, value: unknown): string => {
   if (value === null || value === undefined || value === '') return 'vacío';
+  if (field === 'appointmentAt') return appointmentText(value as Date | string);
   if (field === 'priority') return PRIORITY[value as Priority] ?? String(value);
   if (field === 'reportedFaults') {
     const list = (value as string[]).map((f) => FAULT[f] ?? f);
@@ -51,7 +69,13 @@ const shown = (field: EditedField, value: unknown): string => {
   return text.length > MAX ? `${text.slice(0, MAX - 1)}…` : text;
 };
 
+const time = (v: unknown): number | null =>
+  v === null || v === undefined || v === ''
+    ? null
+    : new Date(v as string).getTime();
+
 const same = (a: unknown, b: unknown): boolean => {
+  if (a instanceof Date || b instanceof Date) return time(a) === time(b);
   if (Array.isArray(a) || Array.isArray(b))
     return (
       [...((a as string[]) ?? [])].sort().join() ===

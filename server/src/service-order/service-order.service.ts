@@ -681,6 +681,15 @@ export class ServiceOrderService {
         'Una orden nueva empieza abierta: en progreso, pendiente del cliente o pendiente de piezas',
       );
     }
+    // Daniel, 2026-12-06: the appointment is the day the client is expected.
+    if (
+      (orderData.appointmentAt || orderData.appointmentNote) &&
+      orderData.status !== ServiceStatus.PENDIENTE_CLIENTE
+    ) {
+      throw new BadRequestException(
+        'La cita solo se indica con la orden en «Pendiente cliente»',
+      );
+    }
     if (typedLines?.length && serviceIds?.length) {
       throw new BadRequestException(
         'Indica los servicios de la tarifa o las líneas escritas, no ambos',
@@ -1008,6 +1017,13 @@ export class ServiceOrderService {
         actor,
         serviceOrder.id,
       );
+    }
+
+    if (
+      updateData.appointmentAt &&
+      !OPEN_STATUSES.includes(updateData.status ?? previousStatus)
+    ) {
+      throw new BadRequestException('Solo una orden abierta puede tener cita');
     }
 
     if (updateData.status) {

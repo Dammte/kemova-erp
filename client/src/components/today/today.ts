@@ -33,6 +33,19 @@ export interface TodaySummary {
   lowStock: List<{ id: string; sku: string; name: string; stock: number; minimalStock: number }> | null;
   /** Shipments on their way here: to the workshop for partners, to its store for a store. */
   incoming?: List<{ id: string; code: string; fromStore: string; devices: number; sentAt: string }>;
+  /** Daniel, 2026-12-06: clients expected today or tomorrow, and missed ones still waiting. */
+  appointments?: List<{
+    id: string;
+    code: string;
+    clientName: string;
+    phone: string | null;
+    model: string | null;
+    status: string;
+    at: string;
+    note: string | null;
+    /** 0 today, 1 tomorrow, negative: the client did not come. */
+    dayOffset: number;
+  }>;
   /** Partners only: supplier orders to check and receive; null for a store. */
   supplierOrders?: List<{
     id: string;
@@ -75,4 +88,14 @@ export function sentOn(iso: string): string {
   const dd = String(d.getDate()).padStart(2, "0");
   const mm = String(d.getMonth() + 1).padStart(2, "0");
   return `Salió el ${dd}/${mm}`;
+}
+
+/** «Hoy · 10:30», «Mañana · todo el día», «Hace 2 días · no ha venido». */
+export function appointmentWhen(at: string, dayOffset: number): string {
+  const d = new Date(at);
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mm = String(d.getMinutes()).padStart(2, "0");
+  const time = hh === "00" && mm === "00" ? "todo el día" : `${hh}:${mm}`;
+  if (dayOffset < 0) return `${dayOffset === -1 ? "Ayer" : `Hace ${-dayOffset} días`} · no ha venido`;
+  return `${dayOffset === 0 ? "Hoy" : "Mañana"} · ${time}`;
 }
