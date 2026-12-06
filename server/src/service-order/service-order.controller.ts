@@ -25,6 +25,7 @@ import { OrderPaymentsService } from './order-payments.service';
 import { ListOrdersDto } from './dto/list-orders.dto';
 import { BulkStatusDto } from './dto/bulk-status.dto';
 import { OrderListService } from './order-list.service';
+import { OrderCommissionDto } from './dto/order-commission.dto';
 import { WorkshopStatusDto } from './dto/workshop-status.dto';
 import { ReceivedAtDto } from './dto/received-at.dto';
 import { HandoverDto } from './dto/handover.dto';
@@ -112,6 +113,27 @@ export class ServiceOrderController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.serviceOrderService.setReceivedAt(id, dto.receivedAt, user);
+  }
+
+  /** A partner store's commission on this order: the store's or its own. */
+  @Get(':id/commission')
+  @Roles(UserRole.SUPER_ADMIN)
+  commission(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.serviceOrderService.commission(id, user);
+  }
+
+  /** Gives the order its own commission, or back the store's (owner only). */
+  @Patch(':id/commission')
+  @Roles(UserRole.SUPER_ADMIN)
+  setCommission(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: OrderCommissionDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.serviceOrderService.setCommission(id, dto, user);
   }
 
   /** The workshop's own status of a partner store's order. */

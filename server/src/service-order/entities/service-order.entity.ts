@@ -176,6 +176,10 @@ export const WORKSHOP_STATUS_LABEL: Record<WorkshopStatus, string> = {
   'CHK_service_orders_warranty_rejected',
   `"warrantyRejectedReason" IS NULL OR "warrantyOfId" IS NOT NULL`,
 )
+@Check(
+  'CHK_service_orders_commission_override',
+  `("commissionOverrideType" IS NULL AND "commissionOverrideValue" IS NULL) OR ("commissionOverrideType" = 'percent' AND "commissionOverrideValue" BETWEEN 0 AND 100) OR ("commissionOverrideType" = 'fixed' AND "commissionOverrideValue" >= 0)`,
+)
 @Index('IDX_service_orders_store_number', ['storeId', 'number'], {
   unique: true,
 })
@@ -335,6 +339,17 @@ export class ServiceOrder {
 
   @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true })
   commissionAmount?: string | null;
+
+  /**
+   * This order's own commission, when it is not the store's (Daniel,
+   * 2026-12-06: «si esa orden es de menos comisión, poder cambiarla ahí»).
+   * Null: the store's commission applies.
+   */
+  @Column({ type: 'varchar', length: 10, nullable: true })
+  commissionOverrideType?: CommissionType | null;
+
+  @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true })
+  commissionOverrideValue?: string | null;
 
   /** Set by the server when the order reaches "finalizado"; cleared if it is reopened. */
   @Column({ type: 'timestamptz', nullable: true })
