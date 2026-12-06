@@ -26,10 +26,14 @@ interface Props {
   finishBlocked?: string | null;
   /** Opens the order's panel, where cancelling and delivering happen. */
   onOpen: () => void;
+  /** Opens the order's panel at the delivery (Daniel, 2026-12-06). */
+  onDeliver?: () => void;
+  /** Why it cannot be delivered yet (its device is away), if so. */
+  deliverBlocked?: string | null;
 }
 
 /** Design 1.4: the status chip of a row is a menu to move the order on. */
-export function StatusMenu({ code, status, onChange, onFinish, onOpen, finishBlocked }: Props) {
+export function StatusMenu({ code, status, onChange, onFinish, onOpen, finishBlocked, onDeliver, deliverBlocked }: Props) {
   const [open, setOpen] = useState(false);
   const menuId = useId();
   const wrap = useRef<HTMLDivElement>(null);
@@ -98,10 +102,24 @@ export function StatusMenu({ code, status, onChange, onFinish, onOpen, finishBlo
               {s === status && <Check size={16} aria-hidden className={styles.check} />}
             </button>
           ))}
+          {/* Daniel, 2026-12-06: «Entregado» beside the other statuses, also before finishing. */}
+          {onDeliver &&
+            (deliverBlocked ? (
+              <p className={`${styles.item} ${styles.static}`}>
+                <Label status="entregado" />
+                <span className={styles.hint}>{deliverBlocked}</span>
+              </p>
+            ) : (
+              <button type="button" className={styles.item} aria-label="Entregado…" onClick={then(onDeliver)}>
+                <Label status="entregado" />…
+              </button>
+            ))}
           {finished ? (
-            <button type="button" className={styles.item} onClick={then(onOpen)}>
-              Entregar…
-            </button>
+            !onDeliver && (
+              <button type="button" className={styles.item} onClick={then(onOpen)}>
+                Entregar…
+              </button>
+            )
           ) : (
             <>
               {finishBlocked ? (

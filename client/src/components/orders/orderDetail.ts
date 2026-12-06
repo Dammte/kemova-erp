@@ -70,6 +70,9 @@ export interface OrderDetail {
   paymentStatus: OrderRow["paymentStatus"];
   cancelReason: string | null;
   workDone: string | null;
+  /** Daniel, 2026-12-06: when the client is expected; 00:00 is «todo el día». */
+  appointmentAt?: string | null;
+  appointmentNote?: string | null;
   warrantyOfId: string | null;
   /** The delivered order this one is a warranty claim of. */
   warrantyOf?: { id: string; code: string } | null;
@@ -197,6 +200,28 @@ const dateTime = new Intl.DateTimeFormat("es-ES", {
 
 /** "29/10/2026 09:57". */
 export const formatDateTime = (iso: string): string => dateTime.format(new Date(iso)).replace(",", "");
+
+const WEEKDAY = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+const two = (n: number) => String(n).padStart(2, "0");
+
+/** «Mié 12/12 · 10:30», or «Mié 12/12 · todo el día» when no hour was given. */
+export function appointmentLabel(iso: string): string {
+  const d = new Date(iso);
+  const time = `${two(d.getHours())}:${two(d.getMinutes())}`;
+  return `${WEEKDAY[d.getDay()]} ${two(d.getDate())}/${two(d.getMonth() + 1)} · ${time === "00:00" ? "todo el día" : time}`;
+}
+
+/** The appointment as the date and hour fields show it (local time). */
+export function appointmentFields(iso: string | null | undefined, note: string | null | undefined) {
+  if (!iso) return { date: "", time: "", note: note ?? "" };
+  const d = new Date(iso);
+  const time = `${two(d.getHours())}:${two(d.getMinutes())}`;
+  return {
+    date: `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`,
+    time: time === "00:00" ? "" : time,
+    note: note ?? "",
+  };
+}
 
 /** wa.me wants the number with country code and digits only; Spain by default. */
 export function whatsappHref(phone: string): string {

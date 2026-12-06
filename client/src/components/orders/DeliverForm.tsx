@@ -12,9 +12,10 @@ import styles from "./OrderPanel.module.css";
 const SHOWN_LINES = 3;
 
 /**
- * Design 2.2: hands the device back with the money settled and the client's
- * agreement, in one step. Charging what is owed is the default; handing over
- * with money owed needs a reason, which stays in the history.
+ * Design 2.2: hands the device back with the money settled, in one step.
+ * Daniel, 2026-12-06 «entrega rápida»: no «Cliente conforme» tick, the reason
+ * for handing over with money owed is optional, and an order still in
+ * progress is delivered (and finished) straight away.
  */
 export function DeliverForm({
   order,
@@ -31,15 +32,12 @@ export function DeliverForm({
   const [mode, setMode] = useState<"charge" | "owe">("charge");
   const [method, setMethod] = useState<Method | null>(null);
   const [reason, setReason] = useState("");
-  const [agreed, setAgreed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
   const charging = owed > 0 && mode === "charge";
   const missing = [
     charging && method === null && "elige la forma de pago",
-    owed > 0 && mode === "owe" && !reason.trim() && "indica por qué se entrega con saldo",
-    !agreed && "marca «Cliente conforme»",
   ].filter(Boolean);
   const label = charging
     ? `Cobrar ${formatEur(owed)} y entregar`
@@ -73,7 +71,7 @@ export function DeliverForm({
       }
       const res = await post(`${API_URL}/service-orders/${order.id}`, "PATCH", {
         status: "entregado",
-        ...(owed > 0 && mode === "owe" ? { owedReason: reason.trim() } : {}),
+        ...(owed > 0 && mode === "owe" && reason.trim() ? { owedReason: reason.trim() } : {}),
       });
       if (!res.ok) {
         setProblem(await errorMessage(res, "No se ha podido entregar la orden."));
@@ -161,7 +159,7 @@ export function DeliverForm({
           ) : (
             <>
               <label className={styles.label} htmlFor={`owe-${order.id}`}>
-                Motivo <span className={styles.muted}>· queda en el historial con tu nombre</span>
+                Motivo <span className={styles.muted}>· opcional, queda en el historial con tu nombre</span>
               </label>
               <input
                 id={`owe-${order.id}`}
@@ -178,10 +176,9 @@ export function DeliverForm({
         <p className={styles.strong}>Pagado del todo.</p>
       )}
 
-      <label className={styles.check}>
-        <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
-        Cliente conforme · ha revisado el equipo
-      </label>
+      {order.status !== "finalizado" && (
+        <p className={styles.muted}>La orden queda también como finalizada.</p>
+      )}
 
       {problem && (
         <p className={styles.error} role="alert">

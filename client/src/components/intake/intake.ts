@@ -137,6 +137,37 @@ export interface IntakeState {
   quote?: { id: string; code: string } | null;
   /** The delivered order this intake is a warranty claim of. */
   warrantyOf?: { id: string; code: string } | null;
+  /** Daniel, 2026-12-06: the status it starts in; «En progreso» when unset. */
+  start?: StartStatus;
+  /** Only with «Pendiente cliente»: when the client is expected, all optional. */
+  appointment?: AppointmentDraft;
+}
+
+export type StartStatus = "en_progreso" | "pendiente_cliente" | "pendiente_piezas";
+
+export const START_STATUSES: [StartStatus, string][] = [
+  ["en_progreso", "En progreso"],
+  ["pendiente_cliente", "Pendiente cliente"],
+  ["pendiente_piezas", "Pendiente piezas"],
+];
+
+/** As typed: «2026-12-12», «10:30» (or empty: all day) and a short note. */
+export interface AppointmentDraft {
+  date: string;
+  time: string;
+  note: string;
+}
+
+export const EMPTY_APPOINTMENT: AppointmentDraft = { date: "", time: "", note: "" };
+
+/**
+ * The instant to send, read in this browser's time zone (the shop's). With no
+ * hour it is 00:00, which the screens show as «todo el día». Null: no date.
+ */
+export function appointmentIso(a: Pick<AppointmentDraft, "date" | "time">): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(a.date)) return null;
+  const at = new Date(`${a.date}T${/^\d{2}:\d{2}$/.test(a.time) ? a.time : "00:00"}`);
+  return Number.isNaN(at.getTime()) ? null : at.toISOString();
 }
 
 /** What the intake takes from a quote (GET /api/quotes/:id). */
@@ -300,6 +331,10 @@ export function missing(s: IntakeState): { field: string; text: string }[] {
   if (s.deposit && cents(s.deposit) > cents(orderTotal(s)))
     out.push({ field: "deposit", text: "Anticipo mayor que el total" });
   if (s.deposit && !s.method) out.push({ field: "method", text: "Forma de pago del anticipo" });
+  // An hour or a note without the day would be lost.
+  const a = s.start === "pendiente_cliente" ? s.appointment : undefined;
+  if (a && !appointmentIso(a) && (a.date || a.time || a.note.trim()))
+    out.push({ field: "appointment-date", text: "Cita: indica el día (o borra la hora y la nota)" });
   return out;
 }
 
@@ -317,10 +352,16 @@ export function sinCodigo(s: IntakeState): boolean {
 
 const orNull = (s: string) => s.trim() || null;
 
-/** POST /api/service-orders/intake. New orders start "En progreso" (decision D1). */
+/**
+ * POST /api/service-orders/intake. New orders start "En progreso" (decision D1)
+ * unless another open status is chosen (Daniel, 2026-12-06).
+ */
 export function intakePayload(s: IntakeState) {
   const client = s.client!;
   const device = s.device!;
+  const status = s.start ?? "en_progreso";
+  const appointmentAt = status === "pendiente_cliente" && s.appointment ? appointmentIso(s.appointment) : null;
+  const appointmentNote = appointmentAt ? s.appointment!.note.trim() : "";
   return {
     ...(isKnown(client)
       ? { clientId: client.id }
@@ -348,7 +389,9 @@ export function intakePayload(s: IntakeState) {
           },
         }),
     order: {
-      status: "en_progreso",
+      status,
+      ...(appointmentAt ? { appointmentAt } : {}),
+      ...(appointmentNote ? { appointmentNote } : {}),
       priority: s.priority,
       reportedFaults: FAULTS.filter((f) => s.faults.includes(f)),
       faultNotes: orNull(s.faultNotes),
@@ -389,7 +432,7 @@ export const STEPS = ["Cliente", "Equipo", "Avería", "Precio", "Revisar"] as co
 export function stepOf(field: string): number {
   if (field.startsWith("client")) return 0;
   if (field === "device" || field.startsWith("device-")) return 1;
-  if (field === "faults" || field === "faultNotes") return 2;
+  if (field === "faults" || field === "faultNotes" || field.startsWith("appointment")) return 2;
   return 3;
 }
 

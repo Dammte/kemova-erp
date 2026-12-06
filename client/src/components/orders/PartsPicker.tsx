@@ -38,6 +38,7 @@ export function PartsPicker({ used, onChange }: { used: UsedPart[]; onChange: (u
   const [parts, setParts] = useState<StockPart[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState("");
+  const [focused, setFocused] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -52,12 +53,15 @@ export function PartsPicker({ used, onChange }: { used: UsedPart[]; onChange: (u
 
   const matches = useMemo(() => {
     const q = fold(query.trim());
-    if (!q || !parts) return [];
+    if (!parts || (!q && !focused)) return [];
     const chosen = new Set(used.map((u) => u.part.id));
+    // Before typing, the parts in stock: what is usually at hand.
     return parts
-      .filter((p) => !chosen.has(p.id) && (fold(p.name).includes(q) || fold(p.sku).includes(q)))
+      .filter((p) =>
+        chosen.has(p.id) ? false : q ? fold(p.name).includes(q) || fold(p.sku).includes(q) : (p.stock ?? 0) > 0,
+      )
       .slice(0, SHOWN);
-  }, [query, parts, used]);
+  }, [query, parts, used, focused]);
 
   const add = (part: StockPart) => {
     onChange([...used, { part, quantity: 1 }]);
@@ -69,7 +73,7 @@ export function PartsPicker({ used, onChange }: { used: UsedPart[]; onChange: (u
   return (
     <fieldset className={styles.group}>
       <legend className={styles.label}>
-        Piezas usadas <span className={styles.muted}>· se descuentan del stock al finalizar</span>
+        Repuestos usados <span className={styles.muted}>· se descuentan del inventario y quedan en el historial</span>
       </legend>
 
       {used.length > 0 && (
@@ -119,9 +123,10 @@ export function PartsPicker({ used, onChange }: { used: UsedPart[]; onChange: (u
           <input
             className={styles.input}
             aria-label="Buscar pieza del inventario"
-            placeholder={parts ? "Añadir pieza del inventario por nombre o SKU…" : "Cargando inventario…"}
+            placeholder={parts ? "Buscar repuesto del inventario por nombre o SKU…" : "Cargando inventario…"}
             disabled={!parts}
             value={query}
+            onFocus={() => setFocused(true)}
             onChange={(e) => setQuery(e.target.value)}
           />
           {matches.length > 0 && (

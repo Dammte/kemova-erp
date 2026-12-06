@@ -27,6 +27,7 @@ export function OrderActions({
   notified = true,
   menu,
   onDeleted,
+  startDelivery = false,
 }: {
   order: OrderDetail;
   payments: OrderPayment[];
@@ -41,11 +42,13 @@ export function OrderActions({
   menu?: ReactNode;
   /** After the order went to the trash: leave it, it can no longer be read. */
   onDeleted?: () => void;
+  /** Opened from «Entregado…» in the list: straight to the delivery. */
+  startDelivery?: boolean;
 }) {
   const { user } = useAuth();
   const [step, setStep] = useState<
     "idle" | "finish" | "deliver" | "cancel" | "part" | "reject" | "reopen" | "delete"
-  >("idle");
+  >(startDelivery ? "deliver" : "idle");
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   // Parts are ordered from the partners' stock (decision 5).
@@ -129,6 +132,7 @@ export function OrderActions({
 
   let body: ReactNode;
   const { status } = order;
+  const away = awayReason(order);
   if (status === "pendiente_cliente") {
     body = resume("Cliente respondió", <PhoneIncoming size={16} aria-hidden />, "La orden vuelve a «En progreso».");
   } else if (status === "pendiente_piezas" && ordered?.length) {
@@ -162,6 +166,13 @@ export function OrderActions({
           withParts={user?.role === "SUPER_ADMIN"}
           onCancel={() => setStep("idle")}
           onSubmit={(payload) => patch(payload)}
+          onSubmitAndDeliver={
+            away
+              ? undefined
+              : async (payload) => {
+                  if (await patch(payload)) setStep("deliver");
+                }
+          }
         />
       ) : (
         <Button variant="primary" icon={<Check size={16} aria-hidden />} onClick={() => setStep("finish")}>
@@ -170,7 +181,6 @@ export function OrderActions({
       );
   } else if (status === "finalizado") {
     // A partner store's device must be back at the store before telling the client or handing it over.
-    const away = awayReason(order);
     body = away ? (
       <Button variant="primary" icon={<PackageOpen size={16} aria-hidden />} disabledReason={away}>
         Entregar…
@@ -250,6 +260,14 @@ export function OrderActions({
   const canOrderPart = partner && (status === "en_progreso" || status === "pendiente_piezas");
   if (step === "delete") {
     body = confirmDelete;
+  } else if (step === "deliver" && status !== "finalizado") {
+    // Daniel, 2026-12-06 «entrega rápida»: an open order is delivered (and
+    // finished) in one step, once its device is back at its store.
+    body = away ? (
+      <p className={styles.hint}>{away}</p>
+    ) : (
+      <DeliverForm order={order} onCancel={() => setStep("idle")} onDone={onChanged} />
+    );
   } else if (step === "cancel") {
     body = <CancelForm order={order} payments={payments} onCancel={() => setStep("idle")} onDone={onChanged} />;
   } else if (step === "reject") {
@@ -288,6 +306,15 @@ export function OrderActions({
         {canOrderPart && (
           <Button icon={<PackagePlus size={16} aria-hidden />} onClick={() => setStep("part")}>
             {ordered?.length ? "Pedir otra pieza…" : "Pedir pieza…"}
+          </Button>
+        )}
+        {status !== "finalizado" && (
+          <Button
+            icon={<PackageOpen size={16} aria-hidden />}
+            disabledReason={away ?? undefined}
+            onClick={() => setStep("deliver")}
+          >
+            Entregar…
           </Button>
         )}
         {onCharge && owed && (

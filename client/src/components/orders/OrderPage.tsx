@@ -12,6 +12,7 @@ import {
   Card,
   ClientCard,
   DeviceCard,
+  AppointmentBlock,
   FaultBlock,
   FlaggedNotes,
   HistoryList,
@@ -213,6 +214,7 @@ function Loaded({ order, payments, notes, notices, onChanged }: LoadedOrder & { 
           ) : (
             <FaultBlock order={order} action={editButton("averia")} />
           )}
+          <AppointmentBlock order={order} onChanged={onChanged} />
           <FlaggedNotes notes={notes} />
 
           <section className={panel.section}>

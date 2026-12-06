@@ -44,12 +44,11 @@ const patches = () =>
     .map(([, i]) => JSON.parse((i as RequestInit).body as string));
 
 describe("«Finalizar» from the list", () => {
-  it("asks for the work done before finishing", async () => {
+  it("finishes without the work done, which is optional", async () => {
     await show();
     screen.getByRole("dialog", { name: "Finalizar MP-0142" });
     screen.getByText("Lucía Fernández · Apple iPhone 13");
-    expect(screen.getByRole("button", { name: "Finalizar orden" }).hasAttribute("disabled")).toBe(true);
-    screen.getByText("Escribe el trabajo realizado.");
+    expect(screen.getByRole("button", { name: "Finalizar orden" }).hasAttribute("disabled")).toBe(false);
   });
 
   it("finishes with the work, tests and result, then offers to open the order", async () => {
