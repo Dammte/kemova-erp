@@ -149,18 +149,66 @@ describe('Rate import and export («Importar tarifas»)', () => {
     expect(res.headers['content-type']).toContain('text/csv');
     const csv = res.text;
     expect(csv.split('\n')[0]).toBe(
-      `\uFEFF${HEADER};orientativo;ref_pieza;coste_pieza`,
+      `\uFEFF${HEADER};orientativo;ref_pieza;coste_pieza;disponible`,
     );
     expect(csv).toContain(
-      'Apple;iPhone 13;movil;Pantalla;oled_flexible;139,00;45;1 h;PT3108;;;\n',
+      'Apple;iPhone 13;movil;Pantalla;oled_flexible;139,00;45;1 h;PT3108;;;;sí\n',
     );
     const again = (await upload(sa, csv)).body as Result;
     expect(again.problems).toEqual([]);
     // Estimated rates go out marked «sí» and come back still estimated.
     expect(csv).toMatch(
-      /;Conector de carga;;\d+,00;\d+;[^;\n]*;[^;\n]*;sí;;\n/,
+      /;Conector de carga;;\d+,00;\d+;[^;\n]*;[^;\n]*;sí;;;(sí|no)\n/,
     );
     expect(again).toMatchObject({ created: 0, updated: 0, hidden: 0 });
     expect(again.unchanged).toBe(again.rows);
+  });
+
+  it('keeps a rate turned off by hand off when the file is loaded again', async () => {
+    const [oled] = (await ratesOf('iPhone 13')).filter(
+      (r) => r.quality === 'oled_flexible',
+    );
+    const off = await t
+      .http()
+      .patch(`/api/services/${oled.id}`)
+      .set('Cookie', sa)
+      .set('Origin', ORIGIN)
+      .send({ available: false });
+    expect(off.status).toBe(200);
+
+    const csv = (await get(sa, '/api/services/export')).text;
+    expect(csv).toContain(';oled_flexible;139,00;45;1 h;PT3108;;;;no\n');
+    // The export loads back unchanged, and without the column nothing turns on.
+    const again = (await upload(sa, csv, true)).body as Result;
+    expect(again).toMatchObject({ updated: 0, unchanged: again.rows });
+    const old = (
+      await upload(
+        sa,
+        [
+          HEADER,
+          'Apple;iPhone 13;movil;Pantalla;OLED flexible;139;45;1 h;PT3108',
+        ].join('\n'),
+        true,
+      )
+    ).body as Result;
+    expect(old).toMatchObject({ applied: true, updated: 0, unchanged: 1 });
+    const still = (await ratesOf('iPhone 13')).find((r) => r.id === oled.id);
+    expect(still?.available).toBe(false);
+
+    // «sí» in the column turns it back on.
+    const on = (
+      await upload(
+        sa,
+        [
+          `${HEADER};orientativo;ref_pieza;coste_pieza;disponible`,
+          'Apple;iPhone 13;movil;Pantalla;OLED flexible;139;45;1 h;PT3108;;;;sí',
+        ].join('\n'),
+        true,
+      )
+    ).body as Result;
+    expect(on).toMatchObject({ applied: true, updated: 1 });
+    expect(
+      (await ratesOf('iPhone 13')).find((r) => r.id === oled.id)?.available,
+    ).toBe(true);
   });
 });

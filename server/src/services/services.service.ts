@@ -250,7 +250,10 @@ export class ServicesService implements OnApplicationBootstrap {
     return { created: rows.length };
   }
 
-  /** «Exportar tarifas»: every rate with a model, as the import reads it. */
+  /**
+   * «Exportar tarifas»: every rate with a model, as the import reads it, the
+   * ones turned off too (column «disponible»), so loading it back keeps them off.
+   */
   async exportRates(): Promise<string> {
     const rows: {
       brand: string;
@@ -266,14 +269,14 @@ export class ServicesService implements OnApplicationBootstrap {
       estimatedPrice: boolean;
       partRef: string | null;
       partCost: string | null;
+      available: boolean;
     }[] = await this.servicesRepository.manager.query(
       `SELECT b.name AS brand, m.name AS model, m."deviceType", s.category, s.name,
               s.quality, s.price, s."labourMinutes", s."estimatedTime", s.description,
-              s."estimatedPrice", s."partRef", s."partCost"
+              s."estimatedPrice", s."partRef", s."partCost", s.available
          FROM services s
          JOIN model m ON m.id = s."modelId"
          LEFT JOIN brand b ON b.id = m."brandId"
-        WHERE s.available
         ORDER BY b.name, m.name, s.category, s.quality NULLS FIRST`,
     );
     return ratesCsv(
@@ -382,7 +385,7 @@ export class ServicesService implements OnApplicationBootstrap {
             price: l.price,
             labourMinutes: l.labourMinutes,
             estimatedTime: l.estimatedTime ?? undefined,
-            available: true,
+            available: l.available ?? true,
             estimatedPrice: l.estimated,
             partRef: l.partRef,
             partCost: l.partCost === null ? null : l.partCost.toFixed(2),
@@ -396,7 +399,7 @@ export class ServicesService implements OnApplicationBootstrap {
           category: l.category,
           quality: l.quality,
           price: l.price,
-          available: true,
+          ...(l.available !== null && { available: l.available }),
           estimatedPrice: l.estimated,
           ...(l.labourMinutes !== null && { labourMinutes: l.labourMinutes }),
           ...(l.estimatedTime !== null && { estimatedTime: l.estimatedTime }),

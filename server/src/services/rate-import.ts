@@ -23,6 +23,7 @@ export const RATE_COLUMNS = [
   'orientativo',
   'ref_pieza',
   'coste_pieza',
+  'disponible',
 ] as const;
 
 export const MAX_IMPORT_ROWS = 20_000;
@@ -45,6 +46,12 @@ export interface RateLine {
   /** The part the price is worked out from: supplier reference and cost before VAT. */
   partRef: string | null;
   partCost: number | null;
+  /**
+   * «sí» or «no»: whether the rate is offered. Empty or without the column,
+   * a rate already in the list keeps what it has, so a rate turned off by
+   * hand stays off (Daniel, 2026-12-06); a new one is offered.
+   */
+  available: boolean | null;
 }
 
 export interface LineProblem {
@@ -77,6 +84,16 @@ export function parseQuality(text: string): ServiceQuality | null | undefined {
   if (!k) return null;
   return QUALITY_WORDS[k];
 }
+
+const YES_NO = new Map([
+  ['si', true],
+  ['true', true],
+  ['1', true],
+  ['x', true],
+  ['no', false],
+  ['false', false],
+  ['0', false],
+]);
 
 /** «149», «149,00», «1.149,50» or «149.5». */
 export function parseEuros(text: string): number | null {
@@ -185,6 +202,11 @@ export function parseRates(text: string): {
       bad(`Coste de la pieza no válido: «${costText}»`);
       continue;
     }
+    const availableText = keyOf(get('disponible'));
+    if (availableText && !YES_NO.has(availableText)) {
+      bad(`Disponible no válido: «${get('disponible')}» (sí o no)`);
+      continue;
+    }
     const type = keyOf(get('tipo'));
     if (type && type !== 'movil' && type !== 'tablet') {
       bad(`Tipo no válido: «${get('tipo')}» (movil o tablet)`);
@@ -206,6 +228,7 @@ export function parseRates(text: string): {
       ),
       partRef: get('ref_pieza').slice(0, 40) || null,
       partCost,
+      available: availableText ? YES_NO.get(availableText)! : null,
     });
   }
   return { lines, problems };
@@ -348,7 +371,7 @@ export function planImport(
       same(found.price, l.price) &&
       found.quality === l.quality &&
       found.estimatedPrice === l.estimated &&
-      found.available &&
+      (l.available === null || found.available === l.available) &&
       (l.labourMinutes === null || found.labourMinutes === l.labourMinutes) &&
       (l.estimatedTime === null || found.estimatedTime === l.estimatedTime) &&
       (l.note === null || found.description === l.note) &&
@@ -385,6 +408,7 @@ export function ratesCsv(
     estimated: boolean;
     partRef?: string | null;
     partCost?: number | null;
+    available?: boolean;
   }[],
 ): string {
   const cell = (v: string | number | null) => {
@@ -406,6 +430,7 @@ export function ratesCsv(
       r.estimated ? 'sí' : '',
       r.partRef ?? null,
       r.partCost != null ? money(r.partCost) : null,
+      r.available === false ? 'no' : 'sí',
     ]
       .map(cell)
       .join(';'),
