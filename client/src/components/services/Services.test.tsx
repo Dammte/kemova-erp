@@ -257,6 +257,39 @@ describe("ServicesPage", () => {
     within(screen.getByRole("row", { name: /Revisión/ })).getByText("Disponible");
   });
 
+  it("turns off every rate the filters show, after confirming", async () => {
+    params = new URLSearchParams("categoria=Pantallas");
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url === "/api/services/catalog") return json(ROWS);
+      if (url === "/api/services/availability") return json({ updated: 1 });
+      return json({}, 404);
+    });
+    render(<ServicesPage />);
+    await act(async () => {});
+    const bar = screen.getByRole("group", { name: "Cambiar las que se ven" });
+    // s2 is on and s4 off: one to turn off, one to turn on.
+    fireEvent.click(within(bar).getByRole("button", { name: "Desactivar la tarifa" }));
+    within(bar).getByText(/¿Desactivar la tarifa\?/);
+    await act(async () => {
+      fireEvent.click(within(bar).getByRole("button", { name: "Sí, desactivar" }));
+    });
+    const [url, init] = fetchMock.mock.calls.find(([u]) => u === "/api/services/availability") as [string, RequestInit];
+    expect([url, init.method, JSON.parse(init.body as string)]).toEqual([
+      "/api/services/availability",
+      "PATCH",
+      { ids: ["s2"], available: false },
+    ]);
+    screen.getByText("1 tarifa desactivada.");
+    within(screen.getByRole("row", { name: /iPhone 12/ })).getByText("No disponible");
+  });
+
+  it("offers no bulk change without a filter, so the whole list is never changed by mistake", async () => {
+    fetchMock.mockImplementation(async (url: string) => (url === "/api/services/catalog" ? json(ROWS) : json({}, 404)));
+    render(<ServicesPage />);
+    await act(async () => {});
+    expect(screen.queryByRole("group", { name: "Cambiar las que se ven" })).toBeNull();
+  });
+
   it("deletes an unused rate after confirming, and drops it from the list", async () => {
     params = new URLSearchParams("servicio=s4");
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {

@@ -15,6 +15,13 @@ import styles from "./Services.module.css";
 
 /** Rows drawn at a time. */
 const PAGE = 200;
+/** Rates turned on or off per call; the server takes up to 1000. */
+const BULK_SIZE = 1000;
+
+/** «las 12 tarifas», «la tarifa». */
+const countText = (n: number) => (n === 1 ? "la tarifa" : `las ${n.toLocaleString("es-ES")} tarifas`);
+const bulkDoneText = (n: number, on: boolean) =>
+  `${n === 1 ? "1 tarifa" : `${n.toLocaleString("es-ES")} tarifas`} ${on ? "activada" : "desactivada"}${n === 1 ? "" : "s"}.`;
 
 /**
  * Design 3.5 «Servicios»: the catalog of what is charged, kept without leaving
@@ -62,6 +69,9 @@ function Services() {
   // Thousands of rates draw slowly: a page at a time, more on demand.
   const [limit, setLimit] = useState(PAGE);
   const [toggling, setToggling] = useState<string | null>(null);
+  const [bulk, setBulk] = useState<boolean | null>(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkDone, setBulkDone] = useState<string | null>(null);
   const [toggleProblem, setToggleProblem] = useState<string | null>(null);
 
   // Turns a rate on or off from the list, without opening it.
@@ -151,10 +161,43 @@ function Services() {
     }
   };
 
+  // Turns on or off every rate the filters show, in parts of BULK_SIZE.
+  const applyBulk = async (available: boolean, ids: string[]) => {
+    setBulkBusy(true);
+    setBulkDone(null);
+    let done = 0;
+    try {
+      for (let i = 0; i < ids.length; i += BULK_SIZE) {
+        const part = ids.slice(i, i + BULK_SIZE);
+        const res = await apiFetch(`${API_URL}/services/availability`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ids: part, available }),
+        });
+        if (!res.ok) throw new Error(String(res.status));
+        const set = new Set(part);
+        setRows((all) => all && all.map((r) => (set.has(r.id) ? { ...r, available } : r)));
+        done += part.length;
+      }
+      setBulkDone(bulkDoneText(done, available));
+    } catch {
+      setBulkDone(
+        done
+          ? `${bulkDoneText(done, available)} El resto no se ha podido cambiar; vuelve a intentarlo.`
+          : "No se ha podido cambiar ninguna. Nada ha cambiado; vuelve a intentarlo.",
+      );
+    } finally {
+      setBulkBusy(false);
+      setBulk(null);
+    }
+  };
+
   const categories = rows ? categoryCounts(rows) : [];
   const matching = rows ? filterCatalog(rows, { q, category, hideUnavailable, onlyEstimated }) : [];
   const shown = matching.slice(0, limit);
   const filtered = Boolean(q.trim() || category || hideUnavailable || onlyEstimated);
+  const toTurnOff = matching.filter((r) => r.available).map((r) => r.id);
+  const toTurnOn = matching.filter((r) => !r.available).map((r) => r.id);
 
   return (
     <div className={`${styles.page} ${openId ? styles.withCard : ""}`}>
@@ -241,6 +284,50 @@ function Services() {
             Solo orientativos
           </label>
         </div>
+
+        {filtered && matching.length > 0 && (
+          <div className={styles.bulk} role="group" aria-label="Cambiar las que se ven">
+            {bulk === null ? (
+              <>
+                <span className={styles.muted}>Con las que se ven:</span>
+                {toTurnOff.length > 0 && (
+                  <Button size="sm" onClick={() => setBulk(false)}>
+                    Desactivar {countText(toTurnOff.length)}
+                  </Button>
+                )}
+                {toTurnOn.length > 0 && (
+                  <Button size="sm" onClick={() => setBulk(true)}>
+                    Activar {countText(toTurnOn.length)}
+                  </Button>
+                )}
+              </>
+            ) : (
+              <>
+                <span>
+                  ¿{bulk ? "Activar" : "Desactivar"} {countText((bulk ? toTurnOn : toTurnOff).length)}?
+                  {bulk ? "" : " Dejan de salir al crear órdenes; las órdenes antiguas no cambian."}
+                </span>
+                <Button
+                  variant={bulk ? "primary" : "danger"}
+                  size="sm"
+                  loading={bulkBusy}
+                  loadingText="Cambiando…"
+                  onClick={() => applyBulk(bulk, bulk ? toTurnOn : toTurnOff)}
+                >
+                  Sí, {bulk ? "activar" : "desactivar"}
+                </Button>
+                <Button variant="ghost" size="sm" onClick={() => setBulk(null)}>
+                  No
+                </Button>
+              </>
+            )}
+          </div>
+        )}
+        {bulkDone && (
+          <p className={styles.muted} role="status">
+            {bulkDone}
+          </p>
+        )}
 
         {failed && (
           <div role="alert" className={styles.error}>

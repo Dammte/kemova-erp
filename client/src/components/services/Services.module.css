@@ -209,6 +209,14 @@
 .offText {
   color: var(--k-text-muted);
 }
+/* Turn on or off every rate the filters show. */
+.bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+
 /* «Disponible» in the list is a button: one click turns the rate on or off. */
 .toggle {
   padding: 2px var(--k-space-2);
