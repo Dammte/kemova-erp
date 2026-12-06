@@ -149,10 +149,12 @@ describe('rate import', () => {
       },
     ]);
     expect(
-      csv.startsWith(`\uFEFF${HEADER};orientativo;ref_pieza;coste_pieza\n`),
+      csv.startsWith(
+        `\uFEFF${HEADER};orientativo;ref_pieza;coste_pieza;disponible\n`,
+      ),
     ).toBe(true);
     expect(csv).toContain(
-      'Apple;iPhone 13;movil;Pantalla;oled_flexible;139,00;45;1 h;"PT3108; coste 37,15";sí;PT3108;37,15',
+      'Apple;iPhone 13;movil;Pantalla;oled_flexible;139,00;45;1 h;"PT3108; coste 37,15";sí;PT3108;37,15;sí',
     );
     expect(parseRates(csv).lines[0]).toMatchObject({
       price: 139,
@@ -197,5 +199,69 @@ describe('rate import', () => {
     );
     expect(plan.update.map((u) => u.id)).toEqual(['oled']);
     expect(plan.changes).toEqual([]);
+  });
+
+  it('keeps a rate turned off by hand off, unless the file says «disponible»', () => {
+    const off = rate({
+      id: 'off',
+      price: 89,
+      estimatedPrice: false,
+      available: false,
+    });
+    const plan = (row: string, head = HEADER) =>
+      planImport(
+        parseRates([head, row].join('\n')).lines,
+        [{ id: 'b1', name: 'Apple' }],
+        [{ id: 'm13', brandId: 'b1', name: 'iPhone 13' }],
+        [off],
+      );
+    // Without the column, or empty: the same price leaves it as it is.
+    expect(
+      plan('Apple;iPhone 13;movil;Pantalla;Compatible;89;;;').unchanged,
+    ).toBe(1);
+    const head = `${HEADER};orientativo;ref_pieza;coste_pieza;disponible`;
+    expect(
+      plan('Apple;iPhone 13;movil;Pantalla;Compatible;89;;;;;;;', head)
+        .unchanged,
+    ).toBe(1);
+    // A new price changes it, still turned off.
+    const priced = plan(
+      'Apple;iPhone 13;movil;Pantalla;Compatible;95;;;;;;;',
+      head,
+    );
+    expect(priced.update[0].line.available).toBeNull();
+    // «sí» turns it on, «no» turns an offered one off.
+    expect(
+      plan('Apple;iPhone 13;movil;Pantalla;Compatible;89;;;;;;;sí', head)
+        .update[0].line.available,
+    ).toBe(true);
+    const { lines, problems } = parseRates(
+      [
+        head,
+        'Apple;iPhone 13;movil;Batería;;59;;;;;;;no',
+        'Apple;iPhone 13;movil;Pantalla;;59;;;;;;;quizá',
+      ].join('\n'),
+    );
+    expect(lines.map((l) => l.available)).toEqual([false]);
+    expect(problems).toEqual([
+      { line: 3, message: 'Disponible no válido: «quizá» (sí o no)' },
+    ]);
+    // The export marks the ones turned off.
+    const csv = ratesCsv([
+      {
+        brand: 'Apple',
+        model: 'iPhone 13',
+        deviceType: 'movil',
+        category: 'Pantalla',
+        quality: null,
+        price: 89,
+        labourMinutes: null,
+        estimatedTime: null,
+        description: null,
+        estimated: false,
+        available: false,
+      },
+    ]);
+    expect(parseRates(csv).lines[0].available).toBe(false);
   });
 });
