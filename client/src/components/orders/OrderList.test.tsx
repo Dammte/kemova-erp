@@ -432,7 +432,7 @@ describe("the workshop's status", () => {
 });
 
 describe("orders of other stores", () => {
-  it("offers the «Tienda» filter and labels each order with its store", async () => {
+  it("offers the «Tienda» filter, without the store's name over the client", async () => {
     respond({
       ...PAGE,
       rows: PAGE.rows.map((r, i) => ({ ...r, storeId: i ? "s2" : "s1", storeName: i ? "Villarcayo" : "Medina" })),
@@ -444,7 +444,8 @@ describe("orders of other stores", () => {
     await show();
     const filter = screen.getByLabelText("Tienda") as HTMLSelectElement;
     expect([...filter.options].map((o) => o.textContent)).toEqual(["Todas las tiendas", "Medina", "Villarcayo"]);
-    within(screen.getAllByRole("row")[2]).getByText("Villarcayo");
+    // The number's prefix says where it comes from (Daniel, 2026-12-06).
+    expect(within(screen.getAllByRole("row")[2]).queryByText("Villarcayo")).toBeNull();
     fireEvent.change(filter, { target: { value: "s2" } });
     expect(replace).toHaveBeenLastCalledWith("/ordenes?tienda=s2", { scroll: false });
   });

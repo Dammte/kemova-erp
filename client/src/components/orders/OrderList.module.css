@@ -212,15 +212,6 @@
   color: var(--k-text-muted);
   font: var(--k-text-xs);
 }
-/* The store an order belongs to, when the list mixes stores. */
-.storeTag {
-  display: block;
-  color: var(--k-text-muted);
-  font: var(--k-text-xs);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-}
 .storeFilter {
   height: var(--k-control-h);
   padding: 0 var(--k-space-2);
