@@ -628,6 +628,47 @@ describe("OrderPanel part orders", () => {
       .filter(([url, init]) => String(url).endsWith(end) && (init as RequestInit | undefined)?.method === "POST")
       .map(([, init]) => ((init as RequestInit).body ? JSON.parse((init as RequestInit).body as string) : null));
 
+  it("lets only the owner delete an order, after confirming, and closes the panel", async () => {
+    render(<OrderPanel id="o1" code="MP-0142" fullHref="/serviceOrders/o1" onClose={onClose} onChanged={onChanged} />);
+    await act(async () => {});
+    more();
+    expect(screen.queryByRole("button", { name: "Eliminar orden…" })).toBeNull();
+    cleanup();
+
+    role = "SUPER_ADMIN";
+    let refuse = true;
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (init?.method === "DELETE") {
+        return refuse
+          ? new Response(JSON.stringify({ message: "Tiene 30,00 € cobrados: devuélvelos antes de eliminarla, o cancélala" }), {
+              status: 400,
+            })
+          : new Response(null, { status: 204 });
+      }
+      return base(url);
+    });
+    render(<OrderPanel id="o1" code="MP-0142" fullHref="/serviceOrders/o1" onClose={onClose} onChanged={onChanged} />);
+    await act(async () => {});
+    more();
+    fireEvent.click(screen.getByRole("button", { name: "Eliminar orden…" }));
+    expect(screen.getByText(/va a la Papelera/)).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Eliminar orden" }));
+    });
+    expect(screen.getByRole("alert").textContent).toMatch(/30,00 € cobrados/);
+    expect(onClose).not.toHaveBeenCalled();
+
+    refuse = false;
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Eliminar orden" }));
+    });
+    const del = fetchMock.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === "DELETE");
+    expect(del?.[0]).toBe("/api/service-orders/o1");
+    expect(onChanged).toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalled();
+  });
+
   it("orders a stock part from an order in progress, with its supplier", async () => {
     role = "SUPER_ADMIN";
     serve({

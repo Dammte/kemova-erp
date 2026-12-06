@@ -149,7 +149,14 @@ export default function OrderPanel({
           ) : !data ? (
             <p className={styles.loading}>Cargando…</p>
           ) : (
-            <Sections {...data} onChanged={changed} />
+            <Sections
+              {...data}
+              onChanged={changed}
+              onDeleted={() => {
+                onChanged?.();
+                onClose();
+              }}
+            />
           )}
         </div>
       </aside>
@@ -165,7 +172,14 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
 
-function Sections({ order, payments, notes, notices, onChanged }: LoadedOrder & { onChanged: () => void }) {
+function Sections({
+  order,
+  payments,
+  notes,
+  notices,
+  onChanged,
+  onDeleted,
+}: LoadedOrder & { onChanged: () => void; onDeleted: () => void }) {
   const [tab, setTab] = useState<Tab>("trabajo");
   const [money, setMoney] = useState<MoneyStep>("idle");
   const [noticing, setNoticing] = useState(false);
@@ -187,6 +201,7 @@ function Sections({ order, payments, notes, notices, onChanged }: LoadedOrder & 
         order={order}
         payments={payments}
         onChanged={onChanged}
+        onDeleted={onDeleted}
         onCharge={
           order.status === "cancelado"
             ? undefined

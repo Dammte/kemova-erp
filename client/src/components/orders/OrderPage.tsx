@@ -166,6 +166,7 @@ function Loaded({ order, payments, notes, notices, onChanged }: LoadedOrder & { 
             order={order}
             payments={payments}
             onChanged={onChanged}
+            onDeleted={() => window.location.assign("/ordenes")}
             onCharge={
               order.status === "cancelado" || foreign
                 ? undefined
