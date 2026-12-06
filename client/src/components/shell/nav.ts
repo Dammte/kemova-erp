@@ -5,6 +5,7 @@ import {
   FileText,
   Library,
   LayoutDashboard,
+  MapPin,
   MessageSquareText,
   Package,
   PackageSearch,
@@ -34,6 +35,8 @@ export interface NavSections {
 
 const PANEL: NavItem = { label: "Panel", href: "/panel", icon: LayoutDashboard };
 const ORDERS: NavItem = { label: "Órdenes", href: "/ordenes", icon: ClipboardList };
+// The code a customer gives at the counter, straight to the repair (Daniel, 2026-12-06).
+const LOCATE: NavItem = { label: "Localizar reparación", href: "/localizar", icon: MapPin };
 const QUOTES: NavItem = { label: "Presupuestos", href: "/presupuestos", icon: FileText };
 const RATES: NavItem = { label: "Tarifas", href: "/tarifas", icon: Tags };
 const CLIENTS: NavItem = { label: "Clientes", href: "/clientes", icon: Users };
@@ -65,12 +68,12 @@ export function navFor(role: Role, shipments = false): NavSections {
   const ship = shipments ? [SHIPMENTS] : [];
   if (role === "SUPER_ADMIN") {
     return {
-      main: [PANEL, ORDERS, ...ship, QUOTES, RATES, CLIENTS, INVENTORY, SUPPLIERS, MONEY, BILLING, FINANCE],
+      main: [PANEL, ORDERS, LOCATE, ...ship, QUOTES, RATES, CLIENTS, INVENTORY, SUPPLIERS, MONEY, BILLING, FINANCE],
       settings: [CATALOG, TEMPLATES, USERS, STORE, TRASH, BACKUP],
     };
   }
   // Envíos and Dinero are for the partners only (Daniel, 2026-12-03).
-  return { main: [PANEL, ORDERS, QUOTES, RATES, CLIENTS], settings: [TEMPLATES, EXPORT] };
+  return { main: [PANEL, ORDERS, LOCATE, QUOTES, RATES, CLIENTS], settings: [TEMPLATES, EXPORT] };
 }
 
 /**

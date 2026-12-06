@@ -25,20 +25,20 @@ afterEach(() => {
 
 async function ask(code: string, phone: string) {
   fireEvent.change(screen.getByLabelText("Código de la reparación"), { target: { value: code } });
-  fireEvent.change(screen.getByLabelText("4 últimas cifras del teléfono"), { target: { value: phone } });
+  fireEvent.change(screen.getByLabelText("Teléfono"), { target: { value: phone } });
   await act(async () => {
     fireEvent.click(screen.getByRole("button", { name: "Ver estado" }));
   });
 }
 
 describe("Localiza mi reparación", () => {
-  it("asks with the code and the 4 digits, and shows the state for the customer", async () => {
+  it("asks with the code and the whole phone, and shows the state for the customer", async () => {
     fetchMock.mockResolvedValue(new Response(JSON.stringify(FOUND)));
     render(<TrackRepair />);
-    await ask("mp-142", "6-1-2-3");
+    await ask("mp-142", "+34 611 22 33 44");
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe("/api/tracking");
-    expect(JSON.parse(init.body as string)).toEqual({ code: "mp-142", phone: "6123" });
+    expect(JSON.parse(init.body as string)).toEqual({ code: "mp-142", phone: "+34 611 22 33 44" });
     const result = screen.getByRole("status");
     expect(result.textContent).toContain("MP-0142 · Apple iPhone 13");
     expect(result.textContent).toContain("Lista para recoger");
@@ -51,8 +51,14 @@ describe("Localiza mi reparación", () => {
       new Response(JSON.stringify({ message: "No encontramos ninguna reparación con esos datos." }), { status: 404 }),
     );
     render(<TrackRepair />);
-    await ask("MP-0001", "0000");
+    await ask("MP-0001", "600000000");
     expect(screen.getByRole("alert").textContent).toContain("No encontramos");
     expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("waits for the whole phone before asking", async () => {
+    render(<TrackRepair />);
+    await ask("MP-0001", "3344");
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

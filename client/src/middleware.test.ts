@@ -24,6 +24,10 @@ describe("middleware", () => {
 
   it("lets public pages and signed-in users through", () => {
     expect(middleware(req("http://localhost:3000/localiza")).headers.get("location")).toBeNull();
+    // The counter's «Localizar reparación» is not the customers' page: it needs a session.
+    expect(middleware(req("http://localhost:3000/localizar")).headers.get("location")).toBe(
+      "http://localhost:3000/login?next=%2Flocalizar",
+    );
     expect(
       middleware(req("http://localhost:3000/panel", { cookie: "__Host-sid=abc" })).headers.get("location"),
     ).toBeNull();
