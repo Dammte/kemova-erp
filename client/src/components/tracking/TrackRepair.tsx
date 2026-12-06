@@ -19,14 +19,18 @@ export interface TrackedRepair {
   store: { name: string; phone: string | null; address: string | null };
 }
 
+/** Digits typed, whatever spaces or prefix come with them. */
+const phoneDigits = (raw: string) => raw.replace(/\D/g, "").length;
+
 const day = (iso: string) =>
   new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", day: "2-digit", month: "2-digit", year: "numeric" }).format(
     new Date(iso),
   );
 
 /**
- * «Localiza mi reparación», public: the code on the receipt and the last 4
- * digits of the phone left at the store show how the repair goes.
+ * «Localiza mi reparación», public: the code on the receipt and the whole
+ * phone left at the store show how the repair goes (Daniel, 2026-12-06: the
+ * last 4 digits confused customers). Spaces and +34 are fine.
  */
 export function TrackRepair() {
   const [code, setCode] = useState("");
@@ -34,7 +38,7 @@ export function TrackRepair() {
   const [found, setFound] = useState<TrackedRepair | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const ready = code.trim().length >= 3 && /^\d{4}$/.test(phone);
+  const ready = code.trim().length >= 3 && phoneDigits(phone) >= 9;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -46,7 +50,7 @@ export function TrackRepair() {
       const res = await fetch(`${API_URL}/tracking`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code: code.trim(), phone }),
+        body: JSON.stringify({ code: code.trim(), phone: phone.trim() }),
       });
       if (res.status === 429) {
         setError("Demasiados intentos. Espera unos minutos y vuelve a probar.");
@@ -69,7 +73,7 @@ export function TrackRepair() {
   return (
     <AuthLayout
       title="Localiza mi reparación"
-      lead="Escribe el código de tu resguardo y las 4 últimas cifras del teléfono que dejaste en la tienda."
+      lead="Escribe el código de tu resguardo y el teléfono que dejaste en la tienda."
     >
       <form onSubmit={submit} className={authStyles.form} noValidate>
         {error && (
@@ -88,12 +92,14 @@ export function TrackRepair() {
           onChange={(e) => setCode(e.target.value)}
         />
         <TextField
-          label="4 últimas cifras del teléfono"
-          inputMode="numeric"
-          autoComplete="off"
-          maxLength={4}
+          label="Teléfono"
+          placeholder="611 22 33 44"
+          type="tel"
+          inputMode="tel"
+          autoComplete="tel"
+          maxLength={25}
           value={phone}
-          onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 4))}
+          onChange={(e) => setPhone(e.target.value.replace(/[^\d\s+().-]/g, ""))}
         />
         <Button
           type="submit"
@@ -102,7 +108,7 @@ export function TrackRepair() {
           className={authStyles.submit}
           loading={loading}
           loadingText="Buscando…"
-          disabledReason={ready ? undefined : "Escribe el código y las 4 cifras."}
+          disabledReason={ready ? undefined : "Escribe el código y el teléfono completo."}
         >
           Ver estado
         </Button>

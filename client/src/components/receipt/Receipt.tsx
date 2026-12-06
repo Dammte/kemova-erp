@@ -126,8 +126,7 @@ export function Receipt({
         {/* «Localiza mi reparación»: the address the stores reach (erp.kemova.es). */}
         {typeof window !== "undefined" && (
           <p>
-            Consulta el estado en {window.location.host}/localiza con el código {order.code} y las 4 últimas cifras de
-            tu teléfono.
+            Consulta el estado en {window.location.host}/localiza con el código {order.code} y tu teléfono.
           </p>
         )}
         {d?.unlockSecretType && <p>Código de desbloqueo: registrado (no se imprime).</p>}

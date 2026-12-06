@@ -2,7 +2,7 @@ import {
   OrderLocation,
   ServiceStatus,
 } from '../service-order/entities/service-order.entity';
-import { normaliseCode, trackingStep } from './tracking';
+import { normaliseCode, normalisePhone, trackingStep } from './tracking';
 
 describe('normaliseCode', () => {
   it('reads the code however it is typed', () => {
@@ -11,6 +11,16 @@ describe('normaliseCode', () => {
     expect(normaliseCode('VC0007')).toBe('VC-0007');
     expect(normaliseCode('hola')).toBeNull();
     expect(normaliseCode("MP-1' OR 1=1")).toBeNull();
+  });
+});
+
+describe('normalisePhone', () => {
+  it('keeps the last 9 digits, whatever the prefix and spacing', () => {
+    expect(normalisePhone('611 22 33 44')).toBe('611223344');
+    expect(normalisePhone('+34 611 22 33 44')).toBe('611223344');
+    expect(normalisePhone('0034-611-223-344')).toBe('611223344');
+    expect(normalisePhone('3344')).toBeNull();
+    expect(normalisePhone('')).toBeNull();
   });
 });
 

@@ -72,3 +72,17 @@ export function normaliseCode(raw: string): string | null {
   if (!m) return null;
   return `${m[1].toUpperCase()}-${m[2].padStart(4, '0')}`;
 }
+
+/** Digits compared: a Spanish number has 9, whatever prefix comes before. */
+export const PHONE_DIGITS = 9;
+
+/**
+ * «611 22 33 44», «+34 611223344», «0034-611-22-33-44» → «611223344»: the
+ * last 9 digits, so the prefix and the spacing never matter. Null when the
+ * phone is too short to be a whole number.
+ */
+export function normalisePhone(raw: string): string | null {
+  const digits = raw.replace(/\D/g, '');
+  if (digits.length < PHONE_DIGITS || digits.length > 15) return null;
+  return digits.slice(-PHONE_DIGITS);
+}
