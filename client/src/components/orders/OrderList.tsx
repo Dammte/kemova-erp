@@ -433,11 +433,6 @@ export default function OrderList() {
                   }}
                   onPay={() => setPaying(row)}
                   finishBlocked={finishBlocked(row.location, user?.role)}
-                  storeLabel={
-                    data?.stores?.length && (user?.role === "SUPER_ADMIN" || row.storeId !== user?.storeId)
-                      ? (row.storeName ?? null)
-                      : null
-                  }
                   picked={picked.has(row.id)}
                   onPick={() => togglePick(row.id)}
                 />
@@ -535,11 +530,8 @@ function Row({
   finishBlocked: blocked,
   picked,
   onPick,
-  storeLabel,
 }: {
   row: OrderRow;
-  /** The store it belongs to, when the list mixes stores. */
-  storeLabel: string | null;
   /** Picked for a batch action (design R3 B4). */
   picked: boolean;
   onPick: () => void;
@@ -591,7 +583,7 @@ function Row({
         )}
       </td>
       <td className={styles.client}>
-        {storeLabel && <span className={styles.storeTag}>{storeLabel}</span>}
+        {/* Daniel, 2026-12-06: no store name here; the number's prefix says where it comes from. */}
         <span className={styles.strong}>{row.clientName}</span>
         {row.phoneNumber && <span className={styles.muted}>{row.phoneNumber}</span>}
       </td>
