@@ -33,6 +33,7 @@ import { NoticeForm } from "./NoticeForm";
 import { ChargeForm, type Charged } from "./ChargeForm";
 import { RefundForm, refundable } from "./RefundForm";
 import { OrderNotes } from "./OrderNotes";
+import { CommissionBlock } from "./CommissionBlock";
 import styles from "./OrderPanel.module.css";
 
 /**
@@ -761,6 +762,7 @@ export function PaymentsBlock({
           )}
         </p>
       )}
+      <CommissionBlock order={order} onChanged={onChanged} />
     </>
   );
 }

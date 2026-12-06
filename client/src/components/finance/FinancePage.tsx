@@ -61,6 +61,11 @@ export function FinancePage() {
   const t = summary?.totals;
   // Only when something in Dinero is marked to count in Finanzas.
   const hasCash = summary?.months.some((m) => Number(m.cash) !== 0) ?? false;
+  // Daniel, 2026-12-06: what each partner store kept, shown once there is any.
+  const byStore = t?.commissionsByStore ?? [];
+  const hasCommissions =
+    byStore.length > 0 ||
+    (summary?.months.some((m) => Number(m.commissions ?? 0) !== 0) ?? false);
   return (
     <div className={styles.page}>
       <header className={styles.top}>
@@ -112,6 +117,13 @@ export function FinancePage() {
                 hint="Entradas menos salidas de Dinero que cuentan en Finanzas"
               />
             )}
+            {hasCommissions && (
+              <Tile
+                label="Comisiones a tiendas"
+                value={t.commissions ?? "0.00"}
+                hint="Lo que se quedan las aliadas, con IVA. Ya está descontado de Ingresos"
+              />
+            )}
             <Tile label="Beneficio" value={t.profit} strong />
             <Tile
               label="IVA a apartar"
@@ -134,6 +146,36 @@ export function FinancePage() {
               ` Gastos pendientes de pago: ${formatEur(t.pending)} con IVA.`}
           </p>
 
+          {byStore.length > 0 && (
+            <section
+              className={styles.card}
+              aria-labelledby="finance-commissions"
+            >
+              <h2 id="finance-commissions" className={styles.cardTitle}>
+                Comisiones por tienda
+              </h2>
+              <ul
+                className={styles.storeList}
+                aria-label="Comisiones de cada tienda aliada"
+              >
+                {byStore.map((s) => (
+                  <li key={s.storeId}>
+                    <span>{s.store}</span>
+                    <span className={styles.muted}>
+                      {s.orders} {s.orders === 1 ? "orden" : "órdenes"}
+                    </span>
+                    <span className={styles.num}>{formatEur(s.amount)}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className={styles.hint}>
+                Con IVA, por órdenes entregadas en el periodo. Ya está
+                descontado de Ingresos: es lo que la tienda se queda de lo que
+                cobró al cliente.
+              </p>
+            </section>
+          )}
+
           <section className={styles.card} aria-labelledby="finance-months">
             <h2 id="finance-months" className={styles.cardTitle}>
               Mes a mes
@@ -155,6 +197,11 @@ export function FinancePage() {
                     {hasCash && (
                       <th scope="col" className={styles.num}>
                         Dinero
+                      </th>
+                    )}
+                    {hasCommissions && (
+                      <th scope="col" className={styles.num}>
+                        Comisiones
                       </th>
                     )}
                     <th scope="col" className={styles.num}>
@@ -182,6 +229,11 @@ export function FinancePage() {
                       <td className={styles.num}>{formatEur(m.expenses)}</td>
                       {hasCash && (
                         <td className={styles.num}>{formatEur(m.cash)}</td>
+                      )}
+                      {hasCommissions && (
+                        <td className={styles.num}>
+                          {formatEur(m.commissions ?? "0.00")}
+                        </td>
                       )}
                       <td
                         className={`${styles.num} ${Number(m.profit) < 0 ? styles.negative : ""}`}

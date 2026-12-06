@@ -154,6 +154,52 @@ describe("FinancePage", () => {
     expect(table.textContent).toContain("45,00");
   });
 
+  it("shows what each partner store kept, already out of the income", async () => {
+    const month = {
+      month: "2026-12",
+      directIncome: "0.00",
+      partnerIncome: "160.00",
+      commissions: "40.00",
+      income: "132.23",
+      parts: "0.00",
+      expenses: "0.00",
+      fixedExpenses: "0.00",
+      cash: "0.00",
+      profit: "132.23",
+      vat: "27.77",
+      irpf: "26.45",
+      repairs: 2,
+      pending: "0.00",
+    };
+    fetchMock.mockImplementation(async (url: string) =>
+      url.includes("/summary")
+        ? new Response(
+            JSON.stringify({
+              from: "2026-12",
+              to: "2026-12",
+              months: [month],
+              totals: {
+                ...TOTALS,
+                commissions: "40.00",
+                commissionsByStore: [
+                  { storeId: "s1", store: "Villarcayo Móvil", amount: "40.00", orders: 2 },
+                ],
+              },
+            }),
+          )
+        : new Response("[]"),
+    );
+    render(<FinancePage />);
+    await act(async () => {});
+    const tiles = screen.getByRole("region", { name: "Resultado del periodo" });
+    expect(within(tiles).getByText("Comisiones a tiendas")).toBeTruthy();
+    expect(within(tiles).getByText(/Ya está descontado de Ingresos/)).toBeTruthy();
+    const stores = screen.getByRole("list", { name: "Comisiones de cada tienda aliada" });
+    expect(stores.textContent).toMatch(/Villarcayo Móvil2 órdenes40,00\s€/);
+    const table = screen.getByRole("table", { name: "Resultado por mes" });
+    expect(within(table).getByRole("columnheader", { name: "Comisiones" })).toBeTruthy();
+  });
+
   it("adds a recurring cost", async () => {
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
       if (init?.method === "POST") return new Response("{}", { status: 201 });
