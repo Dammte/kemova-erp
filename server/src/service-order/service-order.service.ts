@@ -1300,8 +1300,38 @@ export class ServiceOrderService {
     return result;
   }
 
+  /**
+   * Sends the order to the trash (restorable from Papelera). Daniel,
+   * 2026-12-06: not while it keeps money taken, so the till never shows
+   * money of an order nobody can see, nor once a partner invoice froze it.
+   */
   async remove(id: string, actorUserId: string): Promise<void> {
     await this.findOne(id);
+    const [{ paid }] = await this.dataSource.query<{ paid: string }[]>(
+      `SELECT coalesce(sum(CASE WHEN kind = 'refund' THEN -amount ELSE amount END), 0)::text AS paid
+         FROM order_payments WHERE "orderId" = $1`,
+      [id],
+    );
+    if (Number(paid) > 0) {
+      throw new BadRequestException(
+        `Tiene ${Number(paid).toFixed(2).replace('.', ',')} € cobrados: devuélvelos antes de eliminarla, o cancélala`,
+      );
+    }
+    const [report] = await this.dataSource.query<
+      { month: string; status: string }[]
+    >(
+      `SELECT month, status FROM invoice_reports
+        WHERE status <> 'review' AND lines @> jsonb_build_array(jsonb_build_object('orderId', $1::text))
+        LIMIT 1`,
+      [id],
+    );
+    if (report) {
+      throw new BadRequestException(
+        report.status === 'registered'
+          ? `Ya está facturada en Odoo (factura de ${report.month}): no se puede eliminar`
+          : `Está en la factura de ${report.month} de su tienda: reabre esa factura antes de eliminarla`,
+      );
+    }
     await this.serviceOrderRepository.softDelete(id);
     await this.audit.record({
       action: 'SERVICE_ORDER_DELETED',

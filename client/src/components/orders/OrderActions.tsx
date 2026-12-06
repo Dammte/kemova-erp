@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Banknote, Check, MoreHorizontal, PackageCheck, PackageOpen, PackagePlus, PhoneIncoming, RotateCcw, Send } from "lucide-react";
+import { Banknote, Check, Trash2, MoreHorizontal, PackageCheck, PackageOpen, PackagePlus, PhoneIncoming, RotateCcw, Send } from "lucide-react";
 import { Button } from "@/components/ui";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
@@ -26,6 +26,7 @@ export function OrderActions({
   onNotify,
   notified = true,
   menu,
+  onDeleted,
   startDelivery = false,
 }: {
   order: OrderDetail;
@@ -39,13 +40,15 @@ export function OrderActions({
   notified?: boolean;
   /** Links that go first under «⋯» (printing, the quote). */
   menu?: ReactNode;
+  /** After the order went to the trash: leave it, it can no longer be read. */
+  onDeleted?: () => void;
   /** Opened from «Entregado…» in the list: straight to the delivery. */
   startDelivery?: boolean;
 }) {
   const { user } = useAuth();
-  const [step, setStep] = useState<"idle" | "finish" | "deliver" | "cancel" | "part" | "reject" | "reopen">(
-    startDelivery ? "deliver" : "idle",
-  );
+  const [step, setStep] = useState<
+    "idle" | "finish" | "deliver" | "cancel" | "part" | "reject" | "reopen" | "delete"
+  >(startDelivery ? "deliver" : "idle");
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   // Parts are ordered from the partners' stock (decision 5).
@@ -79,6 +82,44 @@ export function OrderActions({
       setSaving(false);
     }
   };
+
+  /** Daniel, 2026-12-06: the owner deletes an order; it waits in Papelera. */
+  const remove = async () => {
+    setSaving(true);
+    setProblem(null);
+    try {
+      const res = await apiFetch(`${API_URL}/service-orders/${order.id}`, { method: "DELETE" });
+      if (!res.ok) {
+        setProblem(await errorMessage(res, "No se ha podido eliminar la orden."));
+        return;
+      }
+      setStep("idle");
+      (onDeleted ?? onChanged)();
+    } catch {
+      setProblem("No se ha podido eliminar la orden. Comprueba la conexión.");
+    } finally {
+      setSaving(false);
+    }
+  };
+  const confirmDelete = (
+    <div className={styles.actionRow}>
+      <p className={styles.hint}>
+        La orden {order.code} va a la Papelera: deja de verse en las listas y se puede restaurar desde allí. Si tiene
+        cobros, devuélvelos antes.
+      </p>
+      <Button variant="danger" icon={<Trash2 size={16} aria-hidden />} loading={saving} onClick={() => void remove()}>
+        Eliminar orden
+      </Button>
+      <Button variant="ghost" onClick={() => setStep("idle")}>
+        No eliminar
+      </Button>
+    </div>
+  );
+  const deleteItem = partner && (
+    <button type="button" className={`${styles.menuItem} ${styles.menuDanger}`} onClick={() => setStep("delete")}>
+      Eliminar orden…
+    </button>
+  );
 
   const resume = (label: string, icon: ReactNode, hint: string) => (
     <>
@@ -168,7 +209,9 @@ export function OrderActions({
         <p className={styles.readOnly}>
           {status === "entregado" ? "Entregada" : "Cancelada"} · solo lectura
         </p>
-        {step === "reopen" ? (
+        {step === "delete" ? (
+          confirmDelete
+        ) : step === "reopen" ? (
           // Daniel, 2026-12-01: the stores reopen their own closed orders too.
           <div className={styles.actionRow}>
             <p className={styles.hint}>
@@ -202,6 +245,7 @@ export function OrderActions({
               <button type="button" className={styles.menuItem} onClick={() => setStep("reopen")}>
                 Reabrir orden…
               </button>
+              {deleteItem}
             </MoreMenu>
           </div>
         )}
@@ -214,9 +258,11 @@ export function OrderActions({
     );
   }
   const canOrderPart = partner && (status === "en_progreso" || status === "pendiente_piezas");
-  // Daniel, 2026-12-06 «entrega rápida»: an open order is delivered (and
-  // finished) in one step, once its device is back at its store.
-  if (step === "deliver" && status !== "finalizado") {
+  if (step === "delete") {
+    body = confirmDelete;
+  } else if (step === "deliver" && status !== "finalizado") {
+    // Daniel, 2026-12-06 «entrega rápida»: an open order is delivered (and
+    // finished) in one step, once its device is back at its store.
     body = away ? (
       <p className={styles.hint}>{away}</p>
     ) : (
@@ -292,6 +338,7 @@ export function OrderActions({
           <button type="button" className={`${styles.menuItem} ${styles.menuDanger}`} onClick={() => setStep("cancel")}>
             Cancelar orden…
           </button>
+          {deleteItem}
         </MoreMenu>
       </div>
     );
