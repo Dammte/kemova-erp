@@ -21,6 +21,7 @@ import { ServicesService } from './services.service';
 import { CreateServiceDto } from './dto/create-service.dto';
 import { UpdateServiceDto } from './dto/update-service.dto';
 import { PricingSettingsDto } from './dto/pricing-settings.dto';
+import { RatesAvailabilityDto } from './dto/rates-availability.dto';
 import {
   ApiTags,
   ApiOperation,
@@ -203,6 +204,14 @@ export class ServicesController {
       throw new BadRequestException('El archivo debe ser un CSV de texto');
     }
     return this.servicesService.importRates(text, apply === 'true');
+  }
+
+  /** Activa o desactiva de una vez las tarifas que se ven en la lista. */
+  @Patch('availability')
+  @Roles(UserRole.SUPER_ADMIN)
+  @ApiOperation({ summary: 'Activar o desactivar varias tarifas' })
+  setAvailability(@Body() dto: RatesAvailabilityDto) {
+    return this.servicesService.setAvailability(dto.ids, dto.available);
   }
 
   @Get(':id')

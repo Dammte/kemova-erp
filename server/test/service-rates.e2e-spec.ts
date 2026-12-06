@@ -379,4 +379,59 @@ describe('Price list (tarifas)', () => {
     expect(off.status).toBe(200);
     expect(off.body.available).toBe(false);
   });
+
+  it('turns many rates on or off at once, for the owner only', async () => {
+    const add = async (name: string) =>
+      (
+        await send('post', sa, '/api/services', {
+          name,
+          description: '',
+          price: 40,
+          available: true,
+        })
+      ).body.id as string;
+    const ids = [await add('Lote uno'), await add('Lote dos')];
+    expect(
+      (
+        await send('patch', store, '/api/services/availability', {
+          ids,
+          available: false,
+        })
+      ).status,
+    ).toBe(403);
+    const off = await send('patch', sa, '/api/services/availability', {
+      ids,
+      available: false,
+    });
+    expect(off.status).toBe(200);
+    expect(off.body).toEqual({ updated: 2 });
+    // Only the ones that change count.
+    const again = await send('patch', sa, '/api/services/availability', {
+      ids: [ids[0]],
+      available: false,
+    });
+    expect(again.body).toEqual({ updated: 0 });
+    const catalog = (
+      await t.http().get('/api/services/catalog').set('Cookie', sa)
+    ).body as { id: string; available: boolean }[];
+    expect(
+      catalog.filter((r) => ids.includes(r.id)).map((r) => r.available),
+    ).toEqual([false, false]);
+    expect(
+      (
+        await send('patch', sa, '/api/services/availability', {
+          ids: ['no-es-id'],
+          available: true,
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await send('patch', sa, '/api/services/availability', {
+          ids,
+          available: true,
+        })
+      ).body,
+    ).toEqual({ updated: 2 });
+  });
 });

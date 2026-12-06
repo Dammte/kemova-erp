@@ -632,6 +632,21 @@ export class ServicesService implements OnApplicationBootstrap {
     return { message: `Servicio con ID ${id} eliminado correctamente` };
   }
 
+  /** Turns many rates on or off at once; says how many changed. */
+  async setAvailability(
+    ids: string[],
+    available: boolean,
+  ): Promise<{ updated: number }> {
+    const res = await this.servicesRepository
+      .createQueryBuilder()
+      .update()
+      .set({ available })
+      .whereInIds([...new Set(ids)])
+      .andWhere('available <> :available', { available })
+      .execute();
+    return { updated: res.affected ?? 0 };
+  }
+
   async findByCategory(category: string): Promise<Service[]> {
     return this.servicesRepository.find({
       where: { category },
