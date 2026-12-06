@@ -342,4 +342,41 @@ describe('Price list (tarifas)', () => {
     expect(res.body).toMatchObject({ available: false });
     expect((await rates('generica')).length).toBe(0);
   });
+
+  it('deletes only a rate nobody used; a used one is only withdrawn', async () => {
+    const add = async (name: string) =>
+      (
+        await send('post', sa, '/api/services', {
+          name,
+          description: '',
+          price: 30,
+          available: true,
+        })
+      ).body.id as string;
+    const unused = await add('Limpieza de altavoz');
+    const used = await add('Cambio de lente');
+    const clientId = (
+      await send('post', sa, '/api/clients', { firstName: 'Noa' })
+    ).body.id as string;
+    expect(
+      (
+        await send('post', sa, '/api/service-orders', {
+          clientId,
+          serviceIds: [used],
+        })
+      ).status,
+    ).toBe(201);
+
+    expect((await send('delete', sa, `/api/services/${unused}`)).status).toBe(
+      200,
+    );
+    const refused = await send('delete', sa, `/api/services/${used}`);
+    expect(refused.status).toBe(409);
+    expect(refused.body.message).toMatch(/desactívala/);
+    const off = await send('patch', sa, `/api/services/${used}`, {
+      available: false,
+    });
+    expect(off.status).toBe(200);
+    expect(off.body.available).toBe(false);
+  });
 });

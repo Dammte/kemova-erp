@@ -209,6 +209,22 @@
 .offText {
   color: var(--k-text-muted);
 }
+/* «Disponible» in the list is a button: one click turns the rate on or off. */
+.toggle {
+  padding: 2px var(--k-space-2);
+  border: var(--k-border-w) solid var(--k-border);
+  border-radius: var(--k-radius-full);
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+.toggle:hover {
+  border-color: currentColor;
+}
+.toggle:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
 
 /* The side card and its form. */
 .card {

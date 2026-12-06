@@ -218,6 +218,87 @@ describe("ServicesPage", () => {
     expect([url, JSON.parse(init.body as string)]).toEqual(["/api/services/s4", { price: 45 }]);
     expect(replace).toHaveBeenLastCalledWith("/tarifas?servicio=s4", { scroll: false });
   });
+
+  it("turns a rate on and off from the list, without opening it", async () => {
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === "/api/services/catalog") return json(ROWS);
+      if (init?.method === "PATCH") return json({ id: "s4" });
+      return json({}, 404);
+    });
+    render(<ServicesPage />);
+    await act(async () => {});
+    const off = screen.getByRole("button", { name: "Activar Cambio de pantalla" });
+    expect(off.getAttribute("aria-pressed")).toBe("false");
+    await act(async () => {
+      fireEvent.click(off);
+    });
+    const [url, init] = fetchMock.mock.calls.find(([, i]) => (i as RequestInit | undefined)?.method === "PATCH") as [
+      string,
+      RequestInit,
+    ];
+    expect([url, JSON.parse(init.body as string)]).toEqual(["/api/services/s4", { available: true }]);
+    within(screen.getByRole("row", { name: /iPhone 8/ })).getByText("Disponible");
+    // The row's click opens the rate; the switch does not.
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("says why a rate cannot be turned off when the server refuses", async () => {
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === "/api/services/catalog") return json(ROWS);
+      if (init?.method === "PATCH") return json({}, 500);
+      return json({}, 404);
+    });
+    render(<ServicesPage />);
+    await act(async () => {});
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Desactivar Revisión" }));
+    });
+    screen.getByRole("alert");
+    within(screen.getByRole("row", { name: /Revisión/ })).getByText("Disponible");
+  });
+
+  it("deletes an unused rate after confirming, and drops it from the list", async () => {
+    params = new URLSearchParams("servicio=s4");
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === "/api/services/catalog") return json(ROWS);
+      if (url === "/api/services/s4") return init?.method === "DELETE" ? json({ message: "ok" }) : json(DETAIL);
+      if (url === "/api/models" || url === "/api/brands" || url === "/api/inventory") return json([]);
+      return json({}, 404);
+    });
+    render(<ServicesPage />);
+    await act(async () => {});
+    const form = screen.getByRole("complementary", { name: "Editar servicio" });
+    fireEvent.click(within(form).getByRole("button", { name: "Eliminar tarifa" }));
+    within(form).getByText("¿Eliminar esta tarifa? No se puede deshacer.");
+    await act(async () => {
+      fireEvent.click(within(form).getByRole("button", { name: "Sí, eliminar" }));
+    });
+    expect(fetchMock.mock.calls.some(([, i]) => (i as RequestInit | undefined)?.method === "DELETE")).toBe(true);
+    expect(screen.queryByRole("row", { name: /iPhone 8/ })).toBeNull();
+    expect(replace).toHaveBeenLastCalledWith("/tarifas", { scroll: false });
+  });
+
+  it("keeps a used rate and says to turn it off instead", async () => {
+    params = new URLSearchParams("servicio=s4");
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === "/api/services/catalog") return json(ROWS);
+      if (url === "/api/services/s4")
+        return init?.method === "DELETE"
+          ? json({ message: "Esta tarifa ya se ha usado en órdenes o presupuestos: desactívala en lugar de eliminarla" }, 409)
+          : json(DETAIL);
+      if (url === "/api/models" || url === "/api/brands" || url === "/api/inventory") return json([]);
+      return json({}, 404);
+    });
+    render(<ServicesPage />);
+    await act(async () => {});
+    const form = screen.getByRole("complementary", { name: "Editar servicio" });
+    fireEvent.click(within(form).getByRole("button", { name: "Eliminar tarifa" }));
+    await act(async () => {
+      fireEvent.click(within(form).getByRole("button", { name: "Sí, eliminar" }));
+    });
+    within(form).getByText(/desactívala en lugar de eliminarla/);
+    screen.getByRole("row", { name: /iPhone 8/ });
+  });
 });
 
 describe("ServiceForm", () => {
