@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  ConflictException,
   OnApplicationBootstrap,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -605,8 +606,24 @@ export class ServicesService implements OnApplicationBootstrap {
     }
   }
 
+  /**
+   * Deletes a rate that was never used (Daniel, 2026-12-06). One that an
+   * order or a quote already used is only withdrawn («Disponible» off), so
+   * those keep their link to it.
+   */
   async remove(id: string): Promise<{ message: string }> {
     const service = await this.findOne(id);
+    const [{ used }] = await this.servicesRepository.query<{ used: boolean }[]>(
+      `SELECT EXISTS (SELECT 1 FROM service_order_services WHERE "serviceId" = $1)
+           OR EXISTS (SELECT 1 FROM order_lines WHERE "serviceId" = $1)
+           OR EXISTS (SELECT 1 FROM quote_lines WHERE "serviceId" = $1) AS used`,
+      [id],
+    );
+    if (used) {
+      throw new ConflictException(
+        'Esta tarifa ya se ha usado en órdenes o presupuestos: desactívala en lugar de eliminarla',
+      );
+    }
 
     await this.servicesRepository.remove(service);
     return { message: `Servicio con ID ${id} eliminado correctamente` };

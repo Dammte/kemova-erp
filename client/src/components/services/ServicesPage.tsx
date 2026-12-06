@@ -61,6 +61,27 @@ function Services() {
   const [estimating, setEstimating] = useState(false);
   // Thousands of rates draw slowly: a page at a time, more on demand.
   const [limit, setLimit] = useState(PAGE);
+  const [toggling, setToggling] = useState<string | null>(null);
+  const [toggleProblem, setToggleProblem] = useState<string | null>(null);
+
+  // Turns a rate on or off from the list, without opening it.
+  const toggle = async (row: CatalogRow) => {
+    setToggling(row.id);
+    setToggleProblem(null);
+    try {
+      const res = await apiFetch(`${API_URL}/services/${row.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ available: !row.available }),
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      setRows((all) => all && all.map((r) => (r.id === row.id ? { ...r, available: !row.available } : r)));
+    } catch {
+      setToggleProblem(`No se ha podido cambiar «${row.name}». Nada ha cambiado; vuelve a intentarlo.`);
+    } finally {
+      setToggling(null);
+    }
+  };
 
   const go = (next: Record<string, string | null>) => {
     const all = new URLSearchParams(params.toString());
@@ -293,14 +314,30 @@ function Services() {
                       {s.estimated && <span className={styles.sub}>Orientativo</span>}
                     </td>
                     <td className={styles.wide}>
-                      <span className={s.available ? styles.on : styles.offText}>
+                      <button
+                        type="button"
+                        className={`${styles.toggle} ${s.available ? styles.on : styles.offText}`}
+                        aria-pressed={s.available}
+                        aria-label={`${s.available ? "Desactivar" : "Activar"} ${s.name}`}
+                        title={s.available ? "Pulsa para desactivarla" : "Pulsa para activarla"}
+                        disabled={toggling === s.id}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void toggle(s);
+                        }}
+                      >
                         {s.available ? "Disponible" : "No disponible"}
-                      </span>
+                      </button>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            {toggleProblem && (
+              <p role="alert" className={styles.error}>
+                {toggleProblem}
+              </p>
+            )}
             <p className={styles.muted}>
               {matching.length} {matching.length === 1 ? "servicio" : "servicios"}
               {matching.length !== rows?.length ? ` de ${rows?.length}` : ""}
@@ -325,6 +362,10 @@ function Services() {
             setAttempt((n) => n + 1);
           }}
           onCancel={() => go({ servicio: null })}
+          onDeleted={() => {
+            setRows((all) => all && all.filter((r) => r.id !== openId));
+            go({ servicio: null });
+          }}
         />
       )}
     </div>

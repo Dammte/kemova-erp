@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState, type FormEvent } from "react";
-import { X } from "lucide-react";
+import { Trash2, X } from "lucide-react";
 import { Button, MoneyInput, TextField } from "@/components/ui";
 import { modelOptions } from "@/components/rates/RateEditor";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
@@ -40,16 +40,20 @@ interface Props {
   categories: string[];
   onSaved: (id: string) => void;
   onCancel: () => void;
+  /** After the rate was deleted. */
+  onDeleted?: () => void;
 }
 
 /** Design 3.5: new or edit service in the side card, with model, quality and part (D3). */
-export function ServiceForm({ id, categories, onSaved, onCancel }: Props) {
+export function ServiceForm({ id, categories, onSaved, onCancel, onDeleted }: Props) {
   const [original, setOriginal] = useState<ServiceData | null>(null);
   const [draft, setDraft] = useState<ServiceDraft | null>(id ? null : emptyService());
   const [models, setModels] = useState<Option[]>([]);
   const [parts, setParts] = useState<Option[]>([]);
   const [errors, setErrors] = useState<ServiceErrors>({});
   const [saving, setSaving] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -128,6 +132,25 @@ export function ServiceForm({ id, categories, onSaved, onCancel }: Props) {
       setProblem("No se ha podido guardar. Comprueba la conexión e inténtalo de nuevo.");
     } finally {
       setSaving(false);
+    }
+  };
+
+  // Only a rate nobody used can go; the server says so for the others.
+  const remove = async () => {
+    setDeleting(true);
+    setProblem(null);
+    try {
+      const res = await apiFetch(`${API_URL}/services/${id}`, { method: "DELETE" });
+      if (!res.ok) {
+        setProblem(await errorMessage(res, "No se ha podido eliminar la tarifa."));
+        setConfirmDelete(false);
+        return;
+      }
+      onDeleted?.();
+    } catch {
+      setProblem("No se ha podido eliminar. Comprueba la conexión e inténtalo de nuevo.");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -223,7 +246,23 @@ export function ServiceForm({ id, categories, onSaved, onCancel }: Props) {
             {problem}
           </p>
         )}
+        {original && confirmDelete && (
+          <div className={styles.actions} role="group" aria-label="Confirmar eliminación">
+            <span className={styles.muted}>¿Eliminar esta tarifa? No se puede deshacer.</span>
+            <Button variant="danger" size="sm" loading={deleting} loadingText="Eliminando…" onClick={remove}>
+              Sí, eliminar
+            </Button>
+            <Button variant="ghost" size="sm" onClick={() => setConfirmDelete(false)}>
+              No
+            </Button>
+          </div>
+        )}
         <div className={styles.actions}>
+          {original && !confirmDelete && (
+            <Button variant="ghost" icon={<Trash2 size={16} aria-hidden />} onClick={() => setConfirmDelete(true)}>
+              Eliminar tarifa
+            </Button>
+          )}
           <Button onClick={onCancel}>Cancelar</Button>
           <Button
             type="submit"
