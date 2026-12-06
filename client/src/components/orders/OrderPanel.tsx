@@ -43,6 +43,7 @@ export default function OrderPanel({
   onClose,
   onChanged,
   justCreated = false,
+  startDelivery = false,
 }: {
   id: string;
   /** The number from the list, shown while the order loads. */
@@ -54,6 +55,8 @@ export default function OrderPanel({
   onChanged?: () => void;
   /** Opened right after creating the order: the focus goes to printing. */
   justCreated?: boolean;
+  /** Opened from «Entregado…» in the list: straight to the delivery. */
+  startDelivery?: boolean;
 }) {
   const { data, error, retry } = useOrder(id);
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -152,6 +155,7 @@ export default function OrderPanel({
             <Sections
               {...data}
               onChanged={changed}
+              startDelivery={startDelivery}
               onDeleted={() => {
                 onChanged?.();
                 onClose();
@@ -178,8 +182,9 @@ function Sections({
   notes,
   notices,
   onChanged,
+  startDelivery,
   onDeleted,
-}: LoadedOrder & { onChanged: () => void; onDeleted: () => void }) {
+}: LoadedOrder & { onChanged: () => void; startDelivery: boolean; onDeleted: () => void }) {
   const [tab, setTab] = useState<Tab>("trabajo");
   const [money, setMoney] = useState<MoneyStep>("idle");
   const [noticing, setNoticing] = useState(false);
@@ -201,6 +206,7 @@ function Sections({
         order={order}
         payments={payments}
         onChanged={onChanged}
+        startDelivery={startDelivery}
         onDeleted={onDeleted}
         onCharge={
           order.status === "cancelado"

@@ -32,6 +32,31 @@ describe("StatusMenu", () => {
     expect(screen.queryByText("Cambiar estado de MP-0142")).toBeNull();
   });
 
+  it("offers «Entregado» beside the other statuses, before finishing too (Daniel, 2026-12-06)", () => {
+    const onDeliver = vi.fn();
+    const { rerender } = render(
+      <StatusMenu code="MP-0142" status="en_progreso" onChange={vi.fn()} onFinish={onFinish} onOpen={onOpen} onDeliver={onDeliver} />,
+    );
+    fireEvent.click(screen.getByRole("button", { expanded: false }));
+    fireEvent.click(screen.getByRole("button", { name: "Entregado…" }));
+    expect(onDeliver).toHaveBeenCalledOnce();
+
+    rerender(
+      <StatusMenu
+        code="MP-0142"
+        status="finalizado"
+        onChange={vi.fn()}
+        onFinish={onFinish}
+        onOpen={onOpen}
+        onDeliver={onDeliver}
+        deliverBlocked="El equipo aún no ha vuelto a la tienda"
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { expanded: false }));
+    expect(screen.queryByRole("button", { name: "Entregado…" })).toBeNull();
+    screen.getByText("El equipo aún no ha vuelto a la tienda");
+  });
+
   it("says why «Finalizar…» is not offered when the device is away", () => {
     render(
       <StatusMenu
