@@ -21,6 +21,8 @@ export enum StockMovementKind {
   ORDER = 'order',
   /** Corrected by hand (a recount, a broken part). */
   ADJUST = 'adjust',
+  /** Sent back to the supplier, or back in stock when that return is reopened. */
+  RETURN = 'return',
 }
 
 /**
@@ -30,7 +32,7 @@ export enum StockMovementKind {
 @Entity('stock_movements')
 @Check(
   'CHK_stock_movements_kind',
-  `"kind" IN ('initial', 'purchase', 'order', 'adjust')`,
+  `"kind" IN ('initial', 'purchase', 'order', 'adjust', 'return')`,
 )
 @Check('CHK_stock_movements_quantity_nonzero', `"quantity" <> 0`)
 @Index('IDX_stock_movements_inventory_createdAt', ['inventoryId', 'createdAt'])
