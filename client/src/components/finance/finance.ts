@@ -60,6 +60,16 @@ export interface FinanceMonth {
   irpf: string;
   repairs: number;
   pending: string;
+  /** With VAT: what the partner stores kept; already out of the income. */
+  commissions?: string;
+}
+
+/** What one partner store kept in the period (Daniel, 2026-12-06). */
+export interface StoreCommission {
+  storeId: string;
+  store: string;
+  amount: string;
+  orders: number;
 }
 
 /** GET /api/finance/summary. */
@@ -77,6 +87,8 @@ export interface FinanceSummary {
     irpf: string;
     repairs: number;
     pending: string;
+    commissions?: string;
+    commissionsByStore?: StoreCommission[];
     marginPerRepair: string | null;
     breakEvenRepairs: number | null;
   };

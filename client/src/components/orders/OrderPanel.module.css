@@ -1007,3 +1007,24 @@ button.chip:focus-visible {
   flex-wrap: wrap;
   gap: var(--k-space-2);
 }
+
+/* The partner store's commission on the order, in the Pagos tab (owner only). */
+.commission {
+  display: grid;
+  gap: var(--k-space-2);
+  margin-top: var(--k-space-4);
+  padding: var(--k-space-4);
+  border: var(--k-border-w) solid var(--k-border);
+  border-radius: var(--k-radius-lg);
+  background: var(--k-surface);
+}
+.commission p {
+  margin: 0;
+}
+.commissionTitle {
+  margin: 0;
+  color: var(--k-text-muted);
+  font: var(--k-text-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+}

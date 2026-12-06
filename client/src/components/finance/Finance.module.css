@@ -143,3 +143,23 @@
   gap: var(--k-space-2);
   margin: 0;
 }
+
+/* Comisiones por tienda: name, orders and amount on one line. */
+.storeList {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.storeList li {
+  display: grid;
+  grid-template-columns: 1fr auto minmax(96px, auto);
+  gap: var(--k-space-3);
+  align-items: baseline;
+  padding: var(--k-space-2) 0;
+  border-bottom: var(--k-border-w) solid var(--k-border);
+}
+.storeList li:last-child {
+  border-bottom: 0;
+}
