@@ -148,6 +148,59 @@ describe('Papelera (R2 3.10)', () => {
     expect(client.status).toBe(200);
   });
 
+  it('does not delete an order that keeps money taken or is in a frozen invoice', async () => {
+    const fresh = async () =>
+      (
+        await send('post', sa, '/api/service-orders', {
+          clientId,
+          totalPrice: 80,
+        })
+      ).body.id as string;
+    const paidOrder = await fresh();
+    const pay = (body: object) =>
+      send('post', sa, `/api/service-orders/${paidOrder}/payments`, {
+        method: 'cash',
+        ...body,
+      });
+    const charge = await pay({ kind: 'charge', amount: 30 });
+    expect(charge.status).toBe(201);
+    const refused = await send(
+      'delete',
+      sa,
+      `/api/service-orders/${paidOrder}`,
+    );
+    expect(refused.status).toBe(400);
+    expect(refused.body.message).toMatch(/30,00 € cobrados/);
+    // Once given back, it can go.
+    expect(
+      (
+        await pay({
+          kind: 'refund',
+          amount: 30,
+          note: 'Devuelto',
+          refundOf: charge.body.id,
+        })
+      ).status,
+    ).toBe(201);
+    expect(
+      (await send('delete', sa, `/api/service-orders/${paidOrder}`)).status,
+    ).toBe(204);
+
+    const invoiced = await fresh();
+    const [{ storeId }] = await t.db.query(
+      `SELECT "storeId" FROM service_orders WHERE id = $1`,
+      [invoiced],
+    );
+    await t.db.query(
+      `INSERT INTO invoice_reports ("storeId", month, status, lines)
+       VALUES ($1, '2026-11', 'registered', $2::jsonb)`,
+      [storeId, JSON.stringify([{ orderId: invoiced, orderCode: 'X' }])],
+    );
+    const frozen = await send('delete', sa, `/api/service-orders/${invoiced}`);
+    expect(frozen.status).toBe(400);
+    expect(frozen.body.message).toMatch(/facturada en Odoo/);
+  });
+
   it('refuses what is not in the bin, an unknown kind, and a store', async () => {
     const twice = await send('post', sa, `/api/trash/part/${partId}/restore`);
     expect(twice.status).toBe(404);
