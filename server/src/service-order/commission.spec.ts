@@ -1,5 +1,10 @@
 import { CommissionType } from '../stores/entities/store.entity';
-import { commissionFor, NO_COMMISSION } from './commission';
+import {
+  commissionFor,
+  NO_COMMISSION,
+  recountedCommission,
+  ruleText,
+} from './commission';
 
 const store = (type: CommissionType | null, value: string | null) => ({
   isMain: false,
@@ -56,5 +61,54 @@ describe('commissionFor', () => {
     expect(commissionFor(store(null, null), { amountPaid: 100 })).toEqual(
       NO_COMMISSION,
     );
+  });
+});
+
+describe("an order's own commission", () => {
+  it('wins over the store one, even for a store without commission', () => {
+    const own = {
+      commissionOverrideType: CommissionType.FIXED,
+      commissionOverrideValue: '10.00',
+    };
+    expect(
+      commissionFor(store(CommissionType.PERCENT, '15.00'), {
+        amountPaid: 100,
+        ...own,
+      }),
+    ).toEqual({
+      commissionType: CommissionType.FIXED,
+      commissionValue: '10.00',
+      commissionAmount: '10.00',
+    });
+    expect(
+      commissionFor(store(null, null), { amountPaid: 100, ...own })
+        .commissionAmount,
+    ).toBe('10.00');
+    expect(
+      commissionFor(
+        { ...store(null, null), isMain: true },
+        { amountPaid: 100, ...own },
+      ),
+    ).toEqual(NO_COMMISSION);
+  });
+
+  it('recounts the frozen rule with what is paid later', () => {
+    const frozen = {
+      commissionType: CommissionType.FIXED,
+      commissionValue: '20.00',
+    };
+    expect(recountedCommission({ ...frozen, amountPaid: 0 })).toBe('0.00');
+    expect(recountedCommission({ ...frozen, amountPaid: 59 })).toBe('20.00');
+    expect(recountedCommission({ amountPaid: 59 })).toBeNull();
+  });
+
+  it('says the rule for the history', () => {
+    expect(ruleText({ type: CommissionType.FIXED, value: '20.00' })).toBe(
+      '20,00 €',
+    );
+    expect(ruleText({ type: CommissionType.PERCENT, value: '12.50' })).toBe(
+      '12,5 %',
+    );
+    expect(ruleText(null)).toBe('sin comisión');
   });
 });

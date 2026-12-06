@@ -55,6 +55,12 @@ export interface FinanceMonth {
   directIncome: string;
   /** With VAT: what the partner stores' delivered orders leave Kemova. */
   partnerIncome: string;
+  /**
+   * What the partner stores kept as their commission on the orders they
+   * delivered, as paid by the customer. Already left out of `partnerIncome`:
+   * it is shown, not subtracted again.
+   */
+  commissions: string;
   /** Without VAT. */
   income: string;
   /** Without VAT: parts bought (purchase invoices). */
@@ -303,6 +309,27 @@ export class FinanceService {
           AND ${window('o."deliveredAt"')}
         GROUP BY 1`,
     );
+    const commission = await byMonth(
+      `SELECT ${madrid('o."deliveredAt"')} AS month,
+              sum(o."commissionAmount")::text AS v
+         FROM service_orders o
+        WHERE o."deletedAt" IS NULL AND o."commissionAmount" IS NOT NULL
+          AND ${window('o."deliveredAt"')}
+        GROUP BY 1`,
+    );
+    // Daniel, 2026-12-06: how much each partner store kept in the period.
+    const byStore = await this.db.query<
+      { storeId: string; store: string; amount: string; orders: string }[]
+    >(
+      `SELECT s.id AS "storeId", s.name AS store,
+              sum(o."commissionAmount")::text AS amount, count(*)::text AS orders
+         FROM service_orders o JOIN stores s ON s.id = o."storeId"
+        WHERE o."deletedAt" IS NULL AND o."commissionAmount" IS NOT NULL
+          AND ${window('o."deliveredAt"')}
+        GROUP BY s.id, s.name
+        ORDER BY sum(o."commissionAmount") DESC, s.name`,
+      [...range],
+    );
     const repairs = await byMonth(
       `SELECT ${madrid('o."deliveredAt"')} AS month, count(*)::text AS v
          FROM service_orders o
@@ -353,6 +380,7 @@ export class FinanceService {
         month,
         directIncome: euros(d),
         partnerIncome: euros(p),
+        commissions: euros(cents(commission.get(month)?.v)),
         income: euros(income),
         parts: euros(partsNet),
         expenses: euros(net),
@@ -394,11 +422,18 @@ export class FinanceService {
         parts: euros(partsTotal),
         expenses: euros(sum('expenses')),
         cash: euros(sum('cash')),
+        commissions: euros(sum('commissions')),
         profit: euros(profit),
         vat: euros(sum('vat')),
         // IRPF goes on the period's profit, not month by month.
         irpf: euros(Math.max(0, Math.round((profit * IRPF_PCT) / 100))),
         repairs: count,
+        commissionsByStore: byStore.map((r) => ({
+          storeId: r.storeId,
+          store: r.store,
+          amount: euros(cents(r.amount)),
+          orders: Number(r.orders),
+        })),
         pending: euros(sum('pending')),
         marginPerRepair:
           perRepair === null ? null : euros(Math.round(perRepair)),

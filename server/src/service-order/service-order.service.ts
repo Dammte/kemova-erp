@@ -42,7 +42,11 @@ import { ANONYMIZED_CLIENT, Client } from '../clients/entities/client.entity';
 import { Device } from '../devices/entities/device.entity';
 import { Brand } from '../brands/entities/brand.entity';
 import { ServiceHistory } from '../service-history/entities/service-history.entity';
-import { Store } from '../stores/entities/store.entity';
+import {
+  InvoiceReport,
+  InvoiceReportStatus,
+} from '../stores/entities/invoice-report.entity';
+import { CommissionType, Store } from '../stores/entities/store.entity';
 import { OrderLine, OrderLineKind } from './entities/order-line.entity';
 import type { AuthUser } from '../auth/auth.types';
 import {
@@ -52,7 +56,15 @@ import {
 } from '../common/store-scope';
 import { CREDIT, OrderPayment } from './entities/order-payment.entity';
 import { OrderPaymentsService } from './order-payments.service';
-import { commissionFor, NO_COMMISSION } from './commission';
+import {
+  commissionFor,
+  commissionRule,
+  NO_COMMISSION,
+  recountedCommission,
+  ruleText,
+  type OrderCommissionView,
+} from './commission';
+import { OrderCommissionDto } from './dto/order-commission.dto';
 import { derivePayment } from './payment-status';
 import {
   bulkProblem,
@@ -1072,6 +1084,10 @@ export class ServiceOrderService {
       previousStatus !== ServiceStatus.ENTREGADO;
     if (serviceOrder.status !== ServiceStatus.ENTREGADO) {
       Object.assign(serviceOrder, NO_COMMISSION);
+    } else if (!delivering && updateData.amountPaid !== undefined) {
+      // Paid after delivery: the store's share follows what was paid.
+      const amount = recountedCommission(serviceOrder);
+      if (amount !== null) serviceOrder.commissionAmount = amount;
     }
 
     // Recalcular balance y estado de pago si cambiaron campos financieros o servicios
@@ -1209,6 +1225,118 @@ export class ServiceOrderService {
       });
     }
     return this.findOne(id);
+  }
+
+  /**
+   * The commission of a partner store's order (owner only): the store's,
+   * the order's own if it has one, and what it comes to. Before delivery the
+   * amount is what it would be with what is paid now.
+   */
+  async commission(id: string, actor: AuthUser): Promise<OrderCommissionView> {
+    const order = await this.findOne(id, actor);
+    const store = await this.dataSource
+      .getRepository(Store)
+      .findOneOrFail({ where: { id: order.storeId } });
+    const rule = commissionRule(store, order);
+    const delivered = order.status === ServiceStatus.ENTREGADO;
+    return {
+      partner: !store.isMain,
+      store:
+        store.isMain || !store.commissionType
+          ? null
+          : { type: store.commissionType, value: store.commissionValue! },
+      override: order.commissionOverrideType
+        ? {
+            type: order.commissionOverrideType,
+            value: order.commissionOverrideValue!,
+          }
+        : null,
+      applied:
+        delivered && order.commissionType
+          ? { type: order.commissionType, value: order.commissionValue! }
+          : rule,
+      amount: delivered
+        ? (order.commissionAmount ?? null)
+        : rule
+          ? commissionFor(store, order).commissionAmount
+          : null,
+      frozen: delivered,
+      locked: await this.commissionLocked(order),
+    };
+  }
+
+  /**
+   * Gives a partner store's order its own commission, or back the store's
+   * (owner only). A delivered order recounts what the store earns, unless the
+   * month's invoice is already closed for Odoo.
+   */
+  async setCommission(
+    id: string,
+    dto: OrderCommissionDto,
+    actor: AuthUser,
+  ): Promise<OrderCommissionView> {
+    const order = await this.findOne(id, actor);
+    const store = await this.dataSource
+      .getRepository(Store)
+      .findOneOrFail({ where: { id: order.storeId } });
+    if (store.isMain) {
+      throw new BadRequestException(
+        'Las órdenes del taller no llevan comisión',
+      );
+    }
+    const type = dto.type ?? null;
+    const value = type === null ? null : Number(dto.value ?? 0);
+    if (type === CommissionType.PERCENT && value! > 100) {
+      throw new BadRequestException('El porcentaje va de 0 a 100');
+    }
+    const locked = await this.commissionLocked(order);
+    if (locked) throw new ConflictException(locked);
+    const before = commissionRule(store, order);
+    const next = {
+      commissionOverrideType: type,
+      commissionOverrideValue: value === null ? null : value.toFixed(2),
+    };
+    const after = commissionRule(store, next);
+    await this.dataSource.transaction(async (m) => {
+      await m.getRepository(ServiceOrder).update(id, {
+        ...next,
+        // Delivered: the frozen commission follows the new rule.
+        ...(order.status === ServiceStatus.ENTREGADO
+          ? commissionFor(store, { ...order, ...next })
+          : {}),
+      });
+      await m.getRepository(ServiceHistory).save(
+        m.getRepository(ServiceHistory).create({
+          serviceOrderId: id,
+          performedBy: { id: actor.id } as User,
+          action: 'comision',
+          description: `Comisión de la tienda: ${ruleText(before)} → ${ruleText(after)}${type === null ? ' (la de la tienda)' : ''}`,
+        }),
+      );
+    });
+    return this.commission(id, actor);
+  }
+
+  /** Why a delivered order's commission can no longer change, or null. */
+  private async commissionLocked(order: ServiceOrder): Promise<string | null> {
+    if (order.status !== ServiceStatus.ENTREGADO || !order.deliveredAt) {
+      return null;
+    }
+    const month = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Europe/Madrid',
+      year: 'numeric',
+      month: '2-digit',
+    }).format(order.deliveredAt);
+    const closed = await this.dataSource.getRepository(InvoiceReport).exists({
+      where: {
+        storeId: order.storeId,
+        month,
+        status: In([InvoiceReportStatus.READY, InvoiceReportStatus.REGISTERED]),
+      },
+    });
+    return closed
+      ? 'La factura de ese mes ya está cerrada para Odoo: vuelve a ponerla en revisión para cambiar la comisión'
+      : null;
   }
 
   /**

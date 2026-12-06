@@ -11,6 +11,7 @@ import type { AuthUser } from '../auth/auth.types';
 import { cashDay } from '../cash/cash.service';
 import { creditByStore } from '../common/client-credit';
 import { assertOrderVisible, orderScope } from '../common/store-scope';
+import { recountedCommission } from './commission';
 import { CreatePaymentDto } from './dto/create-payment.dto';
 import {
   CREDIT,
@@ -193,9 +194,16 @@ export class OrderPaymentsService {
       });
       const newPaid =
         paid + (dto.kind === PaymentKind.CHARGE ? amount : -amount);
+      // A delivered order paid later (or refunded): the partner store's
+      // commission follows what is paid now, with the rule frozen at delivery.
+      const commissionAmount = recountedCommission({
+        ...order,
+        amountPaid: newPaid / 100,
+      });
       await m.getRepository(ServiceOrder).update(orderId, {
         amountPaid: newPaid / 100,
         ...derivePayment(total / 100, newPaid / 100),
+        ...(commissionAmount !== null ? { commissionAmount } : {}),
       });
       return saved.id;
     });
