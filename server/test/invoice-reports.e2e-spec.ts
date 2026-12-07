@@ -68,6 +68,7 @@ describe('Facturación: a partner store month reviewed before Odoo', () => {
     await send('patch', sa, `/api/stores/${vcId}`, {
       commissionType: 'fixed',
       commissionValue: 20,
+      taxId: 'B09123456',
     });
     await send('post', sa, '/api/users', {
       username: 'villarcayo',
@@ -94,6 +95,8 @@ describe('Facturación: a partner store month reviewed before Odoo', () => {
     expect(before.body).toHaveLength(1);
     expect(before.body[0]).toMatchObject({
       id: null,
+      // The Odoo sheet finds the customer by the store's NIF.
+      store: { id: vcId, name: 'Villarcayo', taxId: 'B09123456' },
       status: null,
       orders: 2,
       toKenova: '109.00',

@@ -10,6 +10,7 @@ import {
 import { BillingPage } from "./BillingPage";
 import {
   monthName,
+  odooCsv,
   previousMonth,
   reportCsv,
   type InvoiceReport,
@@ -76,6 +77,37 @@ describe("billing helpers", () => {
       "MD-0001;2026-11-15;Galaxy A54;119,00;20,00;81,82;17,18;99,00",
       "Total;;;;;81,82;17,18;99,00",
     ]);
+  });
+
+  it("writes the Odoo importer sheet with the store's NIF, leaving out the excluded", () => {
+    const csv = odooCsv({
+      ...REPORT,
+      store: { id: "s1", name: "Medina", taxId: " B12345678 " },
+      lines: [
+        REPORT.lines[0],
+        line("o2", "MD-0002", "30.00", "20.00", { reason: "Garantía" }),
+      ],
+    });
+    expect(csv?.trim().split("\r\n")).toEqual([
+      "tienda_cif,mes,orden,fecha,dispositivo,descripcion,cobrado,comision",
+      `B12345678,${REPORT.month},MD-0001,2026-11-15,Galaxy A54,Reparación Galaxy A54,119.00,20.00`,
+    ]);
+  });
+
+  it("gives no Odoo sheet while the store has no NIF", () => {
+    expect(odooCsv(REPORT)).toBeNull();
+    expect(
+      odooCsv({ ...REPORT, store: { id: "s1", name: "M", taxId: "  " } }),
+    ).toBeNull();
+  });
+
+  it("quotes Odoo cells that carry a comma", () => {
+    const csv = odooCsv({
+      ...REPORT,
+      store: { id: "s1", name: "Medina", taxId: "B1" },
+      lines: [{ ...REPORT.lines[0], device: "iPhone 13, azul" }],
+    });
+    expect(csv).toContain('"iPhone 13, azul","Reparación iPhone 13, azul"');
   });
 });
 
