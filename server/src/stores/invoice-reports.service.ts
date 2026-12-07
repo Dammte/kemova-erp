@@ -34,7 +34,8 @@ export interface ReportLineView extends InvoiceReportLine {
 
 export interface InvoiceReportView {
   id: string | null;
-  store: { id: string; name: string };
+  /** taxId: the store's NIF, which Odoo needs to find the customer. */
+  store: { id: string; name: string; taxId: string | null };
   month: string;
   /** null: nobody has opened the month for review yet. */
   status: InvoiceReportStatus | null;
@@ -124,10 +125,8 @@ export class InvoiceReportsService {
     const live = report?.lines
       ? null
       : await this.storesService.commissionMonth(storeId, asked, actor);
-    const store = live?.store ?? {
-      id: storeId,
-      name: (await this.stores.findOneByOrFail({ id: storeId })).name,
-    };
+    const row = await this.stores.findOneByOrFail({ id: storeId });
+    const store = { id: storeId, name: row.name, taxId: row.taxId };
     const source: InvoiceReportLine[] =
       report?.lines ??
       live!.lines.map((l) => ({

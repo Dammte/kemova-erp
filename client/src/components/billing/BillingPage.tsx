@@ -9,6 +9,7 @@ import {
   STATUS_LABEL,
   monthName,
   previousMonth,
+  odooCsv,
   reportCsv,
   type InvoiceReport,
   type ReportLine,
@@ -22,6 +23,28 @@ const day = (iso: string) =>
   iso
     ? new Date(iso).toLocaleDateString("es-ES", { timeZone: "Europe/Madrid" })
     : "—";
+
+/** The sheet for the Odoo importer; says why when the store lacks its NIF. */
+function OdooCsvButton({ report }: { report: InvoiceReport }) {
+  const csv = odooCsv(report);
+  if (csv === null) {
+    return (
+      <p className={styles.muted}>
+        Para el CSV de Odoo falta el NIF de la tienda (Tiendas).
+      </p>
+    );
+  }
+  return (
+    <Button
+      variant="ghost"
+      onClick={() =>
+        download(`odoo-${report.store.name}-${report.month}.csv`, csv)
+      }
+    >
+      CSV para Odoo
+    </Button>
+  );
+}
 
 function download(name: string, text: string) {
   const url = URL.createObjectURL(
@@ -458,6 +481,7 @@ function Report({
                 Descargar Excel
               </Button>
             )}
+            {r.orders > 0 && <OdooCsvButton report={r} />}
           </div>
         </>
       )}

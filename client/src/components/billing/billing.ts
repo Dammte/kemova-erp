@@ -25,7 +25,8 @@ export interface ReportLine {
 /** GET /api/invoice-reports?month=: a partner store's month, opened or not. */
 export interface InvoiceReport {
   id: string | null;
-  store: { id: string; name: string };
+  /** taxId: the store's NIF; the Odoo sheet cannot go without it. */
+  store: { id: string; name: string; taxId?: string | null };
   month: string;
   status: ReportStatus | null;
   lines: ReportLine[];
@@ -107,4 +108,37 @@ export function reportCsv(r: InvoiceReport): string {
     comma(base + vat),
   ].join(";");
   return `﻿${[head, ...rows, sum].join("\r\n")}\r\n`;
+}
+
+const quoted = (v: string) =>
+  /[,"\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+const dot = (v: string) => (Math.round(Number(v) * 100) / 100).toFixed(2);
+
+/**
+ * The report in the format of the Odoo importer on the PC
+ * (importar_ordenes.py): comma separated, decimal point, one row per
+ * invoiced order with what the customer paid and the store's commission;
+ * Odoo invoices the difference, VAT included. null while the store has no
+ * NIF, because Odoo finds the customer by it.
+ */
+export function odooCsv(r: InvoiceReport): string | null {
+  const nif = r.store.taxId?.trim();
+  if (!nif) return null;
+  const head =
+    "tienda_cif,mes,orden,fecha,dispositivo,descripcion,cobrado,comision";
+  const rows = r.lines
+    .filter((l) => !l.excluded)
+    .map((l) =>
+      [
+        quoted(nif),
+        r.month,
+        quoted(l.orderCode),
+        l.deliveredAt.slice(0, 10),
+        quoted(l.device ?? ""),
+        quoted(l.device ? `Reparación ${l.device}` : "Reparación"),
+        dot(l.amountPaid),
+        dot(l.commissionAmount),
+      ].join(","),
+    );
+  return `${[head, ...rows].join("\r\n")}\r\n`;
 }
