@@ -637,7 +637,7 @@ describe("OrderPanel parts used", () => {
     role = "SUPER_ADMIN";
     await startFinish();
     fireEvent.change(screen.getByLabelText("Buscar pieza del inventario"), { target: { value: "pantalla ip" } });
-    fireEvent.click(screen.getByRole("button", { name: /Pantalla iPhone 13 · SCR-IP13 · stock 3/ }));
+    fireEvent.click(screen.getByRole("option", { name: /Pantalla iPhone 13 · SCR-IP13 · stock 3/ }));
     fireEvent.change(screen.getByLabelText("Cantidad de Pantalla iPhone 13"), { target: { value: "2" } });
     screen.getByText(/stock 3 → 1/);
     fireEvent.click(screen.getByRole("button", { name: "Finalizar orden" }));
@@ -649,7 +649,7 @@ describe("OrderPanel parts used", () => {
     role = "SUPER_ADMIN";
     await startFinish();
     fireEvent.change(screen.getByLabelText("Buscar pieza del inventario"), { target: { value: "BAT" } });
-    fireEvent.click(screen.getByRole("button", { name: /Batería Galaxy A54/ }));
+    fireEvent.click(screen.getByRole("option", { name: /Batería Galaxy A54/ }));
     screen.getByText(/Sin stock: quedan 0/);
     expect(screen.getByRole("button", { name: "Finalizar orden" }).hasAttribute("disabled")).toBe(true);
     screen.getByText("Corrige las piezas sin stock.");

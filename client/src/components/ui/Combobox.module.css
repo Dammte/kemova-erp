@@ -1,0 +1,200 @@
+.root {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-1);
+}
+
+.label {
+  font: 500 13px/18px var(--k-font-sans);
+  color: var(--k-text);
+}
+
+.control {
+  display: flex;
+  align-items: center;
+  height: var(--k-control-h);
+  background: var(--k-surface);
+  border: var(--k-border-w) solid var(--k-border-strong);
+  border-radius: var(--k-radius-md);
+}
+
+.control:focus-within {
+  border-color: var(--k-accent);
+  box-shadow: 0 0 0 3px var(--k-accent-subtle);
+}
+
+.control:has(.input:disabled) {
+  background: var(--k-subtle);
+}
+
+.icon {
+  margin-left: var(--k-space-3);
+  color: var(--k-text-muted);
+  flex: none;
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 var(--k-space-3) 0 var(--k-space-2);
+  border: 0;
+  background: transparent;
+  font: var(--k-text-base);
+  color: var(--k-text);
+  outline: none;
+}
+
+.help {
+  margin: 0;
+  font: var(--k-text-sm);
+  color: var(--k-text-muted);
+}
+
+.pop {
+  position: absolute;
+  top: calc(18px + var(--k-space-1) + var(--k-control-h) + var(--k-space-1));
+  left: 0;
+  right: 0;
+  z-index: var(--k-z-popover);
+  background: var(--k-surface);
+  border: var(--k-border-w) solid var(--k-border);
+  border-radius: var(--k-radius-md);
+  box-shadow: var(--k-shadow-pop);
+  overflow: hidden;
+}
+
+/* Eight rows of 52 px are seen at once; the rest scroll. */
+.list {
+  max-height: calc(8 * 52px + 2 * 28px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.group {
+  padding: var(--k-space-2) var(--k-space-3) var(--k-space-1);
+  font: 600 11px/16px var(--k-font-sans);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--k-text-muted);
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-space-3);
+  min-height: 52px;
+  padding: var(--k-space-2) var(--k-space-3);
+  cursor: pointer;
+}
+
+.option[data-active] {
+  background: var(--k-subtle);
+}
+
+.main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--k-space-1) var(--k-space-2);
+  min-width: 0;
+}
+
+.name {
+  font: var(--k-text-base);
+  color: var(--k-text);
+}
+
+.mark {
+  background: none;
+  color: inherit;
+  font-weight: 700;
+}
+
+.chip {
+  padding: 0 var(--k-space-2);
+  border: var(--k-border-w) solid var(--k-border);
+  border-radius: var(--k-radius-full);
+  font: var(--k-text-xs);
+  color: var(--k-text-muted);
+}
+
+.mono {
+  font: var(--k-text-code);
+  color: var(--k-text-muted);
+}
+
+.meta {
+  font: var(--k-text-sm);
+  color: var(--k-text-muted);
+}
+
+.right {
+  flex: none;
+  font: var(--k-text-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--k-text-muted);
+  text-align: right;
+}
+
+.right[data-tone="warning"] {
+  color: var(--k-warning);
+}
+
+.none {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-space-2);
+  padding: var(--k-space-3);
+  font: var(--k-text-sm);
+  color: var(--k-text-muted);
+}
+
+.noneAction {
+  padding: var(--k-space-1) var(--k-space-2);
+  border: 0;
+  border-radius: var(--k-radius-sm);
+  background: none;
+  font: 600 13px/18px var(--k-font-sans);
+  color: var(--k-accent);
+  cursor: pointer;
+}
+
+.noneAction:hover {
+  background: var(--k-accent-subtle);
+}
+
+.foot {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--k-space-2);
+  padding: var(--k-space-2) var(--k-space-3);
+  border-top: var(--k-border-w) solid var(--k-border);
+  font: var(--k-text-xs);
+  color: var(--k-text-muted);
+}
+
+/* On a phone the list takes the width below the field, with taller rows,
+   so the keyboard does not cover it; the key hints are not needed. */
+@media (max-width: 600px) {
+  .pop {
+    position: static;
+    margin-top: var(--k-space-1);
+  }
+
+  .option {
+    min-height: 60px;
+  }
+
+  .list {
+    max-height: 50vh;
+  }
+
+  .foot span:first-child {
+    display: none;
+  }
+}

@@ -84,7 +84,7 @@ describe("«Finalizar» from the list", () => {
     await show();
     fireEvent.change(screen.getByLabelText(/Trabajo realizado/), { target: { value: "Pantalla cambiada" } });
     fireEvent.change(screen.getByLabelText("Buscar pieza del inventario"), { target: { value: "pantalla" } });
-    fireEvent.click(screen.getByRole("button", { name: /Pantalla iPhone 13 · SCR-IP13 · stock 3/ }));
+    fireEvent.click(screen.getByRole("option", { name: /Pantalla iPhone 13 · SCR-IP13 · stock 3/ }));
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Finalizar orden" }));
     });
