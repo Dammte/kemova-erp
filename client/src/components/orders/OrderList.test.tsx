@@ -326,7 +326,7 @@ describe("OrderList", () => {
     });
     screen.getByRole("dialog", { name: "Finalizar MP-0142" });
     expect(requested()).toBe("/api/service-orders/o1");
-    fireEvent.change(screen.getByLabelText(/Trabajo realizado/), { target: { value: "Pantalla cambiada" } });
+    fireEvent.click(screen.getByLabelText("Reparado"));
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Finalizar orden" }));
     });

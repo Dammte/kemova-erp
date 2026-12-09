@@ -381,14 +381,17 @@ describe("OrderPanel next step", () => {
   it("finishes the order with the work done, the tests and the result", async () => {
     await open();
     fireEvent.click(screen.getByRole("button", { name: "Finalizar…" }));
-    // The work done is optional (Daniel, 2026-12-06).
-    expect(screen.getByRole("button", { name: "Finalizar orden" }).hasAttribute("disabled")).toBe(false);
+    // Design R5 B·5.1: the result first; the button says what is missing.
+    screen.getByRole("button", { name: "Elige el resultado" });
 
+    // The work done is optional (Daniel, 2026-12-06) and folded.
+    fireEvent.click(screen.getByRole("button", { name: "Añadir nota para el resguardo" }));
     fireEvent.change(screen.getByLabelText(/Trabajo realizado/), { target: { value: " Pantalla cambiada " } });
     fireEvent.click(screen.getByLabelText("Carga"));
     fireEvent.click(screen.getByLabelText("Táctil"));
     fireEvent.click(screen.getByLabelText("No reparado"));
-    screen.getByText("Indica por qué no se repara.");
+    screen.getByRole("button", { name: "Elige el motivo" });
+    fireEvent.click(screen.getByLabelText("Otro"));
     fireEvent.change(screen.getByLabelText("Por qué no se repara"), { target: { value: "Placa dañada" } });
     const reads = fetchMock.mock.calls.length;
     fireEvent.click(screen.getByRole("button", { name: "Finalizar orden" }));
@@ -414,6 +417,9 @@ describe("OrderPanel next step", () => {
   it("sends a repaired order without a reason", async () => {
     await open();
     fireEvent.click(screen.getByRole("button", { name: "Finalizar…" }));
+    fireEvent.click(screen.getByLabelText("Reparado"));
+    fireEvent.click(screen.getByRole("button", { name: "Añadir nota para el resguardo" }));
+    fireEvent.click(screen.getByRole("button", { name: "+ Sustituida la pantalla" }));
     fireEvent.change(screen.getByLabelText(/Trabajo realizado/), { target: { value: "Batería nueva" } });
     fireEvent.click(screen.getByRole("button", { name: "Finalizar orden" }));
     await act(async () => {});
@@ -514,6 +520,9 @@ describe("OrderPanel next step", () => {
   it("finishes and goes on to the delivery in one step", async () => {
     await open();
     fireEvent.click(screen.getByRole("button", { name: "Finalizar…" }));
+    // Only offered once nothing is missing.
+    expect(screen.queryByRole("button", { name: "Finalizar y entregar…" })).toBeNull();
+    fireEvent.click(screen.getByLabelText("Reparado"));
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Finalizar y entregar…" }));
     });
@@ -614,17 +623,20 @@ describe("OrderPanel parts used", () => {
     await open();
     fireEvent.click(screen.getByRole("button", { name: "Finalizar…" }));
     await act(async () => {});
-    fireEvent.change(screen.getByLabelText(/Trabajo realizado/), { target: { value: "Pantalla cambiada" } });
+    fireEvent.click(screen.getByLabelText("Reparado"));
   };
 
   it("is a card of its own, with what the customer reported in view", async () => {
     await startFinish();
-    const card = screen.getByRole("form", { name: "Finalizar orden" });
-    within(card).getByRole("heading", { name: "Finalizar orden" });
+    // Design R5 B·5.1: «Finalizar MP-0142» with the client, device and money.
+    const card = screen.getByRole("form", { name: "Finalizar MP-0142" });
+    within(card).getByRole("heading", { name: "Finalizar MP-0142" });
     within(card).getByText("Avería declarada: Pantalla");
     within(card).getByText("· 0 de 6");
     fireEvent.click(within(card).getByLabelText("Carga"));
     within(card).getByText("· 1 de 6");
+    fireEvent.click(within(card).getByRole("button", { name: "Marcar todas" }));
+    within(card).getByText("· 6 de 6");
   });
 
   it("a store finishes without seeing stock", async () => {
@@ -651,10 +663,9 @@ describe("OrderPanel parts used", () => {
     fireEvent.change(screen.getByLabelText("Buscar pieza del inventario"), { target: { value: "BAT" } });
     fireEvent.click(screen.getByRole("option", { name: /Batería Galaxy A54/ }));
     screen.getByText(/Sin stock: quedan 0/);
-    expect(screen.getByRole("button", { name: "Finalizar orden" }).hasAttribute("disabled")).toBe(true);
-    screen.getByText("Corrige las piezas sin stock.");
+    expect(screen.getByRole("button", { name: "Corrige las piezas sin stock" }).getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(screen.getByRole("button", { name: "Quitar Batería Galaxy A54" }));
-    expect(screen.getByRole("button", { name: "Finalizar orden" }).hasAttribute("disabled")).toBe(false);
+    expect(screen.getByRole("button", { name: "Finalizar orden" }).getAttribute("aria-disabled")).toBeNull();
   });
 });
 
