@@ -9,3 +9,5 @@ export type { MoneyInputProps } from "./MoneyInput";
 export { SegmentedControl, SelectCards, SelectChips, SelectTiles } from "./Choice";
 export type { ChoiceOption } from "./Choice";
 export { TagInput, splitTags } from "./TagInput";
+export { Combobox, fold, matches } from "./Combobox";
+export type { ComboboxGroup, ComboboxItem } from "./Combobox";
