@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { API_URL, apiFetch } from "@/lib/api";
+import { Combobox, matches, type ComboboxGroup, type ComboboxItem } from "@/components/ui";
 import styles from "./OrderPanel.module.css";
 
 /** GET /api/inventory, the fields the picker reads. */
@@ -18,14 +19,8 @@ export interface UsedPart {
   quantity: number;
 }
 
-/** Matches shown under the search. */
-const SHOWN = 8;
-
-const fold = (s: string) =>
-  s
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase();
+/** Rows the list offers before anything is typed. */
+const SUGGESTED = 30;
 
 /** Parts asking for more than there is in stock. */
 export const shortParts = (used: UsedPart[]) => used.filter((u) => u.quantity > (u.part.stock ?? 0));
@@ -37,8 +32,6 @@ export const shortParts = (used: UsedPart[]) => used.filter((u) => u.quantity > 
 export function PartsPicker({ used, onChange }: { used: UsedPart[]; onChange: (used: UsedPart[]) => void }) {
   const [parts, setParts] = useState<StockPart[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const [query, setQuery] = useState("");
-  const [focused, setFocused] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -51,21 +44,37 @@ export function PartsPicker({ used, onChange }: { used: UsedPart[]; onChange: (u
     return () => controller.abort();
   }, []);
 
-  const matches = useMemo(() => {
-    const q = fold(query.trim());
-    if (!parts || (!q && !focused)) return [];
-    const chosen = new Set(used.map((u) => u.part.id));
-    // Before typing, the parts in stock: what is usually at hand.
-    return parts
-      .filter((p) =>
-        chosen.has(p.id) ? false : q ? fold(p.name).includes(q) || fold(p.sku).includes(q) : (p.stock ?? 0) > 0,
-      )
-      .slice(0, SHOWN);
-  }, [query, parts, used, focused]);
+  const groups = useCallback(
+    (query: string): ComboboxGroup[] => {
+      if (!parts) return [];
+      const chosen = new Set(used.map((u) => u.part.id));
+      const row = (p: StockPart): ComboboxItem => {
+        const stock = p.stock ?? 0;
+        return {
+          id: p.id,
+          label: p.name,
+          mono: p.sku,
+          right: stock > 0 ? `stock ${stock}` : "sin stock",
+          rightTone: stock > 0 ? undefined : "warning",
+        };
+      };
+      const open = parts.filter((p) => !chosen.has(p.id));
+      // Before typing, the parts in stock: what is usually at hand.
+      if (!query.trim()) {
+        return [{ label: "En stock", items: open.filter((p) => (p.stock ?? 0) > 0).slice(0, SUGGESTED).map(row) }];
+      }
+      const found = open.filter((p) => matches(`${p.name} ${p.sku}`, query));
+      return [
+        { label: "En stock", items: found.filter((p) => (p.stock ?? 0) > 0).map(row) },
+        { label: "Sin stock", items: found.filter((p) => (p.stock ?? 0) <= 0).map(row) },
+      ];
+    },
+    [parts, used],
+  );
 
-  const add = (part: StockPart) => {
-    onChange([...used, { part, quantity: 1 }]);
-    setQuery("");
+  const add = (item: ComboboxItem) => {
+    const part = parts?.find((p) => p.id === item.id);
+    if (part) onChange([...used, { part, quantity: 1 }]);
   };
   const setQuantity = (id: string, quantity: number) =>
     onChange(used.map((u) => (u.part.id === id ? { ...u, quantity } : u)));
@@ -119,29 +128,16 @@ export function PartsPicker({ used, onChange }: { used: UsedPart[]; onChange: (u
       {failed ? (
         <p className={styles.error}>No se ha podido cargar el inventario. Puedes finalizar sin piezas.</p>
       ) : (
-        <>
-          <input
-            className={styles.input}
-            aria-label="Buscar pieza del inventario"
-            placeholder={parts ? "Buscar repuesto del inventario por nombre o SKU…" : "Cargando inventario…"}
-            disabled={!parts}
-            value={query}
-            onFocus={() => setFocused(true)}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          {matches.length > 0 && (
-            <div className={styles.chips}>
-              {matches.map((p) => (
-                <button key={p.id} type="button" className={styles.chip} onClick={() => add(p)}>
-                  {p.name} · {p.sku} · stock {p.stock ?? 0}
-                </button>
-              ))}
-            </div>
-          )}
-          {query.trim() && parts && matches.length === 0 && (
-            <p className={styles.muted}>Ninguna pieza coincide con «{query.trim()}».</p>
-          )}
-        </>
+        <Combobox
+          label="Buscar pieza del inventario"
+          placeholder={parts ? "Busca por nombre o SKU" : "Cargando inventario…"}
+          disabled={!parts}
+          multi
+          verb="añadir"
+          groups={groups}
+          onSelect={add}
+          noResults={{ text: (q) => `No hay «${q}» en el inventario.` }}
+        />
       )}
     </fieldset>
   );
