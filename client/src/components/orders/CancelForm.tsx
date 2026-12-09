@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, type FormEvent, type KeyboardEvent } from "react";
-import { Button } from "@/components/ui";
+import { useState } from "react";
+import { ActionCard, ActionSection, SegmentedControl, SelectCards } from "@/components/ui";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import { formatEur } from "@/lib/format";
 import { METHODS, type Method } from "./ChargeForm";
@@ -45,14 +45,13 @@ export function CancelForm({
   const [problem, setProblem] = useState<string | null>(null);
 
   const refunding = paid > 0 && money !== "keep";
-  const missing = [
-    !reason.trim() && "el motivo",
-    paid > 0 && money === "refund" && method === null && "la forma de devolución",
-  ].filter(Boolean);
+  const noReason = !reason.trim();
+  const noMethod = paid > 0 && money === "refund" && method === null;
+  // Design R5 A·07: the button says what is missing.
+  const missing = noReason ? "Escribe el motivo" : noMethod ? "Elige cómo se devuelve" : null;
 
-  const submit = async (e?: FormEvent) => {
-    e?.preventDefault();
-    if (missing.length || saving) return;
+  const submit = async () => {
+    if (missing || saving) return;
     setSaving(true);
     setProblem(null);
     const send = (url: string, verb: string, body: object) =>
@@ -95,81 +94,58 @@ export function CancelForm({
     }
   };
 
-  const onKey = (e: KeyboardEvent) => {
-    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
-      e.preventDefault();
-      void submit();
-    } else if (e.key === "Escape") {
-      e.stopPropagation();
-      onCancel();
-    }
-  };
-
   const name = order.client.firstName;
+  const device = [order.device?.brand, order.device?.model].filter(Boolean).join(" ");
 
   return (
-    <form className={styles.finish} onSubmit={submit} onKeyDown={onKey} aria-label="Cancelar orden">
-      <label className={styles.label} htmlFor={`cancel-${order.id}`}>
-        Motivo de la cancelación
-      </label>
-      <input
-        id={`cancel-${order.id}`}
-        className={styles.input}
-        value={reason}
-        maxLength={300}
-        autoFocus
-        placeholder="El cliente desiste sin dejar el equipo"
-        onChange={(e) => setReason(e.target.value)}
-      />
+    <ActionCard
+      title={`Cancelar ${order.code}`}
+      summary={[`${order.client.firstName} ${order.client.lastName ?? ""}`.trim(), device].filter(Boolean).join(" · ")}
+      submitLabel="Cancelar orden"
+      variant="danger"
+      missing={missing}
+      saving={saving}
+      problem={problem}
+      onSubmit={() => void submit()}
+      onBack={onCancel}
+    >
+      <ActionSection>
+        <label className={styles.label} htmlFor={`cancel-${order.id}`}>
+          Motivo de la cancelación
+        </label>
+        <input
+          id={`cancel-${order.id}`}
+          className={styles.input}
+          value={reason}
+          maxLength={300}
+          autoFocus
+          placeholder="El cliente desiste sin dejar el equipo"
+          onChange={(e) => setReason(e.target.value)}
+        />
+      </ActionSection>
 
       {paid > 0 && (
-        <fieldset className={styles.group}>
-          <legend className={styles.label}>Cobrado {formatEur(paid)}</legend>
-          <div className={styles.chips}>
-            <label className={styles.chip}>
-              <input type="radio" name="cancel-money" checked={money === "refund"} onChange={() => setMoney("refund")} />
-              Devolver {formatEur(paid)}
-            </label>
-            <label className={styles.chip}>
-              <input type="radio" name="cancel-money" checked={money === "credit"} onChange={() => setMoney("credit")} />
-              A cuenta de {name} para su próxima orden
-            </label>
-            <label className={styles.chip}>
-              <input type="radio" name="cancel-money" checked={money === "keep"} onChange={() => setMoney("keep")} />
-              Retener como diagnóstico
-            </label>
-          </div>
+        <ActionSection>
+          <SelectCards
+            label={`Cobrado ${formatEur(paid)}`}
+            value={money}
+            onChange={setMoney}
+            options={[
+              { value: "refund", label: `Devolver ${formatEur(paid)}` },
+              { value: "credit", label: `A cuenta de ${name} para su próxima orden` },
+              { value: "keep", label: "Retener como diagnóstico" },
+            ]}
+          />
           {money === "refund" && (
-            <div className={styles.chips} role="radiogroup" aria-label="Forma de devolución">
-              {METHODS.map(([m, text]) => (
-                <label key={m} className={styles.chip}>
-                  <input type="radio" name="cancel-method" checked={method === m} onChange={() => setMethod(m)} />
-                  {text}
-                </label>
-              ))}
-            </div>
+            <SegmentedControl
+              label="Forma de devolución"
+              value={method}
+              onChange={setMethod}
+              options={METHODS.map(([value, label]) => ({ value, label }))}
+            />
           )}
-        </fieldset>
+        </ActionSection>
       )}
-
-      {problem && (
-        <p className={styles.error} role="alert">
-          {problem}
-        </p>
-      )}
-      <p className={styles.actions}>
-        <Button
-          type="submit"
-          variant="danger"
-          loading={saving}
-          disabledReason={missing.length ? `Falta: ${missing.join(" y ")}.` : undefined}
-        >
-          Cancelar orden
-        </Button>
-        <Button variant="ghost" onClick={onCancel}>
-          Volver
-        </Button>
-      </p>
-    </form>
+    </ActionCard>
   );
 }

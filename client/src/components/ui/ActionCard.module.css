@@ -1,0 +1,102 @@
+/* Design R5 A·07: 1.5 px accent border while open, radius 10, no shadow. */
+.card {
+  composes: unfold from "../../styles/motion.module.css";
+  display: flex;
+  flex-direction: column;
+  border: 1.5px solid var(--k-accent);
+  border-radius: 10px;
+  background: var(--k-surface);
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--k-space-3) var(--k-space-4);
+  border-bottom: var(--k-border-w) solid var(--k-border);
+}
+
+.title {
+  margin: 0;
+  font: 600 16px/22px var(--k-font-sans);
+  color: var(--k-text);
+}
+
+.summary,
+.effect {
+  margin: 0;
+  font: var(--k-text-sm);
+  color: var(--k-text-muted);
+}
+
+.effect {
+  color: var(--k-text);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-4);
+  padding: var(--k-space-4);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-2);
+  margin: 0;
+}
+
+/* What is missing is marked on its own group. */
+.section[data-invalid] {
+  margin: calc(-1 * var(--k-space-2));
+  padding: var(--k-space-2);
+  border: var(--k-border-w) solid var(--k-danger-border);
+  border-radius: var(--k-radius-md);
+  background: var(--k-danger-subtle);
+}
+
+.sectionTitle {
+  margin: 0;
+  font: 600 13px/18px var(--k-font-sans);
+  color: var(--k-text);
+}
+
+.note {
+  font-weight: 400;
+  color: var(--k-text-muted);
+}
+
+.problem {
+  margin: 0 var(--k-space-4) var(--k-space-3);
+  font: var(--k-text-sm);
+  color: var(--k-danger);
+}
+
+/* The foot stays in sight while the body scrolls. */
+.foot {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-space-2);
+  padding: var(--k-space-3) var(--k-space-4);
+  border-top: var(--k-border-w) solid var(--k-border);
+  border-radius: 0 0 10px 10px;
+  background: var(--k-bg);
+}
+
+.end {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--k-space-2);
+}
+
+/* The main button saying what is missing: readable, not greyed out. */
+.wanting {
+  opacity: 0.75;
+  cursor: not-allowed;
+}

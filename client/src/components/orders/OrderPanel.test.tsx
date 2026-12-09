@@ -900,8 +900,13 @@ describe("OrderPanel cancel", () => {
 
   it("asks for a reason and hands the money back the way it was paid", async () => {
     await start();
-    expect(submit().hasAttribute("disabled")).toBe(true);
-    screen.getByText("Falta: el motivo.");
+    // Design R5 A·07: the card is «Cancelar MP-0142» and its button says what is missing.
+    screen.getByRole("form", { name: "Cancelar MP-0142" });
+    const wanting = screen.getByRole("button", { name: "Escribe el motivo" });
+    expect(wanting.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(wanting);
+    await act(async () => {});
+    expect(bodies("POST")).toEqual([]);
     expect((screen.getByLabelText("Tarjeta") as HTMLInputElement).checked).toBe(true);
     fireEvent.change(screen.getByLabelText("Motivo de la cancelación"), { target: { value: " Pedido duplicado " } });
     fireEvent.click(submit());
