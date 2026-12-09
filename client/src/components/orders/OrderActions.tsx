@@ -160,6 +160,11 @@ export function OrderActions({
       step === "finish" ? (
         <FinishForm
           framed
+          code={order.code}
+          summary={[`${order.client.firstName} ${order.client.lastName ?? ""}`.trim(), [order.device?.brand, order.device?.model].filter(Boolean).join(" ")]
+            .filter(Boolean)
+            .join(" · ")}
+          money={{ total: Number(order.totalPrice ?? 0), paid: Number(order.amountPaid ?? 0) }}
           reported={order.reportedFaults.map((f) => FAULT_LABEL[f] ?? f).join(", ") || null}
           initialWork={order.workDone ?? ""}
           saving={saving}

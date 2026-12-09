@@ -35,6 +35,7 @@ export function ActionCard({
   onSubmit,
   onBack,
   extraActions,
+  bare = false,
   children,
 }: {
   title: string;
@@ -52,6 +53,8 @@ export function ActionCard({
   onBack: () => void;
   /** Secondary actions, between «Volver» and the main one. */
   extraActions?: ReactNode;
+  /** Inside a dialog that already shows the title: no header and no frame. */
+  bare?: boolean;
   children: ReactNode;
 }) {
   const titleId = useId();
@@ -61,7 +64,9 @@ export function ActionCard({
   };
   const onKey = (e: KeyboardEvent) => {
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+      // The card answers it; a dialog around it must not submit again.
       e.preventDefault();
+      e.stopPropagation();
       submit();
     } else if (e.key === "Escape") {
       e.stopPropagation();
@@ -70,18 +75,21 @@ export function ActionCard({
   };
   return (
     <form
-      className={styles.card}
-      aria-labelledby={titleId}
+      className={bare ? styles.bare : styles.card}
+      aria-labelledby={bare ? undefined : titleId}
+      aria-label={bare ? title : undefined}
       onSubmit={submit}
       onKeyDown={onKey}
     >
-      <header className={styles.head}>
-        <h3 id={titleId} className={styles.title}>
-          {title}
-        </h3>
-        {summary && <p className={styles.summary}>{summary}</p>}
-        {effect && <p className={styles.effect}>{effect}</p>}
-      </header>
+      {!bare && (
+        <header className={styles.head}>
+          <h3 id={titleId} className={styles.title}>
+            {title}
+          </h3>
+          {summary && <p className={styles.summary}>{summary}</p>}
+          {effect && <p className={styles.effect}>{effect}</p>}
+        </header>
+      )}
       <div className={styles.body}>{children}</div>
       {problem && (
         <p className={styles.problem} role="alert">

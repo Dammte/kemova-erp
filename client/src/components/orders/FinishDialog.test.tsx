@@ -38,6 +38,12 @@ const show = async () => {
   render(<FinishDialog row={ROW} onClose={onClose} onFinished={onFinished} onOpen={onOpen} />);
   await act(async () => {});
 };
+/** Design R5 B·5.1: the result has no default, and the note is folded. */
+const repaired = () => fireEvent.click(screen.getByLabelText("Reparado"));
+const writeWork = (text: string) => {
+  fireEvent.click(screen.getByRole("button", { name: "Añadir nota para el resguardo" }));
+  fireEvent.change(screen.getByLabelText(/Trabajo realizado/), { target: { value: text } });
+};
 const patches = () =>
   fetchMock.mock.calls
     .filter(([, i]) => (i as RequestInit | undefined)?.method === "PATCH")
@@ -48,12 +54,16 @@ describe("«Finalizar» from the list", () => {
     await show();
     screen.getByRole("dialog", { name: "Finalizar MP-0142" });
     screen.getByText("Lucía Fernández · Apple iPhone 13");
-    expect(screen.getByRole("button", { name: "Finalizar orden" }).hasAttribute("disabled")).toBe(false);
+    // The button says what is missing until the result is chosen.
+    expect(screen.getByRole("button", { name: "Elige el resultado" }).getAttribute("aria-disabled")).toBe("true");
+    repaired();
+    expect(screen.getByRole("button", { name: "Finalizar orden" }).getAttribute("aria-disabled")).toBeNull();
   });
 
   it("finishes with the work, tests and result, then offers to open the order", async () => {
     await show();
-    fireEvent.change(screen.getByLabelText(/Trabajo realizado/), { target: { value: "Pantalla cambiada" } });
+    repaired();
+    writeWork("Pantalla cambiada");
     fireEvent.click(screen.getByLabelText("Táctil"));
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Finalizar orden" }));
@@ -82,7 +92,8 @@ describe("«Finalizar» from the list", () => {
 
     role = "SUPER_ADMIN";
     await show();
-    fireEvent.change(screen.getByLabelText(/Trabajo realizado/), { target: { value: "Pantalla cambiada" } });
+    repaired();
+    writeWork("Pantalla cambiada");
     fireEvent.change(screen.getByLabelText("Buscar pieza del inventario"), { target: { value: "pantalla" } });
     fireEvent.click(screen.getByRole("option", { name: /Pantalla iPhone 13 · SCR-IP13 · stock 3/ }));
     await act(async () => {
@@ -94,7 +105,8 @@ describe("«Finalizar» from the list", () => {
   it("says why the server refused, and stays open", async () => {
     patchStatus = 400;
     await show();
-    fireEvent.change(screen.getByLabelText(/Trabajo realizado/), { target: { value: "Pantalla cambiada" } });
+    repaired();
+    writeWork("Pantalla cambiada");
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Finalizar orden" }));
     });
@@ -105,8 +117,9 @@ describe("«Finalizar» from the list", () => {
 
   it("Ctrl+Intro confirms and Esc closes", async () => {
     await show();
+    repaired();
+    writeWork("Pantalla cambiada");
     const work = screen.getByLabelText(/Trabajo realizado/);
-    fireEvent.change(work, { target: { value: "Pantalla cambiada" } });
     await act(async () => {
       fireEvent.keyDown(work, { key: "Enter", ctrlKey: true });
     });

@@ -893,74 +893,10 @@ button.chip:focus-visible {
  * «Finalizar orden» (Daniel, 2026-12-03): a card like the panel's others,
  * with a header, one section per question and the actions at the foot.
  */
-.finishCard {
-  gap: 0;
-  border: var(--k-border-w) solid var(--k-border);
-  border-radius: var(--k-radius-lg);
-  background: var(--k-surface);
-}
-.finishHead {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: var(--k-space-3) var(--k-space-4);
-  border-bottom: var(--k-border-w) solid var(--k-border);
-}
-.finishHead p {
-  margin: 0;
-  font: var(--k-text-sm);
-}
-.finishTitle {
-  margin: 0;
-  font: var(--k-text-base);
-  font-weight: 600;
-}
-.finishSection {
-  display: flex;
-  flex-direction: column;
-  gap: var(--k-space-2);
-  margin: 0;
-  padding: var(--k-space-3) 0;
-}
-.finishCard .finishSection {
-  padding: var(--k-space-3) var(--k-space-4);
-}
-.finishCard .finishSection + .finishSection {
-  border-top: var(--k-border-w) solid var(--k-border);
-}
 .segmented {
   display: flex;
   flex-wrap: wrap;
   gap: var(--k-space-2);
-}
-.finishFoot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: flex-end;
-  gap: var(--k-space-2);
-  padding-top: var(--k-space-3);
-}
-.finishCard .finishFoot {
-  padding: var(--k-space-3) var(--k-space-4);
-  border-top: var(--k-border-w) solid var(--k-border);
-  border-radius: 0 0 var(--k-radius-lg) var(--k-radius-lg);
-  background: var(--k-bg);
-}
-/* A legend sits on the fieldset's border; floated, it takes the section's padding like a label. */
-.finishSection > legend {
-  float: left;
-  width: 100%;
-}
-.finishSection > legend + * {
-  clear: both;
-}
-.finishSection > *:first-child {
-  margin-top: 0;
-}
-.finishSection .chips,
-.finishSection .segmented {
-  margin-top: 0;
 }
 
 /* «Ver en su web»: a part's page at the supplier. */
