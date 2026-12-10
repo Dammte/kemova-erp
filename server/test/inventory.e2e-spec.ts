@@ -74,7 +74,7 @@ describe('Inventory and parts consumption', () => {
     expect(read.body.costPrice).toBe('12.5');
   });
 
-  it('never loses or oversells the last unit under concurrency', async () => {
+  it('counts every unit under concurrency, even past zero', async () => {
     const p = await part('LAST1', 1);
     const results = await Promise.all(
       Array.from({ length: 6 }, () =>
@@ -84,12 +84,12 @@ describe('Inventory and parts consumption', () => {
       ),
     );
     const codes = results.map((r) => r.status).sort();
-    expect(codes).toEqual([200, 409, 409, 409, 409, 409]);
+    expect(codes).toEqual([200, 200, 200, 200, 200, 200]);
     const [row] = await t.db.query(
       `SELECT stock FROM inventory WHERE id = $1`,
       [p.id],
     );
-    expect(row.stock).toBe(0);
+    expect(row.stock).toBe(-5);
   });
 
   it('many parallel consumptions add up exactly', async () => {
@@ -108,7 +108,7 @@ describe('Inventory and parts consumption', () => {
     expect(row.stock).toBe(0);
   });
 
-  it('is all-or-nothing when one of the parts is short', async () => {
+  it('lets a part go below zero and records it (Avisar y dejar)', async () => {
     const a = await part('A1', 5);
     const b = await part('B1', 1);
     const res = await post(`/api/service-orders/${orderId}/consume-parts`, {
@@ -117,16 +117,20 @@ describe('Inventory and parts consumption', () => {
         { inventoryId: b.id, quantity: 3 },
       ],
     });
-    expect(res.status).toBe(409);
-    expect(res.body.message).toMatch(/Stock insuficiente/);
+    expect(res.status).toBe(200);
     const rows = await t.db.query(
       `SELECT sku, stock FROM inventory WHERE id IN ($1, $2) ORDER BY sku`,
       [a.id, b.id],
     );
     expect(rows).toEqual([
-      { sku: 'A1', stock: 5 },
-      { sku: 'B1', stock: 1 },
+      { sku: 'A1', stock: 3 },
+      { sku: 'B1', stock: -2 },
     ]);
+    const [move] = await t.db.query(
+      `SELECT quantity, "stockAfter" FROM stock_movements WHERE "inventoryId" = $1 AND kind = 'order'`,
+      [b.id],
+    );
+    expect(move).toEqual({ quantity: -3, stockAfter: -2 });
   });
 
   it('records the consumption on the order history with its author', async () => {
@@ -267,17 +271,17 @@ describe('Inventory and parts consumption', () => {
       );
     });
 
-    it('does not finish the order when a part is short', async () => {
+    it('finishes the order with a part not in stock: its stock goes negative', async () => {
       const a = await newPart('FIN2', 5);
       const b = await newPart('FIN3', 0);
       const res = await finish([
         { inventoryId: a, quantity: 1 },
         { inventoryId: b, quantity: 1 },
       ]);
-      expect(res.status).toBe(409);
-      expect(res.body.message).toMatch(/Stock insuficiente de "Pieza FIN3"/);
-      expect(res.orderStatus).not.toBe('finalizado');
-      expect(await stock(a)).toBe(5);
+      expect(res.status).toBe(200);
+      expect(res.orderStatus).toBe('finalizado');
+      expect(await stock(a)).toBe(4);
+      expect(await stock(b)).toBe(-1);
     });
   });
 
@@ -344,14 +348,24 @@ describe('Inventory and parts consumption', () => {
   });
 
   it('records nothing when a consumption fails', async () => {
+    // All or nothing: a missing part undoes the one taken before it.
     const p = await part('MOV2', 1);
-    await post(`/api/service-orders/${orderId}/consume-parts`, {
-      parts: [{ inventoryId: p.id, quantity: 2 }],
+    const res = await post(`/api/service-orders/${orderId}/consume-parts`, {
+      parts: [
+        { inventoryId: p.id, quantity: 2 },
+        { inventoryId: 'ffffffff-ffff-4fff-bfff-ffffffffffff', quantity: 1 },
+      ],
     });
+    expect(res.status).toBe(404);
     const rows = await t.db.query(
       `SELECT kind FROM stock_movements WHERE "inventoryId" = $1`,
       [p.id],
     );
     expect(rows).toEqual([{ kind: 'initial' }]);
+    const [row] = await t.db.query(
+      `SELECT stock FROM inventory WHERE id = $1`,
+      [p.id],
+    );
+    expect(row.stock).toBe(1);
   });
 });

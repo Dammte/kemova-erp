@@ -1487,8 +1487,10 @@ export class ServiceOrderService {
 
   /**
    * Takes parts out of stock for an order, all or nothing.
-   * Each decrement is a single conditional UPDATE, so two technicians using the
-   * last unit at the same time cannot both succeed and stock never goes negative.
+   * Each decrement is a single atomic UPDATE (stock = stock - n), so two
+   * technicians using the same part at once both count. Daniel, 2026-12-09
+   * («Avisar y dejar»): a part not in stock yet does not stop the order; its
+   * stock goes below zero until the purchase comes in.
    */
   async consumeParts(
     orderId: string,
@@ -1527,25 +1529,16 @@ export class ServiceOrderService {
         .createQueryBuilder()
         .update(Inventory)
         .set({
-          stock: () => `"stock" - ${Number(quantity)}`,
+          stock: () => `COALESCE("stock", 0) - ${Number(quantity)}`,
           updatedBy: actorUserId.slice(0, 50),
         })
         .where('id = :id', { id: inventoryId })
         .andWhere('"deletedAt" IS NULL')
-        .andWhere('"stock" >= :quantity', { quantity })
         .returning(['id', 'name', 'stock'])
         .execute()
         .then((r) => r.raw);
       if (rows.length === 0) {
-        const part = await manager
-          .getRepository(Inventory)
-          .findOne({ where: { id: inventoryId }, withDeleted: true });
-        if (!part || part.deletedAt) {
-          throw new NotFoundException('Pieza de inventario no encontrada');
-        }
-        throw new ConflictException(
-          `Stock insuficiente de "${part.name}": quedan ${part.stock ?? 0}, se necesitan ${quantity}`,
-        );
+        throw new NotFoundException('Pieza de inventario no encontrada');
       }
       await recordStock(manager, {
         inventoryId,

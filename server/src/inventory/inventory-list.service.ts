@@ -62,7 +62,7 @@ export interface InventoryPage {
 const STOCK = `coalesce(i.stock, 0)`;
 const MIN = `coalesce(i."minimalStock", 0)`;
 /** Out of stock, or under the minimum that was set. */
-const LOW = `(${STOCK} = 0 OR ${STOCK} < ${MIN})`;
+const LOW = `(${STOCK} <= 0 OR ${STOCK} < ${MIN})`;
 /** What a search looks through, as one text for the close-spelling match. */
 const PART_TEXT = plainSql(
   `i.name || ' ' || coalesce(i.model, '') || ' ' || coalesce(i.brand, '') || ' ' || i.sku`,
@@ -129,7 +129,7 @@ export class InventoryListService {
     const chips: string[] = [];
     if (dto.category) chips.push(`i.category = ${p(dto.category)}`);
     if (dto.low) chips.push(LOW);
-    if (dto.out) chips.push(`${STOCK} = 0`);
+    if (dto.out) chips.push(`${STOCK} <= 0`);
     const listWhere = [where, ...chips].join(' AND ');
 
     const page = dto.page ?? 1;
@@ -137,7 +137,7 @@ export class InventoryListService {
       this.db.query<InventoryRow[]>(
         `SELECT i.id, i.sku, i.name, i.category, i.brand, i.model, i.ubication, i.provider,
                 ${STOCK} AS stock, ${MIN} AS "minimalStock",
-                CASE WHEN ${STOCK} = 0 THEN 'out' WHEN ${STOCK} < ${MIN} THEN 'low' ELSE 'ok' END AS status,
+                CASE WHEN ${STOCK} <= 0 THEN 'out' WHEN ${STOCK} < ${MIN} THEN 'low' ELSE 'ok' END AS status,
                 i."salesPrice"::numeric(12,2)::text AS "salesPrice",
                 i."costPrice"::numeric(12,2)::text AS "costPrice"
            FROM inventory i
@@ -154,7 +154,7 @@ export class InventoryListService {
         { category: string | null; n: number; low: number; out: number }[]
       >(
         `SELECT i.category, count(*)::int AS n, count(*) FILTER (WHERE ${LOW})::int AS low,
-                count(*) FILTER (WHERE ${STOCK} = 0)::int AS out
+                count(*) FILTER (WHERE ${STOCK} <= 0)::int AS out
            FROM inventory i WHERE ${where} GROUP BY i.category`,
         baseParams,
       ),
@@ -166,7 +166,7 @@ export class InventoryListService {
       this.db.query<InventoryPage['summary'][]>(
         `SELECT count(*)::int AS parts,
                 count(*) FILTER (WHERE ${LOW})::int AS low,
-                count(*) FILTER (WHERE ${STOCK} = 0)::int AS out,
+                count(*) FILTER (WHERE ${STOCK} <= 0)::int AS out,
                 coalesce(sum(greatest(${STOCK}, 0) * coalesce(i."costPrice", 0)), 0)::numeric(14,2)::text AS "costValue"
            FROM inventory i WHERE i."deletedAt" IS NULL`,
       ),

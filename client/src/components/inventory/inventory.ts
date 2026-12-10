@@ -51,8 +51,12 @@ export const MOVE_LABEL: Record<StockLine["kind"], string> = {
   adjust: "Ajuste",
 };
 
-/** «Sin stock», «Bajo · mín. 3» or «En stock»: never the colour alone. */
-export function stockLabel(p: { status: StockStatus; minimalStock: number }): string {
+/**
+ * «Sin stock», «Bajo · mín. 3» or «En stock»: never the colour alone.
+ * Below zero (an order finished before the purchase came in): «Faltan 2 · por comprar».
+ */
+export function stockLabel(p: { status: StockStatus; minimalStock: number; stock?: number }): string {
+  if (p.stock !== undefined && p.stock < 0) return `Faltan ${-p.stock} · por comprar`;
   if (p.status === "out") return "Sin stock";
   if (p.status === "low") return `Bajo · mín. ${p.minimalStock}`;
   return "En stock";
@@ -60,7 +64,7 @@ export function stockLabel(p: { status: StockStatus; minimalStock: number }): st
 
 /** How full the bar is: the minimum sits at half. */
 export const stockFill = (stock: number, minimal: number): number =>
-  minimal > 0 ? Math.min(100, Math.round((stock / (minimal * 2)) * 100)) : stock > 0 ? 100 : 0;
+  stock <= 0 ? 0 : minimal > 0 ? Math.min(100, Math.round((stock / (minimal * 2)) * 100)) : 100;
 
 /** «PAN» for the thumbnail: the SKU's first part. */
 export const skuTag = (sku: string): string => sku.split("-")[0].slice(0, 3).toUpperCase();
