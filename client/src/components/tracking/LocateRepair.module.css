@@ -1,22 +1,4 @@
 /* «Localizar reparación»: one field, the result right below. */
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--k-space-4);
-  min-width: 0;
-  max-width: 640px;
-  padding: var(--k-space-6);
-  color: var(--k-text);
-  font: var(--k-text-base);
-}
-.title {
-  margin: 0;
-  font: var(--k-text-xl);
-}
-.lead {
-  margin: 0;
-  color: var(--k-text-muted);
-}
 .form {
   display: flex;
   flex-wrap: wrap;
@@ -26,7 +8,44 @@
 .form > :first-child {
   flex: 1 1 240px;
 }
+/* One big field: the code is the whole screen. */
+.big input {
+  min-height: 56px;
+  font: var(--k-text-code);
+  font-size: 22px;
+  letter-spacing: 0.02em;
+}
+.recent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+.recentTitle {
+  width: 100%;
+  color: var(--k-text-muted);
+  font: var(--k-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.chip {
+  min-height: 32px;
+  padding: 0 var(--k-space-3);
+  border: var(--k-border-w) solid var(--k-border-strong);
+  border-radius: var(--k-radius-full);
+  background: var(--k-surface);
+  color: var(--k-text);
+  font: var(--k-text-code);
+  cursor: pointer;
+}
+.chip:focus-visible {
+  outline: none;
+  box-shadow: var(--k-focus-ring);
+}
 .alert {
+  display: grid;
+  gap: var(--k-space-2);
   margin: 0;
   padding: var(--k-space-3) var(--k-space-4);
   border-radius: var(--k-radius-md);
@@ -80,9 +99,6 @@
   font-weight: 600;
 }
 @media (max-width: 600px) {
-  .page {
-    padding: var(--k-space-4);
-  }
   .facts {
     grid-template-columns: 1fr;
     gap: 0 0;
