@@ -1,27 +1,10 @@
 /* Design R2 3.10 «Configuración › Papelera». */
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--k-space-4);
-  min-width: 0;
-  max-width: 900px;
-  padding: var(--k-space-6);
-  color: var(--k-text);
-  font: var(--k-text-base);
-}
-.page p {
-  margin: 0;
-}
-.top {
+/* The search first, then the kinds (design R5 A·01: under the header). */
+.toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: var(--k-space-3);
-}
-.title {
-  margin: 0;
-  font: var(--k-text-xl);
 }
 .search {
   width: min(320px, 100%);
@@ -137,9 +120,6 @@
 }
 
 @media (max-width: 640px) {
-  .page {
-    padding: var(--k-space-4);
-  }
   /* The kind on top, the text across, then the button. */
   .item {
     flex-wrap: wrap;
