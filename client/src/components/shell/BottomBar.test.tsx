@@ -46,7 +46,6 @@ describe("BottomBar", () => {
     fireEvent.click(screen.getByRole("button", { name: "Menú" }));
     const sheet = screen.getByRole("dialog", { name: "Menú" });
     expect(within(sheet).getAllByRole("link").map((a) => a.textContent)).toEqual([
-      "Localizar reparación",
       "Presupuestos",
       "Tarifas",
       "Clientes",
@@ -83,7 +82,7 @@ describe("BottomBar", () => {
     render(<BottomBar />);
     await act(async () => {});
     fireEvent.click(screen.getByRole("button", { name: "Menú" }));
-    expect(within(screen.getByRole("dialog")).getAllByRole("link")[1].textContent).toBe("Envíos");
+    expect(within(screen.getByRole("dialog")).getAllByRole("link")[0].textContent).toBe("Envíos");
     vi.unstubAllGlobals();
   });
 
