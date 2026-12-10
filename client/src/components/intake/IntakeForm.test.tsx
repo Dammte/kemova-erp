@@ -170,6 +170,11 @@ describe("IntakeForm", () => {
     expect(create().getAttribute("aria-disabled") === "true" || create().hasAttribute("disabled")).toBe(true);
     fireEvent.change(screen.getByLabelText("Día"), { target: { value: "12/12/2099" } });
     fireEvent.change(screen.getByLabelText("Nota de la cita"), { target: { value: "Deja el móvil por la tarde" } });
+    // Design R5 B·5.5: the summary and the line under «Crear orden» follow the choice.
+    const summary = screen.getByRole("complementary", { name: "Resumen" });
+    expect(within(summary).getByText("Estado").nextSibling?.textContent).toBe("Pendiente cliente · cita Sáb 12/12 · 17:30");
+    within(summary).getByText(/^Ctrl \+ Intro · entra en «Pendiente cliente» con cita Sáb 12\/12 · 17:30 · después se abre el resguardo$/);
+    screen.getByRole("button", { name: "Quitar cita" });
     await act(async () => {
       fireEvent.click(create());
     });

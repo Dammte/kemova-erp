@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  createNote,
   shortName,
+  startLine,
   splitName,
   EMPTY_CLIENT,
   stepOf,
@@ -369,5 +371,26 @@ describe("estado al crear y cita (Daniel, 2026-12-06)", () => {
     const half = { ...ready, start: "pendiente_cliente" as const, appointment: { date: "", time: "10:00", note: "" } };
     expect(missing(half).map((m) => m.field)).toEqual(["appointment-date"]);
     expect(stepOf("appointment-date")).toBe(2);
+  });
+});
+
+describe("start line and create note (design R5 B·5.5)", () => {
+  it("says where the order starts, with the appointment when there is one", () => {
+    expect(startLine({})).toBe("En progreso");
+    expect(startLine({ start: "pendiente_cliente", appointment: { date: "2099-12-12", time: "", note: "" } })).toBe(
+      "Pendiente cliente · cita Sáb 12/12 · todo el día",
+    );
+    // An appointment typed before switching to another status is not sent.
+    expect(startLine({ start: "en_progreso", appointment: { date: "2099-12-12", time: "10:30", note: "" } })).toBe(
+      "En progreso",
+    );
+  });
+
+  it("tells what comes after creating it", () => {
+    expect(createNote({}, true)).toBe("Ctrl + Intro · entra en «En progreso» · después se abre el resguardo");
+    expect(createNote({ start: "pendiente_piezas" }, true)).toBe(
+      "Ctrl + Intro · entra en «Pendiente piezas» · la orden abre con «Pedir pieza…» · después se abre el resguardo",
+    );
+    expect(createNote({ start: "pendiente_piezas" }, false)).not.toMatch(/Pedir pieza/);
   });
 });

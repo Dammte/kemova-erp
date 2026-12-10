@@ -36,13 +36,16 @@ import {
   EMPTY_DRAFT,
   FAULTS,
   PRIORITIES,
+  START_HELP,
   START_STATUSES,
   STEPS,
   blocksDone,
+  createNote,
   fromQuote,
   intakePayload,
   isKnown,
   missing,
+  startLine,
   newLine,
   orderTotal,
   shortName,
@@ -496,6 +499,10 @@ export function IntakeForm() {
               value={s.priority}
               onChange={(priority) => set({ priority })}
             />
+          </Block>
+
+          {/* Design R5 B·5.5: what the counter decides while talking to the client, in a block of its own. */}
+          <Block n={4} title="Siguiente paso" hidden={step !== 2}>
             {/* Daniel, 2026-12-06: the status it starts in; «En progreso» unless changed. */}
             <SegmentedControl
               label="Estado al crear"
@@ -504,15 +511,20 @@ export function IntakeForm() {
               value={s.start ?? "en_progreso"}
               onChange={(start) => set({ start })}
             />
+            <p className={styles.muted}>{START_HELP[s.start ?? "en_progreso"]}</p>
             {s.start === "pendiente_cliente" && (
               <AppointmentFields
                 value={s.appointment ?? EMPTY_APPOINTMENT}
                 onChange={(appointment) => set({ appointment })}
+                onClear={() => set({ appointment: EMPTY_APPOINTMENT })}
               />
+            )}
+            {s.start === "pendiente_piezas" && user?.role === "SUPER_ADMIN" && (
+              <p className={styles.muted}>Al crearla, la orden abre con «Pedir pieza…» como acción principal.</p>
             )}
           </Block>
 
-          <Block n={4} title="Servicios y precio" done={done.services} hidden={step !== 3}>
+          <Block n={5} title="Servicios y precio" done={done.services} hidden={step !== 3}>
             <ServicePicker
               value={s}
               suggested={suggestedServices(s.faults)}
@@ -589,6 +601,10 @@ export function IntakeForm() {
               <dt>Avería</dt>
               <dd>{summary.fault}</dd>
             </div>
+            <div>
+              <dt>Estado</dt>
+              <dd>{startLine(s)}</dd>
+            </div>
           </dl>
           <dl className={styles.summaryMoney}>
             <div>
@@ -640,7 +656,7 @@ export function IntakeForm() {
             </Button>
           </div>
           <p className={`${styles.muted} ${styles.summaryNote}`}>
-            Ctrl + Enter · entra en «En progreso» y se abre con «Imprimir resguardo».
+            {createNote(s, user?.role === "SUPER_ADMIN")}
           </p>
         </aside>
       </div>

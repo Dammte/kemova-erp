@@ -1,5 +1,6 @@
 import { documentProblem } from "@/components/clients/clients";
 import type { Method } from "@/components/orders/ChargeForm";
+import { appointmentLabel } from "@/components/orders/orderDetail";
 
 /** A client as GET /api/clients/search returns it. */
 export interface FoundClient {
@@ -150,6 +151,35 @@ export const START_STATUSES: [StartStatus, string][] = [
   ["pendiente_cliente", "Pendiente cliente"],
   ["pendiente_piezas", "Pendiente piezas"],
 ];
+
+/** Design R5 B·5.5: what each start means, under the choice. */
+export const START_HELP: Record<StartStatus, string> = {
+  en_progreso: "Entra a reparar ya.",
+  pendiente_cliente: "Esperando su respuesta o que venga.",
+  pendiente_piezas: "No se puede empezar hasta que llegue la pieza.",
+};
+
+const startName = (start: StartStatus) => START_STATUSES.find(([v]) => v === start)![1];
+
+/** «Pendiente cliente · cita Sáb 12/12 · 17:30»: the summary's «Estado». */
+export function startLine(s: Pick<IntakeState, "start" | "appointment">): string {
+  const start = s.start ?? "en_progreso";
+  const at = start === "pendiente_cliente" && s.appointment ? appointmentIso(s.appointment) : null;
+  return at ? `${startName(start)} · cita ${appointmentLabel(at)}` : startName(start);
+}
+
+/** The line under «Crear orden»: where it starts and what comes after. */
+export function createNote(s: Pick<IntakeState, "start" | "appointment">, ordersParts: boolean): string {
+  const start = s.start ?? "en_progreso";
+  const at = start === "pendiente_cliente" && s.appointment ? appointmentIso(s.appointment) : null;
+  return [
+    `Ctrl + Intro · entra en «${startName(start)}»${at ? ` con cita ${appointmentLabel(at)}` : ""}`,
+    start === "pendiente_piezas" && ordersParts ? "la orden abre con «Pedir pieza…»" : null,
+    "después se abre el resguardo",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
 
 /** As typed: «2026-12-12», «10:30» (or empty: all day) and a short note. */
 export interface AppointmentDraft {
