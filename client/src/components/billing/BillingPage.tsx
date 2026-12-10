@@ -267,7 +267,7 @@ function Report({
             </div>
             <div>
               <dt>Comisión de la tienda</dt>
-              <dd>− {formatEur(r.commission)}</dd>
+              <dd>−{formatEur(r.commission)}</dd>
             </div>
             <div className={styles.strong}>
               <dt>A facturar (IVA incluido)</dt>

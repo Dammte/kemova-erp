@@ -43,7 +43,7 @@ export interface BreakdownLine {
 
 /** Design for Daniel (2026-12-05): tapping a rate shows what its price is made of. */
 export function breakdownLines(b: RateBreakdown): BreakdownLine[] {
-  const minus = (n: number) => `− ${formatEur(n)}`;
+  const minus = (n: number) => `−${formatEur(n)}`;
   const lines: BreakdownLine[] = [
     { label: "Precio al cliente (con IVA)", amount: formatEur(b.price), kind: "total" },
     { label: "IVA 21 %", amount: minus(b.vat), kind: "minus" },
