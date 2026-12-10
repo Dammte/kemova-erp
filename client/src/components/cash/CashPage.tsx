@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
-import { Button, MoneyInput, Switch, TextField } from "@/components/ui";
+import { Button, KpiGrid, KpiTile, MoneyInput, Switch, TextField } from "@/components/ui";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import { formatEur } from "@/lib/format";
 import {
@@ -207,22 +207,17 @@ export function CashPage() {
                 : `Cerrado automáticamente a las ${data.store.closesAt} · ${data.count ? "con recuento" : "sin recuento"}`}
           </p>
 
-          <section className={styles.tiles} aria-label="Cobrado por forma de pago">
+          <KpiGrid label="Cobrado por forma de pago">
             {METHODS.map((m) => (
-              <div key={m} className={styles.tile}>
-                <p className={styles.muted}>{METHOD_LABEL[m]}</p>
-                <p className={styles.amount}>{formatEur(data.byMethod[m].amount)}</p>
-                <p className={styles.muted}>
-                  {data.byMethod[m].count} {data.byMethod[m].count === 1 ? "movimiento" : "movimientos"}
-                </p>
-              </div>
+              <KpiTile
+                key={m}
+                label={METHOD_LABEL[m]}
+                value={formatEur(data.byMethod[m].amount)}
+                sub={`${data.byMethod[m].count} ${data.byMethod[m].count === 1 ? "movimiento" : "movimientos"}`}
+              />
             ))}
-            <div className={`${styles.tile} ${styles.total}`}>
-              <p className={styles.muted}>Total cobrado</p>
-              <p className={styles.amount}>{formatEur(data.total)}</p>
-              <p className={styles.muted}>neto de devoluciones</p>
-            </div>
-          </section>
+            <KpiTile label="Total cobrado" value={formatEur(data.total)} sub="neto de devoluciones" tone="strong" />
+          </KpiGrid>
 
           <div className={styles.columns}>
             <section className={styles.card} aria-label="Movimientos">

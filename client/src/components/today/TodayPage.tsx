@@ -6,7 +6,7 @@ import { CheckCircle2, Phone } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { BackupReminder } from "@/components/backup/BackupReminder";
 import { PickupReminders } from "@/components/notices/PickupReminders";
-import { Button, Select } from "@/components/ui";
+import { Button, KpiGrid, KpiTile, Select } from "@/components/ui";
 import { API_URL, apiFetch } from "@/lib/api";
 import { formatEur } from "@/lib/format";
 import { ago, appointmentWhen, expiresIn, longDate, sentOn, versusLastWeek, type TodaySummary } from "./today";
@@ -87,44 +87,44 @@ export function TodayPage() {
 
       {data && c && (
         <>
-          <section className={styles.stats} aria-label="Cifras de hoy">
-            <Stat
+          <KpiGrid label="Cifras de hoy">
+            <KpiTile
               label="Recibidas hoy"
               value={c.received}
-              hint={versusLastWeek(c.received, c.receivedLastWeek, data.date)}
+              sub={versusLastWeek(c.received, c.receivedLastWeek, data.date)}
               href="/ordenes?tab=all"
             />
-            <Stat
+            <KpiTile
               label="En progreso"
               href="/ordenes?tab=en_progreso"
               value={c.inProgress}
-              hint={c.inProgressUrgent ? `${c.inProgressUrgent} con prioridad alta o urgente` : "Ninguna urgente"}
+              sub={c.inProgressUrgent ? `${c.inProgressUrgent} con prioridad alta o urgente` : "Ninguna urgente"}
             />
-            <Stat
+            <KpiTile
               label="Pendientes de piezas"
               href="/ordenes?tab=pendiente_piezas"
               value={c.waitingParts}
-              hint={c.waitingPartsLate ? `${c.waitingPartsLate} con más de 7 días` : "Ninguna retrasada"}
+              sub={c.waitingPartsLate ? `${c.waitingPartsLate} con más de 7 días` : "Ninguna retrasada"}
               alert={c.waitingPartsLate > 0}
             />
-            <Stat
+            <KpiTile
               label="Listas para recoger"
               href="/ordenes?tab=finalizado"
               value={c.ready}
-              hint={c.readyNotNotified ? `${c.readyNotNotified} sin aviso enviado` : "Todas avisadas"}
+              sub={c.readyNotNotified ? `${c.readyNotNotified} sin aviso enviado` : "Todas avisadas"}
               alert={c.readyNotNotified > 0}
             />
             {/* Design R3: the day's takings are for the partner; a store sees what it is owed. */}
             {isPartner && (
-              <Stat label="Cobrado hoy" value={formatEur(c.collectedToday)} hint="Cobros menos devoluciones" href="/dinero" />
+              <KpiTile label="Cobrado hoy" value={formatEur(c.collectedToday)} sub="Cobros menos devoluciones" href="/dinero" />
             )}
-            <Stat
+            <KpiTile
               label="Pendiente de cobro"
               value={formatEur(c.pendingBalance)}
-              hint="En órdenes abiertas y entregadas"
+              sub="En órdenes abiertas y entregadas"
               href="/ordenes?vista=debt"
             />
-          </section>
+          </KpiGrid>
 
           {isPartner && <BackupReminder />}
 
@@ -289,29 +289,6 @@ export function TodayPage() {
         </>
       )}
     </div>
-  );
-}
-
-/** A figure of the day; the whole tile opens the list behind it. */
-function Stat({
-  label,
-  value,
-  hint,
-  alert,
-  href,
-}: {
-  label: string;
-  value: ReactNode;
-  hint: string;
-  alert?: boolean;
-  href: string;
-}) {
-  return (
-    <Link href={href} className={styles.stat}>
-      <span className={styles.statLabel}>{label}</span>
-      <span className={styles.statValue}>{value}</span>
-      <span className={alert ? styles.late : styles.muted}>{hint}</span>
-    </Link>
   );
 }
 
