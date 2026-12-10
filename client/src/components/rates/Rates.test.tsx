@@ -161,13 +161,13 @@ describe("RatesPage", () => {
 
   it("is one section with the list of services: «Matriz» and «Lista», only for partners", async () => {
     await show();
-    const views = screen.getByRole("navigation", { name: "Vista de tarifas" });
+    const views = screen.getByRole("group", { name: "Vista de tarifas" });
     expect(within(views).getByRole("link", { name: "Matriz" }).getAttribute("aria-current")).toBe("page");
     expect(within(views).getByRole("link", { name: "Lista" }).getAttribute("href")).toBe("/tarifas?vista=lista");
     cleanup();
     role = "STORE_ADMIN";
     await show();
-    expect(screen.queryByRole("navigation", { name: "Vista de tarifas" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Vista de tarifas" })).toBeNull();
   });
 
   it("filters the models by name or brand and the repairs by their name, without accents", async () => {
