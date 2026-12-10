@@ -380,6 +380,10 @@
   color: var(--k-danger);
   font: var(--k-text-sm);
 }
+.stockShort {
+  color: var(--k-warning);
+  font: var(--k-text-sm);
+}
 .srOnly {
   position: absolute;
   width: 1px;

@@ -24,7 +24,6 @@ const decimal = {
 };
 
 @Entity('inventory')
-@Check('CHK_inventory_stock_nonnegative', `"stock" IS NULL OR "stock" >= 0`)
 @Check(
   'CHK_inventory_supplier_cost_status',
   `"supplierCostStatus" IS NULL OR "supplierCostStatus" IN (${SUPPLIER_COST_STATUSES.map((s) => `'${s}'`).join(', ')})`,

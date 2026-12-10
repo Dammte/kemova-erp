@@ -5,7 +5,7 @@ import styles from "./Inventory.module.css";
 export function StockBadge({ part }: { part: { stock: number; minimalStock: number; status: StockStatus } }) {
   return (
     <span className={`${styles.badge} ${styles[part.status]}`}>
-      <strong>{part.stock}</strong>
+      <strong>{part.stock < 0 ? `−${-part.stock}` : part.stock}</strong>
       <span className={styles.bar} aria-hidden>
         <span style={{ width: `${stockFill(part.stock, part.minimalStock)}%` }} />
       </span>

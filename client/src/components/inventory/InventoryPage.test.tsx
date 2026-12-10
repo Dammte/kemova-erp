@@ -90,7 +90,10 @@ describe("inventory helpers", () => {
     expect(stockLabel({ status: "out", minimalStock: 2 })).toBe("Sin stock");
     expect(stockLabel({ status: "low", minimalStock: 3 })).toBe("Bajo · mín. 3");
     expect(stockLabel({ status: "ok", minimalStock: 3 })).toBe("En stock");
-    expect([stockFill(2, 3), stockFill(9, 3), stockFill(1, 0), stockFill(0, 0)]).toEqual([33, 100, 100, 0]);
+    expect(stockLabel({ status: "out", minimalStock: 0, stock: -2 })).toBe("Faltan 2 · por comprar");
+    expect([stockFill(2, 3), stockFill(9, 3), stockFill(1, 0), stockFill(0, 0), stockFill(-2, 3)]).toEqual([
+      33, 100, 100, 0, 0,
+    ]);
     expect(margin("59.00", "18.50")).toBe("69 %");
     expect(margin(null, "0.90")).toBe("—");
     expect(margin("149.00", null)).toBe("—");

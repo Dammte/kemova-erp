@@ -657,15 +657,18 @@ describe("OrderPanel parts used", () => {
     expect(patches()[0][1]).toMatchObject({ status: "finalizado", parts: [{ inventoryId: "i1", quantity: 2 }] });
   });
 
-  it("will not finish with a part out of stock", async () => {
+  it("warns about a part out of stock and still finishes (stock goes negative)", async () => {
     role = "SUPER_ADMIN";
     await startFinish();
     fireEvent.change(screen.getByLabelText("Buscar pieza del inventario"), { target: { value: "BAT" } });
     fireEvent.click(screen.getByRole("option", { name: /Batería Galaxy A54/ }));
-    screen.getByText(/Sin stock: quedan 0/);
-    expect(screen.getByRole("button", { name: "Corrige las piezas sin stock" }).getAttribute("aria-disabled")).toBe("true");
-    fireEvent.click(screen.getByRole("button", { name: "Quitar Batería Galaxy A54" }));
-    expect(screen.getByRole("button", { name: "Finalizar orden" }).getAttribute("aria-disabled")).toBeNull();
+    screen.getByText(/sin stock · quedará en −1/);
+    screen.getByText(/el stock quedará en negativo en Inventario/);
+    const finish = screen.getByRole("button", { name: "Finalizar orden" });
+    expect(finish.getAttribute("aria-disabled")).toBeNull();
+    fireEvent.click(finish);
+    await act(async () => {});
+    expect(patches()[0][1]).toMatchObject({ status: "finalizado", parts: [{ inventoryId: "i2", quantity: 1 }] });
   });
 });
 
