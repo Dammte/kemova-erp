@@ -9,6 +9,7 @@ import {
   PageHeader,
   PageTabs,
   SegmentedControl,
+  Steps,
   TextField,
 } from "@/components/ui";
 import num from "@/components/ui/Numeric.module.css";
@@ -231,33 +232,17 @@ const STEPS = [
 ] as const;
 
 /** En revisión → Listo para Odoo → Registrado, with the day each was reached. */
-function Steps({ report: r }: { report: InvoiceReport }) {
-  const at = STEPS.findIndex((s) => s.status === r.status);
+function ReportSteps({ report: r }: { report: InvoiceReport }) {
   const when = [null, r.readyAt, r.registeredAt];
   return (
-    <ol className={styles.steps} aria-label="Pasos de la factura">
-      {STEPS.map((s, i) => {
-        const done = i < at || (i === at && s.status === "registered");
-        return (
-          <li
-            key={s.status}
-            className={styles.step}
-            data-state={done ? "done" : i === at ? "current" : "todo"}
-            aria-current={i === at ? "step" : undefined}
-          >
-            <span className={styles.stepMark} aria-hidden>
-              {done ? "✓" : i + 1}
-            </span>
-            <span>
-              {s.label}
-              {when[i] && (
-                <span className={styles.stepWhen}>{day(when[i])}</span>
-              )}
-            </span>
-          </li>
-        );
-      })}
-    </ol>
+    <Steps
+      label="Pasos de la factura"
+      current={STEPS.findIndex((s) => s.status === r.status)}
+      steps={STEPS.map((s, i) => ({
+        label: s.label,
+        when: when[i] && day(when[i]),
+      }))}
+    />
   );
 }
 
@@ -333,7 +318,7 @@ function Report({
         </h2>
         <DocChip tone={STATUS_TONE[status]}>{STATUS_LABEL[status]}</DocChip>
       </div>
-      {r.status && <Steps report={r} />}
+      {r.status && <ReportSteps report={r} />}
 
       {r.lines.length === 0 ? (
         <p className={styles.muted}>
