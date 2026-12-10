@@ -43,7 +43,12 @@ describe("Localiza mi reparación", () => {
     expect(result.textContent).toContain("MP-0142 · Apple iPhone 13");
     expect(result.textContent).toContain("Lista para recoger");
     expect(result.textContent).toContain("01/12/2026");
-    expect(screen.getByRole("link", { name: "947 00 00 00" }).getAttribute("href")).toBe("tel:947000000");
+    expect(screen.getByRole("link", { name: /^Llamar a .* · 947 00 00 00$/ }).getAttribute("href")).toBe("tel:947000000");
+    // The form steps aside; «Otra reparación» brings it back empty.
+    expect(screen.queryByLabelText("Teléfono")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Otra reparación" }));
+    expect((screen.getByLabelText("Teléfono") as HTMLInputElement).value).toBe("");
+    expect(screen.queryByRole("status")).toBeNull();
   });
 
   it("says plainly when nothing matches", async () => {

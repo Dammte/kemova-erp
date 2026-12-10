@@ -53,7 +53,7 @@ export function TrackRepair() {
         body: JSON.stringify({ code: code.trim(), phone: phone.trim() }),
       });
       if (res.status === 429) {
-        setError("Demasiados intentos. Espera unos minutos y vuelve a probar.");
+        setError("Demasiados intentos. Prueba más tarde o llama a tu tienda.");
         return;
       }
       if (!res.ok) {
@@ -71,48 +71,48 @@ export function TrackRepair() {
   };
 
   return (
-    <AuthLayout
-      title="Localiza mi reparación"
-      lead="Escribe el código de tu resguardo y el teléfono que dejaste en la tienda."
-    >
-      <form onSubmit={submit} className={authStyles.form} noValidate>
-        {error && (
-          <p role="alert" className={authStyles.alert}>
-            {error}
-          </p>
-        )}
-        <TextField
-          label="Código de la reparación"
-          placeholder="MP-0142"
-          autoComplete="off"
-          autoCapitalize="characters"
-          autoFocus
-          maxLength={20}
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-        />
-        <TextField
-          label="Teléfono"
-          placeholder="611 22 33 44"
-          type="tel"
-          inputMode="tel"
-          autoComplete="tel"
-          maxLength={25}
-          value={phone}
-          onChange={(e) => setPhone(e.target.value.replace(/[^\d\s+().-]/g, ""))}
-        />
-        <Button
-          type="submit"
-          variant="primary"
-          size="lg"
-          className={authStyles.submit}
-          loading={loading}
-          loadingText="Buscando…"
-          disabledReason={ready ? undefined : "Escribe el código y el teléfono completo."}
-        >
-          Ver estado
-        </Button>
-      </form>
+    <AuthLayout title="Localiza tu reparación" lead="Los datos están en tu resguardo.">
+      {!found && (
+        <form onSubmit={submit} className={authStyles.form} noValidate>
+          {error && (
+            <p role="alert" className={authStyles.alert}>
+              {error}
+            </p>
+          )}
+          <TextField
+            label="Código de la reparación"
+            placeholder="MP-0142"
+            autoComplete="off"
+            autoCapitalize="characters"
+            autoFocus
+            maxLength={20}
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+          />
+          <TextField
+            label="Teléfono"
+            hint="El que diste al dejar el equipo. Con o sin espacios y +34."
+            placeholder="611 22 33 44"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            maxLength={25}
+            value={phone}
+            onChange={(e) => setPhone(e.target.value.replace(/[^\d\s+().-]/g, ""))}
+          />
+          <Button
+            type="submit"
+            variant="primary"
+            size="lg"
+            className={authStyles.submit}
+            loading={loading}
+            loadingText="Buscando…"
+            disabledReason={ready ? undefined : "Escribe el código y el teléfono completo."}
+          >
+            Ver estado
+          </Button>
+        </form>
+      )}
 
       {found && (
         <section className={styles.result} aria-label={`Reparación ${found.code}`} role="status">
@@ -120,11 +120,12 @@ export function TrackRepair() {
             {found.code}
             {found.device ? ` · ${found.device}` : ""}
           </p>
+          <p className={styles.kicker}>Estado</p>
           <p className={styles.label}>{found.label}</p>
           <p className={styles.detail}>{found.detail}</p>
           <dl className={styles.facts}>
             <div>
-              <dt>Entregado en tienda</dt>
+              <dt>Entrada</dt>
               <dd>{day(found.receivedAt)}</dd>
             </div>
             {found.deliveredAt && (
@@ -137,15 +138,27 @@ export function TrackRepair() {
               <dt>Tienda</dt>
               <dd>
                 {found.store.name}
-                {found.store.phone && (
-                  <>
-                    {" · "}
-                    <a href={`tel:${found.store.phone.replace(/\s/g, "")}`}>{found.store.phone}</a>
-                  </>
-                )}
+                {found.store.address && ` · ${found.store.address}`}
               </dd>
             </div>
           </dl>
+          <div className={styles.actions}>
+            {found.store.phone && (
+              <a className={styles.call} href={`tel:${found.store.phone.replace(/\s/g, "")}`}>
+                Llamar a {found.store.name} · {found.store.phone}
+              </a>
+            )}
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setFound(null);
+                setCode("");
+                setPhone("");
+              }}
+            >
+              Otra reparación
+            </Button>
+          </div>
         </section>
       )}
 

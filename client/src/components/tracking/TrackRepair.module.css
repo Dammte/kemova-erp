@@ -16,6 +16,14 @@
   color: var(--k-text-muted);
   font: var(--k-text-sm);
 }
+.kicker {
+  margin-top: var(--k-space-2) !important;
+  color: var(--k-text-muted);
+  font: var(--k-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
 .label {
   font: 600 20px/28px var(--k-font-sans);
 }
@@ -38,4 +46,26 @@
 }
 .facts dd {
   margin: 0;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+  margin-top: var(--k-space-2);
+}
+.call {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--k-control-h);
+  padding: 0 var(--k-space-4);
+  border-radius: var(--k-radius-md);
+  background: var(--k-accent);
+  color: var(--k-surface);
+  font-weight: 600;
+  text-decoration: none;
+}
+.call:focus-visible {
+  outline: none;
+  box-shadow: var(--k-focus-ring);
 }
