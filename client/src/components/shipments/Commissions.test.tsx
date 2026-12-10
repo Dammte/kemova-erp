@@ -168,7 +168,7 @@ describe("Comisiones", () => {
     await show();
     expect(calls()).toContain("/api/stores/s2/commissions?month=2026-10");
     const region = screen.getByRole("region", { name: "Comisiones" });
-    expect(within(region).getByLabelText("Tienda")).toBeTruthy();
+    within(region).getByRole("combobox", { name: "Tienda" });
     within(region).getByText("octubre de 2026");
     const totals = within(region)
       .getAllByRole("definition")
@@ -203,9 +203,8 @@ describe("Comisiones", () => {
 
   it("changes store and month in the address", async () => {
     await show();
-    fireEvent.change(screen.getByLabelText("Tienda"), {
-      target: { value: "s3" },
-    });
+    fireEvent.click(screen.getByRole("combobox", { name: "Tienda" }));
+    fireEvent.click(screen.getAllByRole("option")[1]);
     expect(replace).toHaveBeenCalledWith(
       "/envios?vista=comisiones&tienda=s3&mes=2026-10",
       {
@@ -288,9 +287,7 @@ describe("Liquidación", () => {
       "Quedan 29,65 € pendientes: se suman a la próxima liquidación.",
       { normalizer: (t) => t.replace(/\s/g, " ") },
     );
-    fireEvent.change(within(form).getByLabelText("Forma de pago"), {
-      target: { value: "cash" },
-    });
+    fireEvent.click(within(form).getByRole("radio", { name: "Efectivo" }));
     fireEvent.change(within(form).getByLabelText("Nota · opcional"), {
       target: { value: " En mano " },
     });

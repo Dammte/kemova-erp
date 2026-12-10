@@ -106,7 +106,11 @@ function ShipmentList() {
       <section className={styles.listPane} aria-label="Envíos">
         <div className={styles.top}>
           <h1 className={styles.title}>Envíos</h1>
-          <Button size="sm" onClick={() => go({ envio: NEW })}>
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => go({ envio: NEW })}
+          >
             {user?.role === "SUPER_ADMIN"
               ? "+ Envío a tienda"
               : "+ Nuevo envío"}

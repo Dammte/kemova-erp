@@ -1,7 +1,13 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Button, MoneyInput, TextField } from "@/components/ui";
+import {
+  Button,
+  DatePicker,
+  MoneyInput,
+  SegmentedControl,
+  TextField,
+} from "@/components/ui";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import { formatEur } from "@/lib/format";
 import { currentMonth, monthLabel } from "./Commissions";
@@ -255,28 +261,22 @@ export function Settlement({
           autoFocus
           onFocus={(e) => e.target.select()}
         />
-        <TextField
+        <DatePicker
           label="Fecha"
-          type="date"
           value={receivedOn}
           max={today()}
-          onChange={(e) => setReceivedOn(e.target.value)}
+          onChange={setReceivedOn}
         />
-        <label className={styles.field}>
-          <span>Forma de pago</span>
-          <select
-            className={styles.select}
-            value={method}
-            onChange={(e) => setMethod(e.target.value as SettlementMethod)}
-          >
-            {SETTLEMENT_METHODS.map(([m, label]) => (
-              <option key={m} value={m}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
       </div>
+      <SegmentedControl
+        label="Forma de pago"
+        options={SETTLEMENT_METHODS.map(([value, label]) => ({
+          value,
+          label,
+        }))}
+        value={method}
+        onChange={setMethod}
+      />
       <TextField
         label="Nota · opcional"
         value={note}

@@ -102,9 +102,10 @@ describe("NewShipment", () => {
     await act(async () => {});
     screen.getByText("1 de 2 equipos marcados");
     expect(
-      (screen.getByRole("checkbox", { name: /VC-0037/ }) as HTMLInputElement)
-        .checked,
-    ).toBe(true);
+      screen
+        .getByRole("checkbox", { name: /VC-0037/ })
+        .getAttribute("aria-checked"),
+    ).toBe("true");
     screen.getByText(
       "Una de las órdenes elegidas no puede ir en este envío: es de otra tienda, ya viaja o está cerrada.",
     );
@@ -121,21 +122,29 @@ describe("NewShipment", () => {
     screen.getByText("2 de 2 equipos marcados");
     fireEvent.click(all);
     screen.getByText("0 de 2 equipos marcados");
+    // One ticked: «Marcar todos» shows it is half done. A click on the row ticks too.
+    fireEvent.click(screen.getByText("VC-0036"));
+    screen.getByText("1 de 2 equipos marcados");
+    expect(all.getAttribute("aria-checked")).toBe("mixed");
   });
 
   it("the partners choose an active partner store and see its devices at the workshop", async () => {
     await show(true);
     screen.getByRole("heading", { name: "Envío a tienda" });
-    const select = screen.getByLabelText("Tienda a la que vuelve");
-    expect(
-      within(select)
-        .getAllByRole("option")
-        .map((o) => o.textContent),
-    ).toEqual(["Elige la tienda…", "Villarcayo", "Espinosa"]);
+    const select = screen.getByRole("combobox", {
+      name: "Tienda a la que vuelve",
+    });
+    expect(select.textContent).toContain("Elige la tienda…");
+    fireEvent.click(select);
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
+      "Villarcayo",
+      "Espinosa",
+    ]);
     expect(calls().some((u) => u.includes("candidates"))).toBe(false);
 
-    fireEvent.change(select, { target: { value: "s2" } });
-    await act(async () => {});
+    await act(async () => {
+      fireEvent.click(screen.getByRole("option", { name: "Villarcayo" }));
+    });
     expect(calls()).toContain("/api/shipments/candidates?toStoreId=s2");
     fireEvent.click(screen.getByRole("checkbox", { name: /VC-0037/ }));
     fireEvent.click(create());
@@ -180,9 +189,10 @@ describe("NewShipment", () => {
     await act(async () => {});
     screen.getByText("No se pueden enviar: VC-0036 (Enviado al taller)");
     expect(
-      (screen.getByRole("checkbox", { name: /VC-0036/ }) as HTMLInputElement)
-        .checked,
-    ).toBe(true);
+      screen
+        .getByRole("checkbox", { name: /VC-0036/ })
+        .getAttribute("aria-checked"),
+    ).toBe("true");
     expect(onCreated).not.toHaveBeenCalled();
   });
 });

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { Button, TextField } from "@/components/ui";
+import { Button, Checkbox, Select, TextField } from "@/components/ui";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import type { Shipment, ShipmentCandidate } from "./shipments";
 import styles from "./Shipments.module.css";
@@ -110,6 +110,8 @@ export function NewShipment({
     candidates !== null &&
     candidates.length > 0 &&
     picked.size === candidates.length;
+  const toggleAll = () =>
+    setPicked(all ? new Set() : new Set(candidates?.map((c) => c.orderId)));
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -166,21 +168,14 @@ export function NewShipment({
 
       <form onSubmit={submit} className={styles.newForm}>
         {partner && (
-          <label className={styles.field}>
-            <span>Tienda a la que vuelve</span>
-            <select
-              value={toStoreId}
-              onChange={(e) => setToStoreId(e.target.value)}
-              className={styles.select}
-            >
-              <option value="">Elige la tienda…</option>
-              {stores.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <Select
+            label="Tienda a la que vuelve"
+            placeholder="Elige la tienda…"
+            className={styles.storePick}
+            options={stores.map((s) => ({ value: s.id, label: s.name }))}
+            value={toStoreId || null}
+            onChange={setToStoreId}
+          />
         )}
 
         {left > 0 && (
@@ -209,22 +204,24 @@ export function NewShipment({
             <legend className={styles.sub}>
               {picked.size} de {candidates.length} equipos marcados
             </legend>
-            <label className={styles.pickAll}>
-              <input
-                type="checkbox"
-                checked={all}
-                onChange={() =>
-                  setPicked(
-                    all ? new Set() : new Set(candidates.map((c) => c.orderId)),
-                  )
-                }
+            <div className={styles.pickAll} onClick={toggleAll}>
+              <Checkbox
+                label="Marcar todos"
+                checked={all ? true : picked.size > 0 ? "mixed" : false}
+                onChange={toggleAll}
               />
-              Marcar todos
-            </label>
+              <span aria-hidden>Marcar todos</span>
+            </div>
             {candidates.map((c) => (
-              <label key={c.orderId} className={styles.pick}>
-                <input
-                  type="checkbox"
+              // The whole row ticks; the checkbox is what keyboards and screen readers use.
+              <div
+                key={c.orderId}
+                className={styles.pick}
+                data-picked={picked.has(c.orderId) || undefined}
+                onClick={() => toggle(c.orderId)}
+              >
+                <Checkbox
+                  label={`${c.orderCode} · ${c.clientName || "sin cliente"}`}
                   checked={picked.has(c.orderId)}
                   onChange={() => toggle(c.orderId)}
                 />
@@ -234,7 +231,7 @@ export function NewShipment({
                   {c.device ?? "—"}
                   {c.accessories ? ` · ${c.accessories}` : ""}
                 </span>
-              </label>
+              </div>
             ))}
           </fieldset>
         )}
