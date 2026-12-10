@@ -106,7 +106,10 @@ function Trash() {
 
   return (
     <PageLayout label="Papelera">
-      <PageHeader title="Papelera" />
+      <PageHeader
+        title="Papelera"
+        meta={data && !filtered ? `${data.total} ${data.total === 1 ? "elemento" : "elementos"}` : undefined}
+      />
       <div className={styles.toolbar}>
         <input
           type="search"
@@ -166,7 +169,7 @@ function Trash() {
           <p>
             {filtered
               ? "No hay nada eliminado que coincida."
-              : "La papelera está vacía."}
+              : "La papelera está vacía. Las órdenes, clientes y repuestos eliminados aparecen aquí y se pueden restaurar."}
           </p>
         </div>
       ) : (

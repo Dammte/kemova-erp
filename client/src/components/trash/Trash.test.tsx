@@ -76,6 +76,7 @@ describe("TrashPage", () => {
   it("lists what was deleted, when and by whom", async () => {
     await show();
     expect(lists()).toEqual(["/api/trash"]);
+    screen.getByText("2 elementos");
     const items = screen.getAllByRole("listitem");
     within(items[0]).getByText("VC-0022");
     within(items[0]).getByText("Eliminado el 30/10/2026 por Ana Rojo");
@@ -122,7 +123,10 @@ describe("TrashPage", () => {
   it("an empty bin says so", async () => {
     fetchMock.mockImplementation(async () => json({ items: [], total: 0 }));
     await show();
-    screen.getByText("La papelera está vacía.");
+    screen.getByText(
+      "La papelera está vacía. Las órdenes, clientes y repuestos eliminados aparecen aquí y se pueden restaurar.",
+    );
+    screen.getByText("0 elementos");
   });
 
   it("a store is told the section belongs to the partners", async () => {
