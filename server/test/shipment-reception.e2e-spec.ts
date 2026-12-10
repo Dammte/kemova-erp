@@ -140,6 +140,14 @@ describe('Receiving shipments with the scanner', () => {
     const out = await ship([order.id]);
     await scan(out.id, order.code);
     await send(sa, `/api/shipments/${out.id}/close`);
+    // The workshop finishes it before sending it back.
+    expect(
+      (
+        await patch(sa, `/api/service-orders/${order.id}`, {
+          status: 'finalizado',
+        })
+      ).status,
+    ).toBe(200);
 
     const early = await patch(vc, `/api/service-orders/${order.id}`, {
       status: 'entregado',
@@ -164,6 +172,17 @@ describe('Receiving shipments with the scanner', () => {
 
   it('a device still at the store can be handed back without travelling', async () => {
     const order = await newOrder();
+    // Daniel, 2026-12-10: the store delivers what the workshop finished.
+    const early = await patch(vc, `/api/service-orders/${order.id}`, {
+      status: 'entregado',
+    });
+    expect(early.status).toBe(403);
+    expect(early.body.message).toBe(
+      'Se entrega cuando el taller la ha finalizado',
+    );
+    await patch(sa, `/api/service-orders/${order.id}`, {
+      status: 'finalizado',
+    });
     const res = await patch(vc, `/api/service-orders/${order.id}`, {
       status: 'entregado',
     });

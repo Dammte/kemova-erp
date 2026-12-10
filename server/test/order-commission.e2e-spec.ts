@@ -43,6 +43,10 @@ describe("An order's own commission", () => {
       })
     ).body.id as string;
   const deliver = async (id: string) => {
+    // The workshop finishes it; then the store delivers it.
+    await send('patch', sa, `/api/service-orders/${id}`, {
+      status: 'finalizado',
+    });
     const res = await send('patch', vc, `/api/service-orders/${id}`, {
       status: 'entregado',
     });

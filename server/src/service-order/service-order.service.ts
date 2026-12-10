@@ -68,6 +68,7 @@ import { OrderCommissionDto } from './dto/order-commission.dto';
 import { derivePayment } from './payment-status';
 import {
   bulkProblem,
+  storeStatusProblem,
   finishProblem,
   transitionProblem,
 } from './status-transitions';
@@ -891,6 +892,11 @@ export class ServiceOrderService {
     updateServiceOrderDto: UpdateServiceOrderDto,
     actor: AuthUser,
     lines?: { description: string; unitPrice: number }[],
+    /**
+     * A status chosen on a screen, not one a quote or the system sets: a
+     * partner store only sets its own (storeStatusProblem).
+     */
+    byHand = false,
   ): Promise<ServiceOrder> {
     const actorUserId = actor.id;
     const {
@@ -1041,6 +1047,12 @@ export class ServiceOrderService {
     if (updateData.status) {
       const problem = transitionProblem(previousStatus, updateData.status);
       if (problem) throw new BadRequestException(problem);
+      if (byHand && actor.role !== UserRole.SUPER_ADMIN) {
+        const notOwn = storeStatusProblem(previousStatus, updateData.status);
+        if (notOwn && !(await this.isMainStore(serviceOrder.storeId))) {
+          throw new ForbiddenException(notOwn);
+        }
+      }
       const finishing =
         updateData.status === ServiceStatus.FINALIZADO &&
         previousStatus !== ServiceStatus.FINALIZADO;
@@ -1317,6 +1329,13 @@ export class ServiceOrderService {
     return this.commission(id, actor);
   }
 
+  /** Whether the store is the workshop's own, whose staff set every status. */
+  private async isMainStore(storeId: string): Promise<boolean> {
+    return this.dataSource
+      .getRepository(Store)
+      .exists({ where: { id: storeId, isMain: true } });
+  }
+
   /** Why a delivered order's commission can no longer change, or null. */
   private async commissionLocked(order: ServiceOrder): Promise<string | null> {
     if (order.status !== ServiceStatus.ENTREGADO || !order.deliveredAt) {
@@ -1428,7 +1447,7 @@ export class ServiceOrderService {
           result.failed.push({ id, code, reason: problem });
           continue;
         }
-        await this.update(id, { status: dto.status }, actor);
+        await this.update(id, { status: dto.status }, actor, undefined, true);
         result.changed.push({ id, code });
       } catch (e) {
         result.failed.push({

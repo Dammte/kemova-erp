@@ -157,6 +157,55 @@ describe('What only the administrator may do', () => {
     }
   });
 
+  it('a partner store only sets En progreso, Cancelado and Entregado (Daniel, 2026-12-10)', async () => {
+    const clientId = (
+      await send('post', vc, '/api/clients', { firstName: 'Nora' })
+    ).body.id;
+    const id = (
+      await send('post', vc, '/api/service-orders', {
+        clientId,
+        totalPrice: 50,
+      })
+    ).body.id as string;
+    const status = (cookie: string, to: string) =>
+      send('patch', cookie, `/api/service-orders/${id}`, { status: to });
+
+    for (const to of ['pendiente_cliente', 'pendiente_piezas', 'finalizado']) {
+      const res = await status(vc, to);
+      expect(res.status).toBe(403);
+      expect(res.body.message).toMatch(/lo pone el taller/);
+    }
+    const bulk = await send('post', vc, '/api/service-orders/bulk-status', {
+      ids: [id],
+      status: 'pendiente_piezas',
+    });
+    expect(bulk.body.failed).toEqual([
+      expect.objectContaining({ id, reason: expect.stringMatching(/taller/) }),
+    ]);
+    expect((await status(vc, 'entregado')).status).toBe(403);
+    expect((await status(vc, 'cancelado')).status).toBe(200);
+    expect((await status(vc, 'en_progreso')).status).toBe(200);
+    // The workshop sets every status; then the store delivers.
+    expect((await status(sa, 'pendiente_piezas')).status).toBe(200);
+    expect((await status(sa, 'finalizado')).status).toBe(200);
+    expect((await status(vc, 'entregado')).status).toBe(200);
+
+    // The workshop's own staff are not a partner store.
+    const mainClient = (
+      await send('post', main, '/api/clients', { firstName: 'Ana' })
+    ).body.id;
+    const own = (
+      await send('post', main, '/api/service-orders', { clientId: mainClient })
+    ).body.id as string;
+    expect(
+      (
+        await send('patch', main, `/api/service-orders/${own}`, {
+          status: 'pendiente_piezas',
+        })
+      ).status,
+    ).toBe(200);
+  });
+
   it("a client found by phone does not bring another store's unlock codes", async () => {
     const clientId = (
       await send('post', main, '/api/clients', {

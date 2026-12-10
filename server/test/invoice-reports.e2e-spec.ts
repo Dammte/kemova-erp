@@ -45,7 +45,7 @@ describe('Facturación: a partner store month reviewed before Odoo', () => {
         amountPaid: paid,
       })
     ).body.id as string;
-    await send('patch', vc, `/api/service-orders/${id}`, {
+    await send('patch', sa, `/api/service-orders/${id}`, {
       status: 'entregado',
     });
     await t.db.query(
