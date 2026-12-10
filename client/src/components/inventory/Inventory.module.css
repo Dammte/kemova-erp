@@ -304,6 +304,9 @@
   flex-wrap: wrap;
   gap: var(--k-space-2);
 }
+.menu {
+  width: 200px;
+}
 .chip {
   padding: var(--k-space-1) var(--k-space-3);
   border: var(--k-border-w) solid var(--k-border-strong);
@@ -339,15 +342,6 @@
 /* «Compatible con», under the part's name. */
 .compat {
   display: block;
-}
-.menus select {
-  height: 32px;
-  padding: 0 var(--k-space-2);
-  border: var(--k-border-w) solid var(--k-border-strong);
-  border-radius: var(--k-radius-md);
-  background: var(--k-surface);
-  color: var(--k-text);
-  font: var(--k-text-sm);
 }
 .tag,
 .bigTag {
@@ -722,6 +716,7 @@
 }
 .inlineCheck {
   display: inline-flex;
+  cursor: pointer;
   align-items: center;
   gap: var(--k-space-1);
   margin-left: var(--k-space-3);
@@ -792,19 +787,6 @@
   flex-direction: column;
   min-width: 0;
 }
-.select {
-  height: 36px;
-  padding: 0 var(--k-space-2);
-  border: var(--k-border-w) solid var(--k-border-strong);
-  border-radius: var(--k-radius-md);
-  background: var(--k-surface);
-  color: var(--k-text);
-  font: var(--k-text-sm);
-}
-.select:focus-visible {
-  outline: none;
-  box-shadow: var(--k-focus-ring);
-}
 .formActions {
   display: flex;
   justify-content: flex-end;
@@ -847,10 +829,4 @@
   border-radius: var(--k-radius-md);
   font-weight: 600;
   cursor: pointer;
-}
-.checkLine input {
-  margin-top: 3px;
-  width: 18px;
-  height: 18px;
-  flex: none;
 }

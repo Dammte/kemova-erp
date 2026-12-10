@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import { FileUp, X } from "lucide-react";
-import { Button } from "@/components/ui";
+import { Button, Checkbox, DatePicker } from "@/components/ui";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import { formatEur } from "@/lib/format";
 import { formatDate } from "./inventory";
@@ -439,13 +439,12 @@ function HeadFields({ head, setHead }: { head: Head; setHead: (h: Head) => void 
         Nº de factura
         <input className={styles.cellInput} maxLength={40} value={head.number} onChange={(e) => setHead({ ...head, number: e.target.value })} />
       </label>
-      <label>
-        Fecha
-        <input type="date" className={styles.cellInput} value={head.invoiceDate ?? ""} onChange={(e) => setHead({ ...head, invoiceDate: e.target.value || null })} />
-      </label>
+      <DatePicker label="Fecha" value={head.invoiceDate ?? ""} onChange={(d) => setHead({ ...head, invoiceDate: d || null })} />
     </div>
   );
 }
+
+const CHECK_TEXT = "He comprobado que el paquete coincide con el pedido: los repuestos, las cantidades y los precios.";
 
 const pct = (score: number) => `${Math.round(score * 100)} %`;
 
@@ -488,9 +487,12 @@ function Review({
         <div role="alert" className={styles.warnBox}>
           La factura {head.number} ya se importó el {formatDate(duplicate.importedAt.slice(0, 10))}
           {duplicate.by ? ` (${duplicate.by})` : ""}. ¿Importarla otra vez?
-          <label className={styles.inlineCheck}>
-            <input type="checkbox" checked={again} onChange={(e) => setAgain(e.target.checked)} /> Sí, es otra entrada
-          </label>
+          <span className={styles.inlineCheck}>
+            <Checkbox label="Sí, es otra entrada" checked={again} onChange={() => setAgain(!again)} />
+            <span aria-hidden onClick={() => setAgain(!again)}>
+              Sí, es otra entrada
+            </span>
+          </span>
         </div>
       )}
       <table className={`${styles.table} ${styles.reviewTable}`}>
@@ -669,10 +671,10 @@ function Confirm({
         </p>
       ))}
       {check && (
-        <label className={styles.checkLine}>
-          <input type="checkbox" checked={check.checked} onChange={(e) => check.setChecked(e.target.checked)} />
-          He comprobado que el paquete coincide con el pedido: los repuestos, las cantidades y los precios.
-        </label>
+        <div className={styles.checkLine} onClick={() => check.setChecked(!check.checked)}>
+          <Checkbox label={CHECK_TEXT} checked={check.checked} onChange={() => check.setChecked(!check.checked)} />
+          <span aria-hidden>{CHECK_TEXT}</span>
+        </div>
       )}
       {problem && (
         <div role="alert" className={styles.error}>
