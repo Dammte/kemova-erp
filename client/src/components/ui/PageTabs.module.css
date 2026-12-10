@@ -1,0 +1,73 @@
+/* Design R5 A·04: one underlined row of 44 px tabs that never wraps. */
+.row {
+  display: flex;
+  gap: var(--k-space-1);
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  box-shadow: inset 0 -1px 0 var(--k-border);
+}
+
+.row::-webkit-scrollbar {
+  display: none;
+}
+
+.tab {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 var(--k-space-3);
+  border: 0;
+  background: transparent;
+  box-shadow: inset 0 -2px 0 transparent;
+  font: 500 14px/20px var(--k-font-sans);
+  color: var(--k-text-muted);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tab:hover {
+  color: var(--k-text);
+}
+
+.tab[aria-current="page"],
+.tab[aria-selected="true"] {
+  box-shadow: inset 0 -2px 0 var(--k-accent);
+  font-weight: 600;
+  color: var(--k-accent-hover);
+}
+
+.tab:focus-visible {
+  outline: none;
+  box-shadow: var(--k-focus-ring);
+}
+
+.count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 18px;
+  min-width: 18px;
+  padding: 0 6px;
+  border-radius: var(--k-radius-full);
+  background: var(--k-subtle);
+  font: 600 11px/1 var(--k-font-sans);
+  font-variant-numeric: tabular-nums;
+  color: var(--k-text-muted);
+}
+
+.count[data-on] {
+  background: var(--k-accent-subtle);
+  color: var(--k-accent-hover);
+}
+
+/* On a phone the row scrolls sideways; a fade says there is more. */
+@media (max-width: 600px) {
+  .row {
+    mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+    padding-right: 24px;
+  }
+}

@@ -3,7 +3,7 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Plus, Search } from "lucide-react";
-import { Button } from "@/components/ui";
+import { Button, PageTabs } from "@/components/ui";
 import { API_URL, apiFetch } from "@/lib/api";
 import { formatEur } from "@/lib/format";
 import { QuoteForm } from "./QuoteForm";
@@ -110,20 +110,13 @@ export function QuotesPage() {
 
       <div className={styles.split}>
         <section className={styles.listCol} aria-label="Lista de presupuestos">
-          <nav className={styles.tabs} aria-label="Estados">
-            {QUOTE_TABS.map((t) => (
-              <button
-                key={t.tab}
-                type="button"
-                className={styles.tab}
-                aria-current={tab === t.tab ? "page" : undefined}
-                onClick={() => setTab(t.tab)}
-              >
-                {t.label}
-                <span className={styles.count}>{data?.counts[t.tab] ?? 0}</span>
-              </button>
-            ))}
-          </nav>
+          <PageTabs
+            label="Estados"
+            showZero
+            tabs={QUOTE_TABS.map((t) => ({ id: t.tab, label: t.label, count: data?.counts[t.tab] ?? 0 }))}
+            current={tab}
+            onSelect={setTab}
+          />
           <div className={styles.searchBox}>
             <Search size={18} aria-hidden className={styles.searchIcon} />
             <input

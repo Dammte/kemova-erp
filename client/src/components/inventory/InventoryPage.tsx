@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
-import { Button } from "@/components/ui";
+import { Button, PageTabs } from "@/components/ui";
 import { SupplierCostsButton } from "./SupplierCostsButton";
 import { API_URL, apiFetch } from "@/lib/api";
 import { formatEur } from "@/lib/format";
@@ -93,20 +93,12 @@ function Header({ view, onNew, summary }: { view: View; onNew?: () => void; summ
         </div>
       </header>
       <SupplierCostsButton />
-      <div className={styles.tabs} role="tablist" aria-label="Vista">
-        {VIEWS.map(([v, label]) => (
-          <button
-            key={v}
-            type="button"
-            role="tab"
-            aria-selected={view === v}
-            className={styles.tab}
-            onClick={() => router.replace(v === "repuestos" ? pathname : `${pathname}?vista=${v}`, { scroll: false })}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <PageTabs
+        label="Vista"
+        tabs={VIEWS.map(([id, label]) => ({ id, label }))}
+        current={view}
+        onSelect={(v) => router.replace(v === "repuestos" ? pathname : `${pathname}?vista=${v}`, { scroll: false })}
+      />
     </>
   );
 }
