@@ -324,8 +324,7 @@
   color: var(--k-text-muted);
 }
 /* Fields read as text until hovered or focused. */
-.field input,
-.field select {
+.field > input {
   min-width: 0;
   height: 32px;
   padding: 0 var(--k-space-2);
@@ -335,27 +334,22 @@
   color: var(--k-text);
   font: var(--k-text-sm);
 }
-.field input:hover,
-.field select:hover {
+.field > input:hover {
   border-color: var(--k-border-strong);
 }
-.field input:focus-visible,
-.field select:focus-visible {
+.field > input:focus-visible {
   outline: none;
   border-color: var(--k-accent);
   background: var(--k-surface);
   box-shadow: var(--k-focus-ring);
 }
+/* NIF · NIE · Pasaporte · CIF need the card's whole width. */
 .docField {
-  display: flex;
+  grid-column: 1 / -1;
   gap: var(--k-space-1);
 }
-.docField select {
-  flex: none;
-  width: 9ch;
-}
-.docField input {
-  flex: 1;
+.docField label {
+  padding-inline: var(--k-space-2);
 }
 .warning {
   color: var(--k-warning);
@@ -460,17 +454,38 @@
   font-weight: 500;
   white-space: nowrap;
 }
+/* Each value is a cell to pick, as in ui/Choice: the radio stays for the
+   keyboard and screen readers, but is not drawn. */
 .choice {
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: var(--k-space-2);
+  padding: var(--k-space-1) var(--k-space-2);
+  border: var(--k-border-w) solid transparent;
+  border-radius: var(--k-radius-md);
   cursor: pointer;
   overflow-wrap: break-word;
   min-width: 0;
 }
+.choice:hover {
+  background: var(--k-subtle);
+}
 .choice input {
-  margin-top: 2px;
-  accent-color: var(--k-accent);
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  pointer-events: none;
+}
+.choice:has(input:checked) {
+  border-color: var(--k-accent);
+  background: var(--k-accent-subtle);
+  font-weight: 600;
+}
+.choice:has(input:focus-visible) {
+  box-shadow: var(--k-focus-ring);
 }
 
 @media (max-width: 1100px) {

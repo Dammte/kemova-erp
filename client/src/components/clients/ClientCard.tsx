@@ -6,7 +6,7 @@ import { MessageCircle, Phone, X } from "lucide-react";
 import { FAULT_LABEL } from "@/components/orders/orderListModel";
 import { whatsappHref } from "@/components/orders/orderDetail";
 import { useAuth } from "@/components/auth/AuthProvider";
-import { Button, StatusChip } from "@/components/ui";
+import { Button, SegmentedControl, StatusChip } from "@/components/ui";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import { formatEur } from "@/lib/format";
 import {
@@ -22,6 +22,8 @@ import {
 } from "./clients";
 import { MergeDialog } from "./MergeDialog";
 import styles from "./Clients.module.css";
+
+const DOC_OPTIONS = Object.entries(DOC_LABEL).map(([value, label]) => ({ value, label }));
 
 const DEVICES_SHOWN = 4;
 type Editable = "firstName" | "lastName" | "phoneNumber" | "dniType" | "dni" | "email" | "address" | "city";
@@ -347,32 +349,27 @@ function ClientData({ client, onSaved }: { client: ClientData; onSaved: () => vo
         Datos <span className={styles.muted}>Pulsa un campo para editarlo</span>
       </h3>
       <div className={styles.fields}>
-        {FIELDS.map((f) => (
-          <label key={f.key} className={styles.field}>
-            <span>
-              {f.label}
-              {f.required ? " *" : ""}
-            </span>
-            {f.key === "dni" ? (
-              <span className={styles.docField}>
-                <select
-                  aria-label="Tipo de documento"
-                  value={values.dniType}
-                  onChange={(e) => setValues({ ...values, dniType: e.target.value })}
-                >
-                  {Object.entries(DOC_LABEL).map(([k, label]) => (
-                    <option key={k} value={k}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-                <input aria-label="Documento" value={values.dni} onChange={(e) => setValues({ ...values, dni: e.target.value })} />
+        {FIELDS.map((f) =>
+          f.key === "dni" ? (
+            <div key={f.key} className={`${styles.field} ${styles.docField}`}>
+              <SegmentedControl
+                label="Tipo de documento"
+                options={DOC_OPTIONS}
+                value={values.dniType}
+                onChange={(dniType) => setValues({ ...values, dniType })}
+              />
+              <input aria-label="Documento" value={values.dni} onChange={(e) => setValues({ ...values, dni: e.target.value })} />
+            </div>
+          ) : (
+            <label key={f.key} className={styles.field}>
+              <span>
+                {f.label}
+                {f.required ? " *" : ""}
               </span>
-            ) : (
               <input value={values[f.key]} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })} />
-            )}
-          </label>
-        ))}
+            </label>
+          ),
+        )}
       </div>
       {docProblem && <p className={styles.warning}>{docProblem}</p>}
       {problem && (
