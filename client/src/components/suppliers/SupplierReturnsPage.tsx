@@ -5,7 +5,21 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Trash2, X } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
-import { BalanceList, Button, DocChip, Select } from "@/components/ui";
+import {
+  BalanceList,
+  Button,
+  DatePicker,
+  DocChip,
+  MoneyInput,
+  Page,
+  PageHeader,
+  QuickFilters,
+  SegmentedControl,
+  Select,
+  Steps,
+  Switch,
+} from "@/components/ui";
+import num from "@/components/ui/Numeric.module.css";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import { formatEur } from "@/lib/format";
 import { formatDay } from "@/components/stores/stores";
@@ -17,7 +31,9 @@ import {
   STATUS_LABEL,
   STATUS_TONE,
   balanceWarning,
+  differenceShort,
   differenceText,
+  listTotals,
   shortLines,
   unitsAndValue,
   type ReturnDetail,
@@ -137,150 +153,219 @@ function Returns() {
   const pending = data?.balances.reduce((n, b) => n + b.pendingReturns, 0);
   const balances = data?.balances.filter((b) => b.pendingReturns > 0 || Number(b.lost) > 0) ?? [];
 
+  const totals = data ? listTotals(data.items) : null;
+  const supplierName = suppliers?.find((s) => s.id === supplierId)?.name;
+
   return (
-    <div className={styles.page}>
-      <section className={styles.listPane} aria-label="Devoluciones">
-        <div className={styles.top}>
-          <h1 className={styles.title}>Proveedores</h1>
-        </div>
-        <SuppliersTabs current="devoluciones" returns={pending} suppliers={suppliers?.length} />
-        <p className={styles.muted}>
-          Las piezas que devuelves al proveedor. Ve añadiéndolas a un borrador; al cerrarla salen del inventario, y cuando
-          llegue el abono lo apuntas para ver si cuadra.
+    <Page>
+      <PageHeader
+        title="Proveedores"
+        meta="Pedidos, compras y devoluciones de repuestos"
+        primary={
+          <div className={own.newReturn}>
+            {active.length > 1 && (
+              <Select
+                label="Proveedor de la devolución"
+                hideLabel
+                className={styles.pick}
+                placeholder="Proveedor…"
+                options={active.map((s) => ({ value: s.id, label: s.name }))}
+                value={newFor || null}
+                onChange={setNewFor}
+                searchPlaceholder="Buscar proveedor"
+              />
+            )}
+            <Button
+              variant="primary"
+              loading={creating}
+              disabledReason={
+                suppliers === null
+                  ? "Cargando proveedores…"
+                  : active.length === 0
+                    ? "Primero da de alta el proveedor en «Proveedores»"
+                    : chosen
+                      ? undefined
+                      : "Elige el proveedor"
+              }
+              onClick={() => void create()}
+            >
+              Nueva devolución
+            </Button>
+          </div>
+        }
+      />
+      <SuppliersTabs current="devoluciones" returns={pending} suppliers={suppliers?.length} />
+      {problem && (
+        <p className={styles.error} role="alert">
+          {problem}
         </p>
+      )}
 
-        <div className={styles.syncRow}>
-          {active.length > 1 && (
-            <Select
-              label="Proveedor"
-              className={styles.pick}
-              options={active.map((s) => ({ value: s.id, label: s.name }))}
-              value={newFor || null}
-              onChange={setNewFor}
-              searchPlaceholder="Buscar proveedor"
-            />
-          )}
-          <Button
-            size="sm"
-            variant="primary"
-            loading={creating}
-            disabledReason={
-              suppliers === null
-                ? "Cargando proveedores…"
-                : active.length === 0
-                  ? "Primero da de alta el proveedor en «Proveedores»"
-                  : chosen
-                    ? undefined
-                    : "Elige el proveedor"
-            }
-            onClick={() => void create()}
-          >
-            Nueva devolución
-          </Button>
+      <div className={own.returnsBody} data-open={open ? "" : undefined}>
+        <div className={own.returnsOverview}>
+          <div className={own.returnsSide}>
+            {balances.length > 0 ? (
+              <BalanceList
+                title="Saldos por proveedor"
+                meta="sin abonar"
+                items={balances.map((b) => ({
+                  id: b.supplierId,
+                  name: b.supplier,
+                  amount: formatEur(b.pending),
+                  sub: `pendiente de abonar · ${b.pendingReturns} ${b.pendingReturns === 1 ? "devolución" : "devoluciones"}`,
+                  warn: balanceWarning(b),
+                }))}
+                selected={supplierId || null}
+                onPick={(id) => go({ proveedor: id, devolucion: null })}
+              />
+            ) : (
+              data && <p className={styles.muted}>Ningún proveedor tiene abonos pendientes.</p>
+            )}
+            <p className={styles.muted}>
+              Las piezas que devuelves al proveedor. Ve añadiéndolas a un borrador; al cerrarla salen del inventario, y
+              cuando llegue el abono lo apuntas para ver si cuadra.
+            </p>
+          </div>
+
+          <section className={own.returnsMain} aria-label="Devoluciones">
+            <div className={styles.filters}>
+              <QuickFilters
+                label="Estado"
+                filters={RETURN_STATUSES.map((s) => ({ id: s, label: STATUS_LABEL[s] }))}
+                active={status ? [status] : []}
+                onToggle={(s) => go({ estado: s === status ? null : s, devolucion: null })}
+                onClear={() => go({ estado: null, devolucion: null })}
+              />
+              {suppliers && suppliers.length > 1 && (
+                <Select
+                  label="Filtrar por proveedor"
+                  hideLabel
+                  className={styles.pick}
+                  options={[
+                    { value: "", label: "Todos los proveedores" },
+                    ...suppliers.map((s) => ({ value: s.id, label: s.name })),
+                  ]}
+                  value={supplierId}
+                  onChange={(v) => go({ proveedor: v || null, devolucion: null })}
+                  searchPlaceholder="Buscar proveedor"
+                />
+              )}
+            </div>
+
+            {failed ? (
+              <p className={styles.error} role="alert">
+                No se han podido cargar las devoluciones.{" "}
+                <button type="button" className={styles.linkButton} onClick={() => setReload((r) => r + 1)}>
+                  Reintentar
+                </button>
+              </p>
+            ) : data === null ? (
+              <p className={styles.muted}>Cargando devoluciones…</p>
+            ) : data.items.length === 0 ? (
+              <div className={styles.empty}>
+                {status || supplierId ? (
+                  <>
+                    <p>
+                      <strong>No hay devoluciones con este filtro.</strong>
+                      {supplierName && ` Proveedor: ${supplierName}.`} Quita el filtro o crea una devolución nueva.
+                    </p>
+                    <Button size="sm" onClick={() => go({ estado: null, proveedor: null, devolucion: null })}>
+                      Quitar filtros
+                    </Button>
+                  </>
+                ) : (
+                  <p>Todavía no hay devoluciones.</p>
+                )}
+              </div>
+            ) : (
+              <div className={own.tableWrap}>
+                <table className={num.table} aria-label="Devoluciones">
+                  <thead>
+                    <tr>
+                      <th scope="col">Código</th>
+                      <th scope="col">Proveedor</th>
+                      <th scope="col">Estado</th>
+                      <th scope="col" className={num.num}>
+                        Uds.
+                      </th>
+                      <th scope="col" className={num.num}>
+                        Esperado
+                      </th>
+                      <th scope="col" className={num.num}>
+                        Abonado · diferencia
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.items.map((r) => (
+                      <tr key={r.id} className={own.returnRow} aria-current={r.id === open ? "true" : undefined}>
+                        <td>
+                          <button type="button" className={own.rowLink} onClick={() => go({ devolucion: r.id })}>
+                            {r.code}
+                          </button>
+                          <span className={own.rowSub}>
+                            {r.sentAt ? `enviada ${formatDay(r.sentAt)}` : `creada ${formatDay(r.createdAt)}`}
+                          </span>
+                        </td>
+                        <td>{r.supplier}</td>
+                        <td>
+                          <StatusBadge status={r.status} overdue={r.overdue} />
+                        </td>
+                        <td className={num.num}>{r.units}</td>
+                        <td className={num.num}>{formatEur(r.expected)}</td>
+                        <td className={num.num}>
+                          {r.creditAmount === null ? "—" : formatEur(r.creditAmount)}
+                          {differenceShort(r.difference) && (
+                            <span className={own.rowSub} data-tone={Number(r.difference) > 0 ? "short" : "over"}>
+                              {differenceShort(r.difference)}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  {totals && data.items.length > 1 && (
+                    <tfoot>
+                      <tr className={num.total}>
+                        <th scope="row" colSpan={3}>
+                          Total
+                        </th>
+                        <td className={num.num}>{totals.units}</td>
+                        <td className={num.num}>{formatEur(totals.expected)}</td>
+                        <td className={num.num}>
+                          {formatEur(totals.credited)}
+                          {totals.missing > 0 && (
+                            <span className={own.rowSub} data-tone="short">
+                              faltan {formatEur(totals.missing)}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  )}
+                </table>
+                <p className={styles.muted}>
+                  Diferencia = esperado − abonado. Ámbar si falta por abonar; gris si se abonó de más.
+                </p>
+              </div>
+            )}
+          </section>
         </div>
-        {problem && (
-          <p className={styles.error} role="alert">
-            {problem}
-          </p>
-        )}
 
-        {balances.length > 0 && (
-          <BalanceList
-            title="Saldos por proveedor"
-            meta="sin abonar"
-            items={balances.map((b) => ({
-              id: b.supplierId,
-              name: b.supplier,
-              amount: formatEur(b.pending),
-              sub: `pendiente de abonar · ${b.pendingReturns} ${b.pendingReturns === 1 ? "devolución" : "devoluciones"}`,
-              warn: balanceWarning(b),
-            }))}
-            selected={supplierId || null}
-            onPick={(id) => go({ proveedor: id, devolucion: null })}
+        {open && (
+          <ReturnCard
+            key={open}
+            id={open}
+            onClose={() => go({ devolucion: null })}
+            onChanged={() => setReload((r) => r + 1)}
+            onDeleted={() => {
+              setReload((r) => r + 1);
+              go({ devolucion: null });
+            }}
           />
         )}
-
-        <div className={styles.filters}>
-          {suppliers && suppliers.length > 1 && (
-            <Select
-              label="Filtrar por proveedor"
-              hideLabel
-              className={styles.pick}
-              options={[{ value: "", label: "Todos los proveedores" }, ...suppliers.map((s) => ({ value: s.id, label: s.name }))]}
-              value={supplierId}
-              onChange={(v) => go({ proveedor: v || null, devolucion: null })}
-              searchPlaceholder="Buscar proveedor"
-            />
-          )}
-          <div className={styles.chips} role="group" aria-label="Estado">
-            <button type="button" aria-pressed={!status} onClick={() => go({ estado: null, devolucion: null })}>
-              Todas
-            </button>
-            {RETURN_STATUSES.map((s) => (
-              <button key={s} type="button" aria-pressed={status === s} onClick={() => go({ estado: s, devolucion: null })}>
-                {STATUS_LABEL[s]}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {failed ? (
-          <p className={styles.error} role="alert">
-            No se han podido cargar las devoluciones.{" "}
-            <button type="button" className={styles.linkButton} onClick={() => setReload((r) => r + 1)}>
-              Reintentar
-            </button>
-          </p>
-        ) : data === null ? (
-          <p className={styles.muted}>Cargando devoluciones…</p>
-        ) : data.items.length === 0 ? (
-          <p className={styles.muted}>
-            {status || supplierId ? "Ninguna devolución con este filtro." : "Todavía no hay devoluciones."}
-          </p>
-        ) : (
-          <ul className={styles.list}>
-            {data.items.map((r) => (
-              <li key={r.id}>
-                <button
-                  type="button"
-                  className={styles.item}
-                  aria-current={r.id === open ? "true" : undefined}
-                  onClick={() => go({ devolucion: r.id })}
-                >
-                  <span className={styles.itemHead}>
-                    <span className={styles.itemName}>{r.code}</span>
-                    <StatusBadge status={r.status} overdue={r.overdue} />
-                  </span>
-                  <span className={styles.sub}>
-                    {[
-                      r.supplier,
-                      unitsAndValue(r),
-                      r.sentAt ? `enviada el ${formatDay(r.sentAt)}` : `creada el ${formatDay(r.createdAt)}`,
-                      differenceText(r.difference),
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      {open && (
-        <ReturnCard
-          key={open}
-          id={open}
-          onClose={() => go({ devolucion: null })}
-          onChanged={() => setReload((r) => r + 1)}
-          onDeleted={() => {
-            setReload((r) => r + 1);
-            go({ devolucion: null });
-          }}
-        />
-      )}
-    </div>
+      </div>
+    </Page>
   );
 }
 
@@ -364,6 +449,17 @@ function ReturnCard({ id, onClose, onChanged, onDeleted }: CardProps) {
           <X size={18} aria-hidden />
         </button>
       </header>
+      <div className={own.returnSteps}>
+        <Steps
+          label="Etapas de la devolución"
+          current={ret.status === "draft" ? 0 : ret.status === "sent" ? 1 : 2}
+          steps={[
+            { label: "Borrador", when: formatDay(ret.createdAt) },
+            { label: "Enviada", when: ret.sentAt ? formatDay(ret.sentAt) : null },
+            { label: "Abonada", when: ret.creditedOn ? shortDate(ret.creditedOn) : null },
+          ]}
+        />
+      </div>
 
       <section className={styles.section} aria-label="Datos de la devolución">
         <dl className={styles.facts}>
@@ -500,13 +596,6 @@ function DraftLine({
             }}
           />
         </label>
-        <Select
-          label="Motivo"
-          className={styles.pick}
-          options={REASONS.map((r) => ({ value: r, label: REASON_LABEL[r] }))}
-          value={line.reason}
-          onChange={(reason) => onChange({ reason })}
-        />
         <label className={styles.select}>
           <span>Coste ud. sin IVA</span>
           <input
@@ -522,11 +611,19 @@ function DraftLine({
           />
         </label>
       </span>
-      <label className={styles.sub}>
-        <input type="checkbox" checked={line.fromStock} onChange={(e) => onChange({ fromStock: e.target.checked })} /> Sale del
-        inventario al enviar
-        {!line.fromStock && " · ya no estaba en stock (se montó en una reparación)"}
-      </label>
+      <SegmentedControl
+        label="Motivo"
+        options={REASONS.map((r) => ({ value: r, label: REASON_LABEL[r] }))}
+        value={line.reason}
+        onChange={(reason) => reason !== line.reason && onChange({ reason })}
+      />
+      <Switch
+        label="Sale del inventario al enviar"
+        help={line.fromStock ? undefined : "Ya no estaba en stock: se montó en una reparación."}
+        checked={line.fromStock}
+        disabled={busy}
+        onChange={(fromStock) => onChange({ fromStock })}
+      />
       {line.fromStock && (
         <span className={short ? styles.error : styles.muted}>
           {stock === null
@@ -683,7 +780,7 @@ function SendSection({
               Confirmar envío
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setConfirm(null)}>
-              No enviar aún
+              Volver
             </Button>
           </div>
         </>
@@ -704,7 +801,7 @@ function SendSection({
       ) : (
         <div className={styles.syncRow}>
           <Button size="sm" variant="primary" disabledReason={reason} onClick={() => setConfirm("send")}>
-            Cerrar y enviar…
+            Cerrar y enviar {ret.code}
           </Button>
           <Button size="sm" variant="ghost" onClick={() => setConfirm("discard")}>
             Descartar borrador…
@@ -717,11 +814,10 @@ function SendSection({
 
 /** The supplier's credit note: what it paid, and what is still missing. */
 function CreditSection({ ret, busy, act }: { ret: ReturnDetail; busy: string | null; act: Act }) {
-  const [amount, setAmount] = useState(ret.creditAmount?.replace(".", ",") ?? ret.expected.replace(".", ","));
+  const [amount, setAmount] = useState<number | null>(Number(ret.creditAmount ?? ret.expected));
   const [ref, setRef] = useState(ret.creditRef ?? "");
   const [date, setDate] = useState(ret.creditedOn ?? "");
-  const value = Number(amount.replace(",", "."));
-  const valid = amount.trim() !== "" && Number.isFinite(value) && value >= 0;
+  const valid = amount !== null && amount >= 0;
 
   if (ret.status === "credited") {
     const lost = Number(ret.difference) > 0;
@@ -753,18 +849,12 @@ function CreditSection({ ret, busy, act }: { ret: ReturnDetail; busy: string | n
         como pérdida.
       </p>
       <span className={styles.syncRow}>
-        <label className={styles.select}>
-          <span>Importe sin IVA</span>
-          <input inputMode="decimal" className={styles.search} value={amount} onChange={(e) => setAmount(e.target.value)} />
-        </label>
+        <MoneyInput label="Importe sin IVA" value={amount} onChange={setAmount} />
         <label className={styles.select}>
           <span>Nº de abono</span>
           <input className={styles.search} maxLength={60} value={ref} onChange={(e) => setRef(e.target.value)} />
         </label>
-        <label className={styles.select}>
-          <span>Fecha</span>
-          <input type="date" className={styles.search} value={date} onChange={(e) => setDate(e.target.value)} />
-        </label>
+        <DatePicker label="Fecha" value={date} onChange={setDate} />
       </span>
       <div className={styles.syncRow}>
         <Button
@@ -772,11 +862,9 @@ function CreditSection({ ret, busy, act }: { ret: ReturnDetail; busy: string | n
           variant="primary"
           loading={busy === "credit"}
           disabledReason={valid ? undefined : "Escribe el importe abonado"}
-          onClick={() =>
-            void act("credit", "/credit", "POST", { amount: value, ref: ref.trim() || null, date: date || null })
-          }
+          onClick={() => void act("credit", "/credit", "POST", { amount, ref: ref.trim() || null, date: date || null })}
         >
-          Registrar abono
+          {valid ? `Registrar abono de ${formatEur(amount)}` : "Escribe el importe abonado"}
         </Button>
         <Button size="sm" variant="ghost" loading={busy === "reopen"} onClick={() => void act("reopen", "/reopen", "POST")}>
           Reabrir devolución

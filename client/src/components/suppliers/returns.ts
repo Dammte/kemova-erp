@@ -117,3 +117,26 @@ export function balanceWarning(b: ReturnBalance): string | undefined {
   ].filter(Boolean);
   return parts.length ? parts.join(" · ") : undefined;
 }
+
+/** The difference under the credited amount: «faltan 7,50 €», «+2,00 € de más», or nothing when it squares. */
+export function differenceShort(difference: string | null): string | null {
+  if (difference === null) return null;
+  const d = Math.round(Number(difference) * 100);
+  if (d === 0) return null;
+  return d > 0 ? `faltan ${formatEur(d / 100)}` : `${formatEur(-d / 100)} de más`;
+}
+
+/** The table's foot: units, value expected, credited and still missing. */
+export function listTotals(rows: ReturnRow[]): { units: number; expected: number; credited: number; missing: number } {
+  let units = 0;
+  let expected = 0;
+  let credited = 0;
+  let missing = 0;
+  for (const r of rows) {
+    units += r.units;
+    expected += Math.round(Number(r.expected) * 100);
+    credited += Math.round(Number(r.creditAmount ?? 0) * 100);
+    if (r.difference !== null) missing += Math.max(0, Math.round(Number(r.difference) * 100));
+  }
+  return { units, expected: expected / 100, credited: credited / 100, missing: missing / 100 };
+}

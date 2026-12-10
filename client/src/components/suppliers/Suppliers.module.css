@@ -132,3 +132,83 @@
   align-items: center;
   gap: var(--k-space-3);
 }
+
+/* Design R5 C·5.7 Devoluciones: balances on the left, the table on the right;
+   an open return takes the right and the balances go above the table. */
+.newReturn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+.returnsBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--k-space-6);
+}
+.returnsBody[data-open] {
+  grid-template-columns: minmax(0, 1fr) minmax(380px, 560px);
+}
+.returnsOverview {
+  display: grid;
+  grid-template-columns: minmax(240px, 300px) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--k-space-6);
+}
+.returnsBody[data-open] .returnsOverview {
+  grid-template-columns: minmax(0, 1fr);
+}
+.returnsSide,
+.returnsMain {
+  display: grid;
+  gap: var(--k-space-3);
+  min-width: 0;
+}
+.returnsMain .tableWrap {
+  display: grid;
+  gap: var(--k-space-2);
+  overflow-x: auto;
+}
+.returnRow[aria-current="true"] td {
+  background: var(--k-accent-subtle);
+}
+.rowLink {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--k-accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.rowLink::after {
+  /* The whole row opens the return. */
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+.returnRow {
+  position: relative;
+}
+.returnRow:hover td {
+  background: var(--k-bg);
+}
+.rowSub {
+  display: block;
+  color: var(--k-text-muted);
+  font: var(--k-text-xs);
+  font-weight: 400;
+}
+.rowSub[data-tone="short"] {
+  color: var(--k-warning);
+}
+.returnSteps {
+  padding: var(--k-space-3) var(--k-space-6) 0;
+}
+@media (max-width: 1023px) {
+  .returnsBody[data-open],
+  .returnsOverview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
