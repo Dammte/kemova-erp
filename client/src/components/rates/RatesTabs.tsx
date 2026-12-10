@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
+import { LayoutGrid, List } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
-import styles from "./Rates.module.css";
+import { ViewSwitch } from "@/components/ui";
 
 export type RatesView = "matriz" | "lista";
 
@@ -15,22 +15,14 @@ export type RatesView = "matriz" | "lista";
 export function RatesTabs({ current }: { current: RatesView }) {
   const { user } = useAuth();
   if (user?.role !== "SUPER_ADMIN") return null;
-  const tabs: [RatesView, string, string][] = [
-    ["matriz", "Matriz", "/tarifas"],
-    ["lista", "Lista", "/tarifas?vista=lista"],
-  ];
   return (
-    <nav className={styles.views} aria-label="Vista de tarifas">
-      {tabs.map(([view, label, href]) => (
-        <Link
-          key={view}
-          href={href}
-          className={styles.view}
-          aria-current={view === current ? "page" : undefined}
-        >
-          {label}
-        </Link>
-      ))}
-    </nav>
+    <ViewSwitch
+      label="Vista de tarifas"
+      current={current}
+      options={[
+        { id: "matriz", label: "Matriz", href: "/tarifas", icon: <LayoutGrid size={16} aria-hidden /> },
+        { id: "lista", label: "Lista", href: "/tarifas?vista=lista", icon: <List size={16} aria-hidden /> },
+      ]}
+    />
   );
 }

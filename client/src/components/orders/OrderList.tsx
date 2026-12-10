@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { AlertTriangle, ChevronLeft, ChevronRight, Clock, Search } from "lucide-react";
-import { Button, Checkbox, PageTabs, STATUS_LABEL, type OrderStatus } from "@/components/ui";
+import { Button, Checkbox, PageTabs, QuickFilters, STATUS_LABEL, type OrderStatus } from "@/components/ui";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import { formatEur } from "@/lib/format";
 import {
@@ -235,7 +235,7 @@ export default function OrderList() {
   const clearFilters = () => {
     sentQ.current = "";
     setDraft("");
-    go({ q: "", view: null, store: null });
+    go({ q: "", view: [], store: null });
   };
 
   const [finishing, setFinishing] = useState<OrderRow | null>(null);
@@ -283,7 +283,7 @@ export default function OrderList() {
       setBulkBusy(null);
     }
   };
-  const filtered = Boolean(query.q.trim()) || Boolean(query.view) || Boolean(query.store);
+  const filtered = Boolean(query.q.trim()) || query.view.length > 0 || Boolean(query.store);
 
   return (
     <div className={styles.page}>
@@ -330,20 +330,17 @@ export default function OrderList() {
           </select>
         )}
         {/* Design R3 3.1: quick views of what needs doing today. */}
-        <div className={styles.views} role="group" aria-label="Vistas rápidas">
-          {VIEWS.filter((v) => v.view !== "workshop" || user?.role === "SUPER_ADMIN").map(({ view, label }) => (
-            <button
-              key={view}
-              type="button"
-              className={styles.toggle}
-              aria-pressed={query.view === view}
-              onClick={() => go({ view: query.view === view ? null : view })}
-            >
-              {label}
-              {data?.views && <span className={styles.viewCount}>{data.views[view]}</span>}
-            </button>
-          ))}
-        </div>
+        <QuickFilters
+          label="Vistas rápidas"
+          filters={VIEWS.filter((v) => v.view !== "workshop" || user?.role === "SUPER_ADMIN").map(({ view, label }) => ({
+            id: view,
+            label,
+            count: data?.views?.[view],
+          }))}
+          active={query.view}
+          onToggle={(v) => go({ view: query.view.includes(v) ? query.view.filter((x) => x !== v) : [...query.view, v] })}
+          onClear={() => go({ view: [] })}
+        />
       </div>
 
       {failed ? (
@@ -361,9 +358,13 @@ export default function OrderList() {
               <p className={styles.emptyTitle}>
                 {query.q.trim()
                   ? `Ninguna orden coincide con «${query.q.trim()}»`
-                  : query.view && EMPTY_VIEW[query.view]}
-                {query.q.trim() && query.view
-                  ? ` en «${VIEWS.find((v) => v.view === query.view)?.label}».`
+                  : query.view.length === 1
+                    ? EMPTY_VIEW[query.view[0]]
+                    : query.view.length > 1
+                      ? "Ninguna orden cumple a la vez los filtros elegidos"
+                      : "Ninguna orden coincide"}
+                {query.q.trim() && query.view.length
+                  ? ` en «${query.view.map((v) => VIEWS.find((x) => x.view === v)?.label).join(" + ")}».`
                   : "."}
               </p>
               <div className={styles.emptyActions}>

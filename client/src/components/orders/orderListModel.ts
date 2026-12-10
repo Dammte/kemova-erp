@@ -66,7 +66,8 @@ export interface OrderListPage {
 export interface ListQuery {
   tab: OrderTab;
   q: string;
-  view: OrderView | null;
+  /** Design R5 A·04: quick views combine (?vista=urgent,debt). */
+  view: OrderView[];
   /** Only this store's orders (?tienda=). */
   store: string | null;
   page: number;
@@ -135,13 +136,13 @@ const VIEW_VALUES = new Set<string>(VIEWS.map((v) => v.view));
 /** Reads the list state from the address, so going back keeps tab, search and page. */
 export function readQuery(params: URLSearchParams): ListQuery {
   const tab = params.get("tab") ?? "open";
-  const view = params.get("vista") ?? "";
+  const views = (params.get("vista") ?? "").split(",").filter((v) => VIEW_VALUES.has(v)) as OrderView[];
   const page = Number(params.get("page"));
   return {
     tab: TAB_VALUES.has(tab) ? (tab as OrderTab) : "open",
     q: params.get("q") ?? "",
     // ?debt=true is the older link to «Con saldo».
-    view: VIEW_VALUES.has(view) ? (view as OrderView) : params.get("debt") === "true" ? "debt" : null,
+    view: views.length ? [...new Set(views)] : params.get("debt") === "true" ? ["debt"] : [],
     store: params.get("tienda") || null,
     page: Number.isInteger(page) && page > 1 ? page : 1,
   };
@@ -153,7 +154,7 @@ export function queryString({ tab, q, view, store, page }: ListQuery, api = fals
   if (tab !== "open") params.set("tab", tab);
   if (q.trim()) params.set("q", q.trim());
   // The address speaks Spanish; the API keeps its own names.
-  if (view) params.set(api ? "view" : "vista", view);
+  if (view.length) params.set(api ? "view" : "vista", view.join(","));
   if (store) params.set(api ? "store" : "tienda", store);
   if (page > 1) params.set("page", String(page));
   return params.toString();
