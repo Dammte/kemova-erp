@@ -618,6 +618,15 @@ describe("OrderPanel charge", () => {
     expect(screen.queryByRole("form", { name: "Registrar cobro" })).toBeNull();
   });
 
+  it("refuses more than is owed and links to the order's page to change the price", async () => {
+    await open();
+    charge();
+    fireEvent.change(screen.getByLabelText("Importe"), { target: { value: "95" } });
+    expect(screen.getByRole("button", { name: /^Cobrar 95,00\s€$/ }).hasAttribute("disabled")).toBe(true);
+    const link = screen.getByRole("link", { name: "Cambiar el precio" });
+    expect(link.getAttribute("href")).toBe("/ordenes/o1?editar=servicios");
+  });
+
   it("offers half the pending amount and works out the change in cash", async () => {
     await open();
     charge();
