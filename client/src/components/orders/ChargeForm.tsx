@@ -18,7 +18,7 @@ export type Method = (typeof METHODS)[number][0];
 
 const METHOD_ICON = { cash: Banknote, card: CreditCard, bizum: Smartphone, transfer: Landmark, other: CircleEllipsis };
 /** Design R4: the methods as tiles with an icon. */
-const METHOD_TILES = METHODS.map(([value, label]) => {
+export const METHOD_TILES = METHODS.map(([value, label]) => {
   const Icon = METHOD_ICON[value];
   return { value, label, icon: <Icon size={20} aria-hidden /> };
 });
