@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { X } from "lucide-react";
 import { useAuth, type Role } from "@/components/auth/AuthProvider";
-import { Button, TextField } from "@/components/ui";
+import { Button, PageHeader, TextField } from "@/components/ui";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import {
   ROLE_LABEL,
@@ -125,12 +125,14 @@ function Users({ meId }: { meId: string | null }) {
   return (
     <div className={`${styles.page} ${creating ? styles.withCard : ""}`}>
       <section className={styles.listPane} aria-label="Usuarios">
-        <header className={styles.top}>
-          <h1 className={styles.title}>Usuarios</h1>
-          <Button variant="primary" size="sm" onClick={() => setCreating(true)}>
-            + Nuevo usuario
-          </Button>
-        </header>
+        <PageHeader
+          title="Usuarios"
+          primary={
+            <Button variant="primary" onClick={() => setCreating(true)}>
+              + Nuevo usuario
+            </Button>
+          }
+        />
 
         {issued && <IssuedPassword issued={issued} onClose={() => setIssued(null)} />}
         {problem && (
