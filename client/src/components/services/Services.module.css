@@ -80,16 +80,6 @@
 .count {
   color: var(--k-text-muted);
 }
-.check {
-  display: inline-flex;
-  align-items: flex-start;
-  gap: var(--k-space-2);
-  font: var(--k-text-sm);
-  cursor: pointer;
-}
-.check input {
-  margin-top: 3px;
-}
 .error {
   color: var(--k-danger);
 }

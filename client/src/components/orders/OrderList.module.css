@@ -362,11 +362,6 @@
   width: 36px;
   padding-right: 0;
 }
-.pick input {
-  width: 18px;
-  height: 18px;
-  cursor: pointer;
-}
 .rowPicked:not(.rowOpen) td {
   background: color-mix(in srgb, var(--k-accent-subtle) 50%, var(--k-surface));
 }
