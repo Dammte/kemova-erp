@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
-import { Button } from "@/components/ui";
+import { Button, Page, PageHeader, Select } from "@/components/ui";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import {
   SAMPLE_ORDER,
@@ -86,25 +86,23 @@ export function TemplatesPage() {
   const open = templates?.find((t) => t.trigger === current);
 
   return (
-    <div className={styles.page}>
-      <header className={styles.top}>
-        <div>
-          <h1 className={styles.title}>Plantillas</h1>
-          <p className={styles.muted}>Los textos de WhatsApp que se envían al cliente desde la orden.</p>
-        </div>
-        {isPartner && stores.length > 1 && (
-          <label className={styles.store}>
-            Tienda
-            <select value={storeId ?? ""} onChange={(e) => setStoreId(e.target.value)}>
-              {stores.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-      </header>
+    <Page width="read">
+      <PageHeader
+        title="Plantillas"
+        meta="Los textos de WhatsApp que se envían al cliente desde la orden."
+        controls={
+          isPartner &&
+          stores.length > 1 && (
+            <Select
+              label="Tienda"
+              hideLabel
+              options={stores.map((s) => ({ value: s.id, label: s.name }))}
+              value={storeId}
+              onChange={setStoreId}
+            />
+          )
+        }
+      />
 
       {failed && (
         <p role="alert" className={styles.error}>
@@ -147,7 +145,7 @@ export function TemplatesPage() {
           )}
         </div>
       )}
-    </div>
+    </Page>
   );
 }
 
