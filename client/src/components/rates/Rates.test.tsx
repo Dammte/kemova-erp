@@ -372,6 +372,31 @@ describe("RatesPage", () => {
     expect(text).toContain("Te queda (34 % del precio sin IVA)12,69\u00a0€");
   });
 
+  it("shows the breakdown of one quality at a time, in its own card", async () => {
+    const bd = (price: number, profit: number) => ({
+      price,
+      net: price / 1.21,
+      vat: price - price / 1.21,
+      part: null,
+      labour: null,
+      fixed: 0,
+      profit,
+      pct: 50,
+      low: false,
+    });
+    await show([
+      { ...COMPATIBLE, breakdown: bd(55, 10) },
+      { ...ORIGINAL, breakdown: bd(79, 20) },
+    ]);
+    fireEvent.click(within(matrix()).getByRole("button", { name: /^Batería Galaxy A54/ }));
+    const chosen = screen.getByRole("region", { name: "Tarifa elegida" });
+    within(chosen).getByRole("heading", { name: /Desglose del precio · Compatible/ });
+    expect(within(chosen).getByLabelText("Desglose del precio · Compatible").textContent).toContain("10,00");
+    fireEvent.click(within(within(chosen).getByRole("group", { name: "Calidad del desglose" })).getByRole("radio", { name: "Original" }));
+    expect(within(chosen).getByLabelText("Desglose del precio · Original").textContent).toContain("20,00");
+    expect(within(chosen).queryByLabelText("Desglose del precio · Compatible")).toBeNull();
+  });
+
   it("says what is missing when a price has no part cost or bench time", () => {
     const lines = breakdownLines({ price: 20, net: 16.53, vat: 3.47, part: null, labour: null, fixed: 0, profit: 16.53, pct: 100, low: false });
     expect(lines.map((l) => l.label)).toEqual([

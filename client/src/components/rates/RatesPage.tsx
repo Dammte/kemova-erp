@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Copy, FileText, Plus, Search } from "lucide-react";
-import { Button } from "@/components/ui";
+import { Button, Page, PageHeader, SegmentedControl } from "@/components/ui";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { API_URL, apiFetch } from "@/lib/api";
 import { formatEur } from "@/lib/format";
@@ -81,22 +81,15 @@ function WhatsApp({ group }: { group: RateGroup }) {
   return (
     <div className={styles.whatsapp} aria-label="Texto para WhatsApp" role="region">
       {choices.length > 1 && (
-        <div className={styles.chips} role="radiogroup" aria-label="Precio que se cita">
-          {choices.map((c) => (
-            <label key={c} className={styles.chip}>
-              <input
-                type="radio"
-                name={`choice-${group.key}`}
-                checked={choice === c}
-                onChange={() => {
-                  setChoice(c);
-                  setCopied(false);
-                }}
-              />
-              {choiceLabel(c)}
-            </label>
-          ))}
-        </div>
+        <SegmentedControl
+          label="Precio que se cita"
+          options={choices.map((c) => ({ value: c, label: choiceLabel(c) }))}
+          value={choice}
+          onChange={(c) => {
+            setChoice(c);
+            setCopied(false);
+          }}
+        />
       )}
       <p className={styles.message}>{text}</p>
       <p className={styles.copyRow}>
@@ -180,13 +173,31 @@ function PriceCell({ rate, label, onSaved }: { rate: RateRow; label: string; onS
   );
 }
 
-/** Owner only: what one price is made of, line by line. */
-function Breakdown({ row }: { row: RateRow }) {
-  if (!row.breakdown) return null;
+/**
+ * Owner only: what one price is made of, line by line (design R5 E·5.11: its
+ * own card in the panel, no longer a row to unfold). With several qualities
+ * a segmented control picks whose breakdown it shows.
+ */
+function Breakdown({ rows }: { rows: RateRow[] }) {
+  const priced = rows.filter((r) => r.breakdown);
+  const [chosen, setChosen] = useState(priced[0]?.id ?? "");
+  const row = priced.find((r) => r.id === chosen) ?? priced[0];
+  if (!row?.breakdown) return null;
   const quality = row.quality ? ` · ${QUALITY_LABEL[row.quality]}` : "";
   return (
-    <details className={styles.breakdown}>
-      <summary>Desglose del precio{quality}</summary>
+    <section className={styles.breakdown} aria-labelledby={`desglose-${row.id}`}>
+      <h3 id={`desglose-${row.id}`} className={styles.breakdownTitle}>
+        Desglose del precio{quality}
+        <span className={styles.ownerOnly}>solo tú</span>
+      </h3>
+      {priced.length > 1 && (
+        <SegmentedControl
+          label="Calidad del desglose"
+          options={priced.map((r) => ({ value: r.id, label: r.quality ? QUALITY_LABEL[r.quality] : "Precio" }))}
+          value={row.id}
+          onChange={setChosen}
+        />
+      )}
       <dl aria-label={`Desglose del precio${quality}`}>
         {breakdownLines(row.breakdown).map((l) => (
           <div key={l.label} className={l.kind === "result" ? (row.breakdown?.low ? styles.resultLow : styles.result) : undefined}>
@@ -196,9 +207,9 @@ function Breakdown({ row }: { row: RateRow }) {
         ))}
       </dl>
       <p className={styles.muted}>
-        Si la orden llega por una tienda aliada, a lo que te queda se le resta su comisión. Solo tú ves este desglose.
+        Si la orden llega por una tienda aliada, a lo que te queda se le resta su comisión.
       </p>
-    </details>
+    </section>
   );
 }
 
@@ -246,9 +257,7 @@ function RateCard({
           <dd>{g.estimatedTime ?? "—"}</dd>
         </div>
       </dl>
-      {(g.single ? [g.single] : g.options).map((r) => (
-        <Breakdown key={r.id} row={r} />
-      ))}
+      <Breakdown key={g.key} rows={g.single ? [g.single] : g.options} />
       {editing && [g.single, ...g.options].some((r) => r?.id === editing) ? (
         <RateEditor id={editing} onCancel={() => onEditDone(false)} onSaved={() => onEditDone(true)} />
       ) : (
@@ -326,9 +335,12 @@ export function RatesPage() {
   };
 
   return (
-    <div className={styles.page}>
-      <h1 className={styles.title}>Tarifas</h1>
-      <RatesTabs current="matriz" />
+    <Page>
+      <PageHeader
+        title="Tarifas"
+        meta={rows ? `${rows.length} ${rows.length === 1 ? "precio" : "precios"}` : undefined}
+        controls={<RatesTabs current="matriz" />}
+      />
       {onEdit && rows && <PricingRulePanel lowCount={rows.filter((r) => r.margin?.low).length} />}
 
       <div className={styles.toolbar}>
@@ -349,14 +361,12 @@ export function RatesPage() {
             }}
           />
         </div>
-        <div className={styles.segmented} role="radiogroup" aria-label="Calidad de la pieza">
-          {shown.map(([q, label]) => (
-            <label key={q} className={styles.segment}>
-              <input type="radio" name="quality" checked={quality === q} onChange={() => setQuality(q)} />
-              {label}
-            </label>
-          ))}
-        </div>
+        <SegmentedControl
+          label="Calidad de la pieza"
+          options={shown.map(([q, label]) => ({ value: q, label }))}
+          value={quality}
+          onChange={setQuality}
+        />
         {onEdit && (
           <Button size="sm" variant={editMatrix ? "primary" : "secondary"} onClick={() => setEditMatrix((on) => !on)}>
             {editMatrix ? "Terminar edición" : "Editar matriz"}
@@ -489,6 +499,6 @@ export function RatesPage() {
           )}
         </div>
       )}
-    </div>
+    </Page>
   );
 }
