@@ -1,4 +1,5 @@
 /** «Proveedores › Devoluciones» (Daniel, 2026-12-06): parts sent back to a supplier. */
+import type { DocTone } from "@/components/ui";
 import { formatEur } from "@/lib/format";
 
 export type ReturnStatus = "draft" | "sent" | "credited";
@@ -10,6 +11,13 @@ export const STATUS_LABEL: Record<ReturnStatus, string> = {
   credited: "Abonada",
 };
 export const RETURN_STATUSES: ReturnStatus[] = ["draft", "sent", "credited"];
+
+/** The document chip of each state (design R5 C). */
+export const STATUS_TONE: Record<ReturnStatus, DocTone> = {
+  draft: "draft",
+  sent: "pending",
+  credited: "done",
+};
 
 export const REASON_LABEL: Record<ReturnReason, string> = {
   unused: "No usada",
@@ -99,4 +107,13 @@ export function shortLines(lines: ReturnLine[]): string[] {
     units.set(l.inventoryId, u);
   }
   return [...units.values()].filter((u) => u.qty > u.stock).map((u) => `${u.name}: hay ${u.stock}, devuelves ${u.qty}`);
+}
+
+/** What to look at in a supplier's balance, or nothing. */
+export function balanceWarning(b: ReturnBalance): string | undefined {
+  const parts = [
+    b.overdueReturns > 0 ? `${b.overdueReturns} sin abono hace más de 30 días` : null,
+    Number(b.lost) > 0 ? `Perdido: ${formatEur(b.lost)}` : null,
+  ].filter(Boolean);
+  return parts.length ? parts.join(" · ") : undefined;
 }

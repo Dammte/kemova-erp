@@ -123,11 +123,13 @@ describe("SupplierReturnsPage", () => {
   it("lists the returns with what each supplier still owes and has lost", async () => {
     await show();
     expect(screen.getByRole("link", { name: /Devoluciones/ }).getAttribute("aria-current")).toBe("page");
-    const owed = screen.getByRole("list", { name: "Lo que deben los proveedores" });
-    expect(owed.textContent).toMatch(/RPhone · pendiente de abonar 60,00\s€ \(1 devolución\)/);
-    within(owed).getByText(/1 sin abono hace más de 30 días/);
-    within(owed).getByText(/Perdido: 7,50\s€/);
+    const owed = screen.getByRole("region", { name: "Saldos por proveedor" });
+    expect(owed.textContent).toMatch(/RPhone60,00\s€pendiente de abonar · 1 devolución/);
+    within(owed).getByText(/1 sin abono hace más de 30 días · Perdido: 7,50\s€/);
     screen.getByText("DV-0001");
+    // Tapping the supplier filters the list by it.
+    fireEvent.click(within(owed).getByRole("button", { name: /RPhone/ }));
+    expect(replace).toHaveBeenLastCalledWith("/proveedores/devoluciones?proveedor=p1", { scroll: false });
   });
 
   it("opens the supplier's draft with «Nueva devolución» (one supplier: no need to choose)", async () => {
