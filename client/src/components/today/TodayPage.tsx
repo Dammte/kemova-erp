@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
-import { CheckCircle2, Phone } from "lucide-react";
+import { CheckCircle2, ChevronRight, Phone, Plus } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { BackupReminder } from "@/components/backup/BackupReminder";
 import { PickupReminders } from "@/components/notices/PickupReminders";
-import { Button, KpiGrid, KpiTile, Select } from "@/components/ui";
+import { whatsappHref } from "@/components/orders/orderDetail";
+import { Button, KpiGrid, KpiTile, Page, PageHeader, Select } from "@/components/ui";
 import { API_URL, apiFetch } from "@/lib/api";
 import { formatEur } from "@/lib/format";
 import { ago, appointmentWhen, expiresIn, longDate, sentOn, versusLastWeek, type TodaySummary } from "./today";
@@ -56,24 +57,36 @@ export function TodayPage() {
   }, [storeId, attempt]);
 
   const c = data?.counts;
+  const storeName = stores.find((s) => s.id === storeId)?.name ?? "Todas las tiendas";
+  const showStores = isPartner && stores.length > 1;
+  const cards = data ? todayCards(data, isPartner) : [];
   return (
-    <div className={styles.page}>
-      <header className={styles.top}>
-        <div>
-          <h1 className={styles.title}>Hoy</h1>
-          {data && <p className={styles.muted}>{longDate(data.date)}</p>}
-        </div>
-        {isPartner && stores.length > 1 && (
-          <Select
-            label="Tienda"
-            hideLabel
-            className={styles.store}
-            options={[{ value: "", label: "Todas las tiendas" }, ...stores.map((s) => ({ value: s.id, label: s.name }))]}
-            value={storeId}
-            onChange={setStoreId}
-          />
-        )}
-      </header>
+    <Page label="Hoy">
+      <PageHeader
+        title="Hoy"
+        meta={data ? `${longDate(data.date)}${showStores ? ` · ${storeName}` : ""}` : undefined}
+        controls={
+          showStores && (
+            <Select
+              label="Tienda"
+              hideLabel
+              className={styles.store}
+              options={[
+                { value: "", label: "Todas las tiendas" },
+                ...stores.map((s) => ({ value: s.id, label: s.name })),
+              ]}
+              value={storeId}
+              onChange={setStoreId}
+            />
+          )
+        }
+        primary={
+          <Link href="/ordenes/nueva" className={styles.primaryLink}>
+            <Plus size={16} aria-hidden />
+            Nueva orden
+          </Link>
+        }
+      />
 
       {failed && (
         <div role="alert" className={styles.error}>
@@ -116,7 +129,12 @@ export function TodayPage() {
             />
             {/* Design R3: the day's takings are for the partner; a store sees what it is owed. */}
             {isPartner && (
-              <KpiTile label="Cobrado hoy" value={formatEur(c.collectedToday)} sub="Cobros menos devoluciones" href="/dinero" />
+              <KpiTile
+                label="Cobrado hoy"
+                value={formatEur(c.collectedToday)}
+                sub="Cobros menos devoluciones"
+                href="/dinero"
+              />
             )}
             <KpiTile
               label="Pendiente de cobro"
@@ -130,213 +148,267 @@ export function TodayPage() {
 
           <PickupReminders />
 
-          <div className={styles.cards}>
-            {data.appointments && data.appointments.total > 0 && (
-              <Card title="Citas de hoy y mañana" total={data.appointments.total} empty="" more="/ordenes?tab=pendiente_cliente">
-                {data.appointments.rows.map((r) => (
-                  <Row
-                    key={r.id}
-                    head={`${appointmentWhen(r.at, r.dayOffset)} · ${r.code} · ${r.clientName}${r.model ? ` · ${r.model}` : ""}`}
-                    sub={r.note ?? (r.status === "pendiente_cliente" ? "Pendiente del cliente" : "Orden en marcha")}
-                    late={r.dayOffset < 0}
-                    action={
-                      <Link href={order(r.id)} className={styles.action}>
-                        Ver orden
-                      </Link>
-                    }
-                  />
-                ))}
-              </Card>
-            )}
-            <Card
-              title="Para avisar"
-              total={data.toNotify.total}
-              empty="Nada pendiente. Todas las órdenes finalizadas tienen aviso."
-            >
-              {data.toNotify.rows.map((r) => (
-                <Row
-                  key={r.id}
-                  head={`${r.code} · ${r.clientName}${r.model ? ` · ${r.model}` : ""}`}
-                  sub={`Finalizada ${ago(r.days)} · sin aviso`}
-                  action={
-                    <Link href={order(r.id)} className={styles.action}>
-                      Avisar
-                    </Link>
-                  }
-                />
+          {cards.length === 0 ? (
+            <p className={styles.allDone}>
+              <CheckCircle2 size={18} aria-hidden className={styles.ok} />
+              Todo al día. No hay nada pendiente para hoy.
+            </p>
+          ) : (
+            <div className={styles.cards}>
+              {cards.map((card) => (
+                <Card key={card.title} {...card} />
               ))}
-            </Card>
-            <Card title="Esperando pieza > 7 días" total={data.lateParts.total} empty="Ninguna pieza retrasada.">
-              {data.lateParts.rows.map((r) => (
-                <Row
-                  key={r.id}
-                  head={`${r.code} · ${r.clientName}${r.model ? ` · ${r.model}` : ""}`}
-                  sub={`${r.days} días esperando`}
-                  late
-                  action={
-                    <Link href={order(r.id)} className={styles.action}>
-                      Ver orden
-                    </Link>
-                  }
-                />
-              ))}
-            </Card>
-            <Card title="Sin recoger > 30 días" total={data.uncollected.total} empty="Ningún equipo lleva un mes sin recoger.">
-              {data.uncollected.rows.map((r) => (
-                <Row
-                  key={r.id}
-                  head={`${r.code} · ${r.clientName}${r.model ? ` · ${r.model}` : ""}`}
-                  sub={[
-                    `${r.days} días`,
-                    Number(r.balance) > 0 ? `debe ${formatEur(r.balance)}` : "pagado",
-                    r.notices ? `${r.notices} ${r.notices === 1 ? "aviso enviado" : "avisos enviados"}` : "sin avisos",
-                  ].join(" · ")}
-                  late
-                  action={
-                    r.phone ? (
-                      <a href={`tel:${r.phone.replace(/\s/g, "")}`} className={styles.action}>
-                        <Phone size={14} aria-hidden />
-                        Llamar
-                      </a>
-                    ) : (
-                      <Link href={order(r.id)} className={styles.action}>
-                        Ver orden
-                      </Link>
-                    )
-                  }
-                />
-              ))}
-            </Card>
-            {data.expiringQuotes.total > 0 && (
-              <Card title="Presupuestos por caducar" total={data.expiringQuotes.total} empty="" more="/presupuestos">
-                {data.expiringQuotes.rows.map((r) => (
-                  <Row
-                    key={r.id}
-                    head={`${r.code} · ${r.clientName}`}
-                    sub={expiresIn(r.daysLeft)}
-                    late={r.daysLeft <= 1}
-                    action={
-                      <Link href={`/presupuestos?presupuesto=${r.id}`} className={styles.action}>
-                        Ver presupuesto
-                      </Link>
-                    }
-                  />
-                ))}
-              </Card>
-            )}
-            {isPartner && data.incoming && data.incoming.total > 0 && (
-              <Card
-                title="Por recibir de tiendas"
-                total={data.incoming.total}
-                empty=""
-                more="/envios?estado=sent"
-              >
-                {data.incoming.rows.map((r) => (
-                  <Row
-                    key={r.id}
-                    head={`${r.code} · ${r.fromStore} · ${r.devices} ${r.devices === 1 ? "equipo" : "equipos"}`}
-                    sub={sentOn(r.sentAt)}
-                    action={
-                      <Link href={`/envios?envio=${r.id}`} className={styles.action}>
-                        Recibir
-                      </Link>
-                    }
-                  />
-                ))}
-              </Card>
-            )}
-            {data.supplierOrders && data.supplierOrders.total > 0 && (
-              <Card
-                title="Pedidos al proveedor por recibir"
-                total={data.supplierOrders.total}
-                empty=""
-                more="/proveedores/pedidos?estado=PENDIENTE"
-              >
-                {data.supplierOrders.rows.map((r) => (
-                  <Row
-                    key={r.id}
-                    head={[
-                      r.reference,
-                      r.supplier,
-                      `${r.lines} ${r.lines === 1 ? "línea" : "líneas"}`,
-                      r.amount ? formatEur(r.amount) : "",
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                    sub={r.supplierStatus ?? "Pendiente de revisar"}
-                    action={
-                      <Link href={`/proveedores/pedidos?pedido=${r.id}`} className={styles.action}>
-                        Revisar y recibir
-                      </Link>
-                    }
-                  />
-                ))}
-              </Card>
-            )}
-            {data.lowStock && (
-              <Card title="Stock bajo" total={data.lowStock.total} empty="Todo por encima del mínimo." more="/inventario?bajo=1">
-                {data.lowStock.rows.map((r) => (
-                  <Row
-                    key={r.id}
-                    head={`${r.sku} · ${r.name}`}
-                    sub={`Stock ${r.stock} · mín. ${r.minimalStock}`}
-                    late={r.stock === 0}
-                  />
-                ))}
-              </Card>
-            )}
-          </div>
+            </div>
+          )}
         </>
       )}
-    </div>
+    </Page>
   );
 }
 
-function Card({
-  title,
-  total,
-  empty,
-  more = "/ordenes",
-  children,
-}: {
+interface RowData {
+  key: string;
+  /** Line 1, in bold: when it happens or how long it has been. */
+  when: string;
+  code: string;
+  /** Line 2: who and what, never cut. */
+  who: string;
+  /** Line 3, optional, in grey. */
+  note?: string | null;
+  /** The whole row leads here. */
+  href?: string;
+  action?: ReactNode;
+  late?: boolean;
+}
+
+interface CardData {
   title: string;
   total: number;
-  empty: string;
-  more?: string;
-  children: ReactNode;
-}) {
+  rows: RowData[];
+  more?: { label: string; href: string };
+  /** Only the partner sees it: «solo tú». */
+  ownerOnly?: boolean;
+}
+
+const who = (clientName: string, model: string | null, ...more: string[]) =>
+  [clientName, model, ...more].filter(Boolean).join(" · ");
+
+const orderLink = (id: string, label: string) => (
+  <Link href={order(id)} className={styles.action}>
+    {label}
+  </Link>
+);
+
+/**
+ * Design R5 5.6: the cards in the order the day is dealt with. Empty ones are
+ * left out, so the grid only shows what needs doing.
+ */
+function todayCards(data: TodaySummary, isPartner: boolean): CardData[] {
+  const cards: CardData[] = [];
+  const appointments = data.appointments;
+  if (appointments) {
+    cards.push({
+      title: "Citas de hoy y mañana",
+      total: appointments.total,
+      more: { label: "Ver todas las citas", href: "/ordenes?tab=pendiente_cliente" },
+      rows: appointments.rows.map((r) => {
+        const late = r.dayOffset < 0;
+        return {
+          key: r.id,
+          when: appointmentWhen(r.at, r.dayOffset),
+          code: r.code,
+          who: who(r.clientName, r.model),
+          note: r.note,
+          href: order(r.id),
+          late,
+          // A missed appointment is chased on WhatsApp; the others open the order.
+          action:
+            late && r.phone ? (
+              <a href={whatsappHref(r.phone)} target="_blank" rel="noreferrer" className={styles.action}>
+                Avisar
+              </a>
+            ) : (
+              orderLink(r.id, "Ver orden")
+            ),
+        };
+      }),
+    });
+  }
+  cards.push(
+    {
+      title: "Para avisar",
+      total: data.toNotify.total,
+      more: { label: `Ver las ${data.toNotify.total} en Órdenes`, href: "/ordenes?tab=finalizado" },
+      rows: data.toNotify.rows.map((r) => ({
+        key: r.id,
+        when: `Finalizada ${ago(r.days)}`,
+        code: r.code,
+        who: who(r.clientName, r.model),
+        note: "Sin aviso enviado",
+        href: order(r.id),
+        action: orderLink(r.id, "Avisar"),
+      })),
+    },
+    {
+      title: "Sin recoger > 30 días",
+      total: data.uncollected.total,
+      more: { label: `Ver las ${data.uncollected.total} en Órdenes`, href: "/ordenes?tab=finalizado" },
+      rows: data.uncollected.rows.map((r) => ({
+        key: r.id,
+        when: `${r.days} días`,
+        code: r.code,
+        who: who(r.clientName, r.model, Number(r.balance) > 0 ? `debe ${formatEur(r.balance)}` : "pagado"),
+        note: r.notices ? `${r.notices} ${r.notices === 1 ? "aviso enviado" : "avisos enviados"}` : "Sin avisos",
+        href: order(r.id),
+        late: true,
+        action: r.phone ? (
+          <a href={`tel:${r.phone.replace(/\s/g, "")}`} className={styles.action}>
+            <Phone size={14} aria-hidden />
+            Llamar
+          </a>
+        ) : (
+          orderLink(r.id, "Ver orden")
+        ),
+      })),
+    },
+    {
+      title: "Esperando pieza > 7 días",
+      total: data.lateParts.total,
+      more: { label: "Ver en Órdenes", href: "/ordenes?tab=pendiente_piezas" },
+      rows: data.lateParts.rows.map((r) => ({
+        key: r.id,
+        when: `${r.days} días esperando`,
+        code: r.code,
+        who: who(r.clientName, r.model),
+        href: order(r.id),
+        late: true,
+        action: orderLink(r.id, "Ver orden"),
+      })),
+    },
+    {
+      title: "Presupuestos por caducar",
+      total: data.expiringQuotes.total,
+      more: { label: "Ver presupuestos", href: "/presupuestos" },
+      rows: data.expiringQuotes.rows.map((r) => ({
+        key: r.id,
+        when: expiresIn(r.daysLeft),
+        code: r.code,
+        who: r.clientName,
+        href: `/presupuestos?presupuesto=${r.id}`,
+        late: r.daysLeft <= 1,
+        action: (
+          <Link href={`/presupuestos?presupuesto=${r.id}`} className={styles.action}>
+            Ver presupuesto
+          </Link>
+        ),
+      })),
+    },
+  );
+  // Envíos is hidden from the stores for now (Daniel, 2026-12-03).
+  if (isPartner && data.incoming) {
+    cards.push({
+      title: "Por recibir de tiendas",
+      total: data.incoming.total,
+      ownerOnly: true,
+      more: { label: "Ver envíos", href: "/envios?estado=sent" },
+      rows: data.incoming.rows.map((r) => ({
+        key: r.id,
+        when: sentOn(r.sentAt),
+        code: r.code,
+        who: `${r.fromStore} · ${r.devices} ${r.devices === 1 ? "equipo" : "equipos"}`,
+        href: `/envios?envio=${r.id}`,
+        action: (
+          <Link href={`/envios?envio=${r.id}`} className={styles.action}>
+            Recibir
+          </Link>
+        ),
+      })),
+    });
+  }
+  if (data.supplierOrders) {
+    cards.push({
+      title: "Pedidos al proveedor por recibir",
+      total: data.supplierOrders.total,
+      ownerOnly: true,
+      more: { label: "Ver pedidos", href: "/proveedores/pedidos?estado=PENDIENTE" },
+      rows: data.supplierOrders.rows.map((r) => ({
+        key: r.id,
+        when: r.supplierStatus ?? "Pendiente de revisar",
+        code: r.reference,
+        who: [r.supplier, `${r.lines} ${r.lines === 1 ? "línea" : "líneas"}`, r.amount ? formatEur(r.amount) : ""]
+          .filter(Boolean)
+          .join(" · "),
+        href: `/proveedores/pedidos?pedido=${r.id}`,
+        action: (
+          <Link href={`/proveedores/pedidos?pedido=${r.id}`} className={styles.action}>
+            Revisar y recibir
+          </Link>
+        ),
+      })),
+    });
+  }
+  if (data.lowStock) {
+    cards.push({
+      title: "Stock bajo",
+      total: data.lowStock.total,
+      ownerOnly: true,
+      more: { label: "Ver en Inventario", href: "/inventario?bajo=1" },
+      rows: data.lowStock.rows.map((r) => ({
+        key: r.id,
+        when: r.stock <= 0 ? "Agotado" : `Quedan ${r.stock}`,
+        code: r.sku,
+        who: `${r.name} · mínimo ${r.minimalStock}`,
+        late: r.stock <= 0,
+      })),
+    });
+  }
+  return cards.filter((card) => card.total > 0);
+}
+
+function Card({ title, total, rows, more, ownerOnly }: CardData) {
   const id = `card-${title.replace(/\W+/g, "-")}`;
   return (
     <section className={styles.card} aria-labelledby={id}>
-      <h2 id={id} className={styles.cardTitle}>
-        {title}
+      <div className={styles.cardHead}>
+        <h2 id={id} className={styles.cardTitle}>
+          {title}
+        </h2>
         <span className={styles.count}>{total}</span>
-        {total > 0 && (
-          <Link href={more} className={styles.more}>
-            Ver todo
-          </Link>
-        )}
-      </h2>
-      {total === 0 ? (
-        <p className={styles.emptyLine}>
-          <CheckCircle2 size={16} aria-hidden className={styles.ok} />
-          {empty}
-        </p>
-      ) : (
-        <ul className={styles.rows}>{children}</ul>
+        {ownerOnly && <span className={styles.owner}>solo tú</span>}
+      </div>
+      <ul className={styles.rows}>
+        {rows.map(({ key, ...row }) => (
+          <Row key={key} {...row} />
+        ))}
+      </ul>
+      {more && (
+        <Link href={more.href} className={styles.more}>
+          {more.label}
+          <ChevronRight size={14} aria-hidden />
+        </Link>
       )}
     </section>
   );
 }
 
-function Row({ head, sub, action, late }: { head: string; sub: string; action?: ReactNode; late?: boolean }) {
+/** Design R5 5.6 «Fila de cita», for every card: two or three lines, never cut with «…». */
+function Row({ when, code, who: line2, note, href, action, late }: Omit<RowData, "key">) {
   return (
-    <li className={styles.row}>
-      <div className={styles.rowText}>
-        <p>{head}</p>
-        <p className={late ? styles.late : styles.muted}>{sub}</p>
-      </div>
-      {action}
+    <li className={late ? `${styles.row} ${styles.rowLate}` : styles.row}>
+      <p className={styles.when}>
+        <strong>{when}</strong>
+        {" · "}
+        {href ? (
+          <Link href={href} className={styles.rowLink}>
+            {code}
+          </Link>
+        ) : (
+          code
+        )}
+      </p>
+      {action && <div className={styles.rowAction}>{action}</div>}
+      <p className={styles.who}>{line2}</p>
+      {note && <p className={styles.note}>{note}</p>}
     </li>
   );
 }

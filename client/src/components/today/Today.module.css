@@ -1,33 +1,6 @@
-.page {
-  display: flex;
-  flex-direction: column;
-  gap: var(--k-space-4);
-  padding: var(--k-space-6);
-  font: var(--k-text-base);
-  color: var(--k-text);
-  background: var(--k-bg);
-  min-height: 100%;
-}
-.page p {
-  margin: 0;
-}
-.top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--k-space-3);
-}
-.title {
-  margin: 0;
-  font: var(--k-text-xl);
-}
 .muted {
+  margin: 0;
   color: var(--k-text-muted);
-  font: var(--k-text-sm);
-}
-.late {
-  color: var(--k-danger);
   font: var(--k-text-sm);
 }
 .error {
@@ -36,114 +9,201 @@
 .store {
   width: 220px;
 }
-
-.cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-  gap: var(--k-space-3);
-  align-items: start;
+.primaryLink {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-2);
+  height: var(--k-control-h);
+  padding: 0 var(--k-space-4);
+  border-radius: var(--k-radius-md);
+  background: var(--k-accent);
+  color: var(--k-surface);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
 }
-@media (max-width: 400px) {
+.primaryLink:hover {
+  background: var(--k-accent-hover);
+}
+
+/* Design R5 5.6: columns that fill top to bottom, so short cards move up and
+   leave no gaps. Three at 1440, two at 1024, one at 768 and 390. */
+.cards {
+  columns: 3;
+  column-gap: var(--k-space-3);
+}
+@media (max-width: 1279px) {
   .cards {
-    grid-template-columns: minmax(0, 1fr);
+    columns: 2;
+  }
+}
+@media (max-width: 899px) {
+  .cards {
+    columns: 1;
   }
 }
 .card {
   display: flex;
   flex-direction: column;
-  gap: var(--k-space-2);
-  padding: var(--k-space-4);
+  margin: 0 0 var(--k-space-3);
+  break-inside: avoid;
   border: var(--k-border-w) solid var(--k-border);
   border-radius: var(--k-radius-lg);
   background: var(--k-surface);
-  min-width: 0;
+  overflow: hidden;
 }
-.cardTitle {
+.cardHead {
   display: flex;
   align-items: center;
   gap: var(--k-space-2);
-  margin: 0;
-  font: var(--k-text-lg);
+  padding: var(--k-space-3) var(--k-space-4);
+  border-bottom: var(--k-border-w) solid var(--k-border);
 }
-.count {
+.cardTitle {
+  margin: 0;
+  font: var(--k-text-base);
+  font-weight: 600;
+}
+.count,
+.owner {
   min-width: 22px;
-  padding: 0 var(--k-space-1);
+  padding: 0 var(--k-space-2);
   border-radius: var(--k-radius-full);
   background: var(--k-subtle);
+  color: var(--k-text-muted);
   font: var(--k-text-xs);
   line-height: 22px;
   text-align: center;
 }
-.more {
+.owner {
   margin-left: auto;
-  color: var(--k-accent);
-  font: var(--k-text-sm);
-  white-space: nowrap;
+  border: var(--k-border-w) solid var(--k-border);
+  background: transparent;
 }
-.emptyLine {
+.allDone {
   display: flex;
   align-items: center;
   gap: var(--k-space-2);
+  margin: 0;
+  padding: var(--k-space-6);
+  border: var(--k-border-w) dashed var(--k-border);
+  border-radius: var(--k-radius-lg);
   color: var(--k-text-muted);
-  font: var(--k-text-sm);
 }
 .ok {
   color: var(--k-success, var(--k-accent));
   flex-shrink: 0;
 }
 .rows {
-  display: flex;
-  flex-direction: column;
   margin: 0;
   padding: 0;
   list-style: none;
 }
+
+/* Line 1 «Hoy · 17:30 · MP-0142» with the action at its right; line 2 who and
+   what, wrapping rather than cut; line 3 the note in grey. The whole row leads
+   to the order (the code's link covers it); the action sits above. */
 .row {
-  display: flex;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--k-space-3);
+  row-gap: 2px;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--k-space-3);
-  padding: var(--k-space-2) 0;
-  border-top: var(--k-border-w) solid var(--k-border);
+  padding: var(--k-space-2) var(--k-space-4);
+  border-bottom: var(--k-border-w) solid var(--k-border);
 }
-.rowText {
-  min-width: 0;
+.row:hover {
+  background: var(--k-subtle);
 }
-.rowText p:first-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.row p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.rowLate {
+  background: color-mix(in srgb, var(--k-warning) 7%, var(--k-surface));
+}
+.rowLate .when strong {
+  color: var(--k-warning);
+}
+.rowLate .action {
+  border-color: color-mix(in srgb, var(--k-warning) 45%, var(--k-surface));
+  color: var(--k-warning);
+  font-weight: 600;
+}
+.when {
+  font: var(--k-text-sm);
+}
+.when strong {
+  font-weight: 600;
+}
+.rowLink {
+  color: var(--k-text-muted);
+  text-decoration: none;
+}
+.rowLink::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.rowLink:focus-visible {
+  outline: none;
+}
+.rowLink:focus-visible::after {
+  outline: 2px solid var(--k-accent);
+  outline-offset: -2px;
+}
+.rowAction {
+  position: relative;
+  z-index: 1;
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+.who {
+  grid-column: 1;
+  font: var(--k-text-sm);
+}
+.note {
+  grid-column: 1 / -1;
+  color: var(--k-text-muted);
+  font: var(--k-text-xs);
 }
 .action {
   display: inline-flex;
   align-items: center;
   gap: var(--k-space-1);
-  flex-shrink: 0;
   padding: var(--k-space-1) var(--k-space-3);
   border: var(--k-border-w) solid var(--k-border-strong);
   border-radius: var(--k-radius-md);
+  background: var(--k-surface);
   color: var(--k-text);
   font: var(--k-text-sm);
   text-decoration: none;
+  white-space: nowrap;
 }
 .action:hover {
   background: var(--k-subtle);
 }
+.more {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-1);
+  padding: var(--k-space-2) var(--k-space-4);
+  color: var(--k-accent);
+  font: var(--k-text-sm);
+  text-decoration: none;
+}
 .action:focus-visible,
-.more:focus-visible {
+.more:focus-visible,
+.primaryLink:focus-visible {
   outline: none;
   box-shadow: var(--k-focus-ring);
 }
 
-
-/* Design R3, phone: each list row is a 56px tap target (the figures: ui/Kpi). */
+/* Phone: each row is a 56px tap target (the figures: ui/Kpi). */
 @media (max-width: 600px) {
-  .page {
-    padding: var(--k-space-4);
-  }
   .row {
     min-height: 56px;
-    padding: var(--k-space-1) 0;
   }
   .action {
     min-height: 40px;
