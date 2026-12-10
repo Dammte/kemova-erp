@@ -1,0 +1,51 @@
+/* Design R5 D «Reglas de tabla numérica»: amounts right aligned with
+   tabular figures, one «−» sign, red only for a real loss, totals in bold
+   over a 1,5 px line, runs of empty rows grouped and dimmed. */
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font: var(--k-text-sm);
+}
+
+.table th,
+.table td {
+  padding: var(--k-space-2);
+  border-bottom: var(--k-border-w) solid var(--k-border);
+  text-align: left;
+}
+
+.table thead th {
+  color: var(--k-text-muted);
+  font-weight: 500;
+}
+
+.table .num {
+  text-align: right;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* A loss: the only red figure. Exits and costs keep the «−» in black. */
+.loss {
+  color: var(--k-danger);
+  font-weight: 600;
+}
+
+.table .total th,
+.table .total td {
+  border-top: 1.5px solid var(--k-text);
+  border-bottom: 0;
+  font-weight: 600;
+}
+
+.table .quiet td {
+  color: var(--k-text-muted);
+}
+
+/* No figure at all: a dash, never «0,00 €». */
+.none {
+  color: var(--k-text-muted);
+}
