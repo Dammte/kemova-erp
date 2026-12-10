@@ -17,11 +17,12 @@ export class OpenInvoiceReportDto {
   month: string;
 }
 
+/** The reason is optional (Daniel, 2026-12-10). */
 export class ExcludeOrderDto {
+  @IsOptional()
   @IsString()
-  @IsNotEmpty({ message: 'Escribe por qué no se factura' })
   @MaxLength(200)
-  reason: string;
+  reason?: string;
 }
 
 export class MarkReadyDto {

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   Button,
@@ -364,7 +365,7 @@ function Report({
                   form={
                     <div className={styles.leave}>
                       <SegmentedControl
-                        label={`¿Por qué se quita ${l.orderCode}?`}
+                        label={`¿Por qué se quita ${l.orderCode}? (opcional)`}
                         options={LEAVE_OUT_REASONS.map((x) => ({
                           value: x,
                           label: x,
@@ -382,9 +383,8 @@ function Report({
                         />
                       )}
                       <p className={styles.muted}>
-                        {reasonText
-                          ? "Quedará abajo, tachada, con «Volver a incluir»."
-                          : "Elige un motivo para poder quitarla."}
+                        El motivo es opcional. Quedará abajo, tachada, con
+                        «Volver a incluir».
                       </p>
                       <div className={styles.leaveActions}>
                         <Button
@@ -397,9 +397,6 @@ function Report({
                         <Button
                           size="sm"
                           loading={busy}
-                          disabledReason={
-                            reasonText ? undefined : "Elige un motivo."
-                          }
                           onClick={() => void leaveOut(l)}
                         >
                           Quitar {l.orderCode}
@@ -429,11 +426,13 @@ function Report({
             {excluded.map((l) => (
               <li key={l.orderId}>
                 <span>
-                  {l.orderCode} · {day(l.finishedAt)} · {l.device ?? "—"}
+                  {l.orderCode} · {day(l.finishedAt)} · <OrderLink line={l} />
                 </span>
-                <span className={styles.reason}>
-                  Motivo: {l.excluded?.reason}
-                </span>
+                {l.excluded?.reason && (
+                  <span className={styles.reason}>
+                    Motivo: {l.excluded.reason}
+                  </span>
+                )}
                 <s className={num.num}>{formatEur(l.toKenova)}</s>
                 {review && (
                   <button
@@ -593,6 +592,23 @@ function Report({
 }
 
 /** An invoiced order and, while it is being left out, the question why. */
+/**
+ * The device, linked to its order in a new tab so the review is not lost
+ * (Daniel, 2026-12-10).
+ */
+function OrderLink({ line: l }: { line: ReportLine }) {
+  return (
+    <Link
+      href={`/ordenes/${l.orderId}`}
+      target="_blank"
+      className={styles.link}
+      aria-label={`Abrir la orden ${l.orderCode}${l.device ? ` (${l.device})` : ""}`}
+    >
+      {l.device ?? "Ver orden"}
+    </Link>
+  );
+}
+
 function LineRows({
   line: l,
   review,
@@ -613,7 +629,9 @@ function LineRows({
       <tr className={asking ? styles.asking : undefined}>
         <td>{l.orderCode}</td>
         <td>{day(l.finishedAt)}</td>
-        <td>{l.device ?? "—"}</td>
+        <td>
+          <OrderLink line={l} />
+        </td>
         <td className={num.num}>{formatEur(l.price)}</td>
         <td className={num.num}>{formatEur(l.commissionAmount)}</td>
         <td className={num.num}>{formatEur(l.toKenova)}</td>
