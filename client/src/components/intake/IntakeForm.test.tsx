@@ -665,4 +665,13 @@ describe("ratesOfModel", () => {
     expect(ratesOfModel(rows, "apple", "IPHONE 13").map((x) => x.id)).toEqual(["a", "c"]);
     expect(ratesOfModel(rows, "", "iPhone 13").map((x) => x.id)).toEqual(["a", "c", "d"]);
   });
+  it("offers the screen, then the battery, then the rest in the server's order", () => {
+    const rows = ["Conector de carga", "Batería", "Cámara", "Cambio de pantalla"].map((n) => r(n, "iPhone 13"));
+    expect(ratesOfModel(rows, "apple", "iPhone 13").map((x) => x.name)).toEqual([
+      "Cambio de pantalla",
+      "Batería",
+      "Conector de carga",
+      "Cámara",
+    ]);
+  });
 });

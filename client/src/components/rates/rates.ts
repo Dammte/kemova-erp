@@ -206,7 +206,7 @@ export interface Matrix {
  */
 /** Daniel, 2026-12-10: the repairs asked for most lead, screen then battery. */
 const MAIN_REPAIRS = ["pantalla", "bateria"];
-const mainRank = (repair: string) => {
+export const mainRank = (repair: string) => {
   const i = MAIN_REPAIRS.findIndex((w) => fold(repair).includes(w));
   return i < 0 ? MAIN_REPAIRS.length : i;
 };
