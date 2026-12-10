@@ -9,7 +9,7 @@ import {
   type CommissionType,
   type StoreData,
 } from "@/components/stores/stores";
-import { Button } from "@/components/ui";
+import { Button, Select } from "@/components/ui";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import { formatEur } from "@/lib/format";
 import { InvoiceDraft } from "./InvoiceDraft";
@@ -261,20 +261,13 @@ export function Commissions() {
       <div className={styles.commissionBar}>
         <h1 className={styles.title}>Comisiones</h1>
         {partner && stores && stores.length > 0 && (
-          <label className={styles.field}>
-            <span>Tienda</span>
-            <select
-              className={styles.select}
-              value={storeId ?? ""}
-              onChange={(e) => go({ tienda: e.target.value })}
-            >
-              {stores.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <Select
+            label="Tienda"
+            className={styles.storePick}
+            options={stores.map((s) => ({ value: s.id, label: s.name }))}
+            value={storeId}
+            onChange={(id) => go({ tienda: id })}
+          />
         )}
         <div className={styles.monthPicker} role="group" aria-label="Mes">
           <button
