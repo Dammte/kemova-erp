@@ -177,6 +177,8 @@ describe("ClientsPage", () => {
     expect(screen.queryByRole("button", { name: "Guardar" })).toBeNull();
 
     fireEvent.change(screen.getByLabelText("Ciudad"), { target: { value: "Valladolid" } });
+    const docType = screen.getByRole("group", { name: "Tipo de documento" });
+    expect(within(docType).getByRole("radio", { name: "NIF" })).toHaveProperty("checked", true);
     fireEvent.change(screen.getByRole("textbox", { name: "Documento" }), { target: { value: "12345678A" } });
     screen.getByText("La letra no corresponde a este NIF.");
     fireEvent.change(screen.getByRole("textbox", { name: "Documento" }), { target: { value: "12345678Z" } });
