@@ -1,0 +1,248 @@
+/* Design R5 A·05: MonthPicker and PeriodPicker. */
+.root {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-1);
+}
+
+.label {
+  font: 500 13px/18px var(--k-font-sans);
+  color: var(--k-text);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-2);
+  height: var(--k-control-h);
+  padding: 0 10px;
+  border: var(--k-border-w) solid var(--k-border-strong);
+  border-radius: var(--k-radius-md);
+  background: var(--k-surface);
+  font: var(--k-text-base);
+  font-variant-numeric: tabular-nums;
+  color: var(--k-text);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.trigger:hover {
+  border-color: var(--k-text-muted);
+}
+
+.trigger:focus-visible,
+.trigger[aria-expanded="true"] {
+  outline: none;
+  border-color: var(--k-accent);
+  box-shadow: 0 0 0 3px var(--k-accent-subtle);
+}
+
+.icon,
+.chevron {
+  flex: none;
+  color: var(--k-text-muted);
+}
+
+.value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pop {
+  position: absolute;
+  top: calc(100% + var(--k-space-1));
+  right: 0;
+  z-index: var(--k-z-popover);
+  width: 264px;
+  padding: var(--k-space-3);
+  background: var(--k-surface);
+  border: var(--k-border-w) solid var(--k-border);
+  border-radius: var(--k-radius-md);
+  box-shadow: var(--k-shadow-pop);
+}
+
+.popWide {
+  width: 320px;
+  padding: var(--k-space-1) 0;
+}
+
+.grid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-2);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font: 600 14px/20px var(--k-font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--k-radius-sm);
+  background: transparent;
+  color: var(--k-text);
+  cursor: pointer;
+}
+
+.nav:hover:not(:disabled) {
+  background: var(--k-subtle);
+}
+
+.nav:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.months {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--k-space-2);
+}
+
+.month {
+  height: 36px;
+  border: var(--k-border-w) solid var(--k-border);
+  border-radius: var(--k-radius-sm);
+  background: var(--k-surface);
+  font: var(--k-text-sm);
+  color: var(--k-text);
+  cursor: pointer;
+}
+
+.month:hover:not(:disabled) {
+  background: var(--k-subtle);
+}
+
+.month[data-current] {
+  border-color: var(--k-accent);
+  font-weight: 600;
+}
+
+.month[aria-pressed="true"] {
+  border-color: var(--k-accent);
+  background: var(--k-accent);
+  color: var(--k-surface);
+  font-weight: 600;
+}
+
+.month:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.option {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: var(--k-space-2);
+  padding: var(--k-space-2) var(--k-space-3);
+  cursor: pointer;
+}
+
+.option:hover,
+.option:focus-visible {
+  outline: none;
+  background: var(--k-subtle);
+}
+
+.option[aria-selected="true"] {
+  background: var(--k-accent-subtle);
+}
+
+.optText {
+  font: var(--k-text-base);
+  color: var(--k-text);
+}
+
+.option[aria-selected="true"] .optText {
+  font-weight: 600;
+}
+
+.optRange {
+  grid-column: 1;
+  font: var(--k-text-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--k-text-muted);
+}
+
+.check {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  color: var(--k-accent);
+  visibility: hidden;
+}
+
+.option[aria-selected="true"] .check {
+  visibility: visible;
+}
+
+.custom {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-2);
+  margin-top: var(--k-space-1);
+  padding: var(--k-space-3) var(--k-space-3) var(--k-space-2);
+  border-top: var(--k-border-w) solid var(--k-border);
+}
+
+.ends {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--k-space-2);
+}
+
+.end {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: var(--k-space-2);
+  border: var(--k-border-w) solid var(--k-border);
+  border-radius: var(--k-radius-sm);
+  background: var(--k-surface);
+  font: var(--k-text-sm);
+  color: var(--k-text-muted);
+  cursor: pointer;
+}
+
+.end strong {
+  color: var(--k-text);
+}
+
+.end[aria-pressed="true"] {
+  border-color: var(--k-accent);
+  background: var(--k-accent-subtle);
+}
+
+/* On a phone the list takes the width of the screen. */
+@media (max-width: 600px) {
+  .pop,
+  .popWide {
+    position: fixed;
+    top: auto;
+    right: var(--k-space-4);
+    bottom: var(--k-space-4);
+    left: var(--k-space-4);
+    width: auto;
+  }
+}
