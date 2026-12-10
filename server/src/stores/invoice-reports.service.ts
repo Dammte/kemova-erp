@@ -201,18 +201,25 @@ export class InvoiceReportsService {
     return report;
   }
 
-  /** Leaves an order of the month out of the report, with why. */
-  async exclude(id: string, orderId: string, reason: string, actor: AuthUser) {
-    if (!reason.trim()) {
-      throw new BadRequestException('Escribe por qué no se factura');
-    }
+  /** Leaves an order of the month out of the report, with why if given. */
+  async exclude(
+    id: string,
+    orderId: string,
+    reason: string | undefined,
+    actor: AuthUser,
+  ) {
     const report = await this.inReview(id);
     const view = await this.view(report.storeId, report.month, actor);
     if (!view.lines.some((l) => l.orderId === orderId)) {
       throw new NotFoundException('Esa orden no está en el informe');
     }
     await this.exclusions.upsert(
-      { reportId: id, orderId, reason: reason.trim(), createdById: actor.id },
+      {
+        reportId: id,
+        orderId,
+        reason: reason?.trim() ?? '',
+        createdById: actor.id,
+      },
       ['reportId', 'orderId'],
     );
     return this.view(report.storeId, report.month, actor);
