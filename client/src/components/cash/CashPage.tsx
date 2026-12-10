@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
-import { Button, MoneyInput, TextField } from "@/components/ui";
+import { Button, MoneyInput, Switch, TextField } from "@/components/ui";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import { formatEur } from "@/lib/format";
 import {
@@ -475,10 +475,13 @@ function FinanceToggle({ line, onSaved }: { line: CashLine; onSaved: (message: s
   };
   return (
     <>
-      <label className={`${styles.inFinance} ${styles.noPrint}`}>
-        <input type="checkbox" checked={line.inFinance === true} disabled={saving} onChange={() => void toggle()} />
-        Cuenta en Finanzas
-      </label>
+      <Switch
+        className={`${styles.inFinance} ${styles.noPrint}`}
+        label="Cuenta en Finanzas"
+        checked={line.inFinance === true}
+        disabled={saving}
+        onChange={() => void toggle()}
+      />
       {problem && (
         <span role="alert" className={styles.error}>
           {problem}
@@ -554,10 +557,16 @@ function MovementForm({
       <MoneyInput label="Importe" value={amount} onChange={setAmount} />
       <TextField label="Motivo" value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} />
       {canCount && (
-        <label className={styles.inFinance}>
-          <input type="checkbox" checked={inFinance} onChange={(e) => setInFinance(e.target.checked)} />
-          Cuenta en Finanzas ({kind === "in" ? "es un ingreso del negocio" : "es un gasto del negocio"})
-        </label>
+        <Switch
+          label="Cuenta en Finanzas"
+          help={
+            kind === "in"
+              ? "Actívalo si es un ingreso del negocio. Déjalo apagado si solo es cambio de caja."
+              : "Actívalo si es un gasto del negocio (material, alquiler). Déjalo apagado si solo es cambio de caja."
+          }
+          checked={inFinance}
+          onChange={setInFinance}
+        />
       )}
       {problem && (
         <p role="alert" className={styles.error}>

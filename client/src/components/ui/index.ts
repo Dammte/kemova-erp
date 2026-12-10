@@ -14,5 +14,6 @@ export type { ComboboxGroup, ComboboxItem } from "./Combobox";
 export { ActionCard, ActionSection } from "./ActionCard";
 export { Select } from "./Select";
 export type { SelectOption } from "./Select";
+export { Checkbox, Switch } from "./Toggle";
 export { MonthPicker, PeriodPicker, addMonths, isoMonth, monthLabel, monthsRange, periodPresets } from "./Period";
 export type { Period } from "./Period";

@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { Trash2, X } from "lucide-react";
-import { Button, MoneyInput, TextField } from "@/components/ui";
+import { Button, MoneyInput, Switch, TextField } from "@/components/ui";
 import { modelOptions } from "@/components/rates/RateEditor";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import { QUALITIES, QUALITY_LABEL } from "@/lib/qualities";
@@ -233,13 +233,12 @@ export function ServiceForm({ id, categories, onSaved, onCancel, onDeleted }: Pr
             ))}
           </div>
         </fieldset>
-        <label className={styles.check}>
-          <input type="checkbox" checked={draft.available} onChange={(e) => set("available", e.target.checked)} />
-          <span>
-            Disponible
-            <span className={styles.muted}> · si no, no sale en el alta ni en Tarifas; las órdenes antiguas lo conservan.</span>
-          </span>
-        </label>
+        <Switch
+          label="Disponible"
+          help="Si no, no sale en el alta ni en Tarifas; las órdenes antiguas lo conservan."
+          checked={draft.available}
+          onChange={(on) => set("available", on)}
+        />
 
         {problem && (
           <p role="alert" className={styles.error}>

@@ -198,7 +198,7 @@ describe("CashPage", () => {
     await screen.findByRole("button", { name: "Anotar salida" });
     fireEvent.change(screen.getByLabelText("Importe"), { target: { value: "15" } });
     fireEvent.change(screen.getByLabelText("Motivo"), { target: { value: "Cable para el taller" } });
-    fireEvent.click(screen.getByRole("checkbox", { name: "Cuenta en Finanzas (es un gasto del negocio)" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Cuenta en Finanzas", description: /gasto del negocio/ }));
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Anotar salida" }));
     });
@@ -212,7 +212,9 @@ describe("CashPage", () => {
 
     // An exit already written down is marked from its row.
     await act(async () => {
-      fireEvent.click(screen.getByRole("checkbox", { name: "Cuenta en Finanzas" }));
+      fireEvent.click(
+        screen.getAllByRole("switch", { name: "Cuenta en Finanzas" }).find((el) => !el.hasAttribute("aria-describedby"))!,
+      );
     });
     const patch = fetchMock.mock.calls.find(([url]) => url === "/api/cash/movements/m1");
     expect(patch?.[1].method).toBe("PATCH");
