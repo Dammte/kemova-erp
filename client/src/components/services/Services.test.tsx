@@ -130,7 +130,7 @@ describe("ServicesPage", () => {
     expect(screen.getByRole("link", { name: "Lista" }).getAttribute("aria-current")).toBe("page");
     fireEvent.click(screen.getByRole("button", { name: "Pantallas 2" }));
     expect(replace).toHaveBeenLastCalledWith("/tarifas?categoria=Pantallas", { scroll: false });
-    fireEvent.click(screen.getByRole("checkbox", { name: "Ocultar no disponibles" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Ocultar no disponibles" }));
     // The address is not re-read here, so each change starts from the first one.
     expect(replace).toHaveBeenLastCalledWith("/tarifas?ocultar=1", { scroll: false });
 
@@ -188,7 +188,7 @@ describe("ServicesPage", () => {
     expect(screen.getByRole("status").textContent).toBe("Se han añadido 2540 tarifas orientativas.");
     expect(screen.queryByRole("button", { name: "Añadir tarifas orientativas" })).toBeNull();
     screen.getByText("Orientativo");
-    fireEvent.click(screen.getByRole("checkbox", { name: "Solo orientativos" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Solo orientativos" }));
     expect(replace).toHaveBeenLastCalledWith("/tarifas?orientativos=1", { scroll: false });
     expect(estimatesAddedText(0)).toBe("Ya tenían todas su tarifa.");
     expect(estimatesAddedText(1)).toBe("Se ha añadido 1 tarifa orientativa.");
@@ -206,7 +206,7 @@ describe("ServicesPage", () => {
     render(<ServicesPage />);
     await act(async () => {});
     const form = screen.getByRole("complementary", { name: "Editar servicio" });
-    expect((within(form).getByRole("checkbox", { name: /Disponible/ }) as HTMLInputElement).checked).toBe(false);
+    expect(within(form).getByRole("switch", { name: "Disponible" }).getAttribute("aria-checked")).toBe("false");
     fireEvent.change(within(form).getByLabelText(/^Precio/), { target: { value: "45" } });
     await act(async () => {
       fireEvent.click(within(form).getByRole("button", { name: "Guardar cambios" }));
