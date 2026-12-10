@@ -830,3 +830,11 @@
   font-weight: 600;
   cursor: pointer;
 }
+
+/* The cost with VAT, under the cost without it. */
+.withVat {
+  display: block;
+  font-size: var(--k-text-xs);
+  color: var(--k-text-muted);
+  font-weight: 400;
+}

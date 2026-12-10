@@ -94,6 +94,14 @@ describe("PartForm", () => {
     expect(onSaved).toHaveBeenCalledWith("new1");
   });
 
+  it("asks for the cost without VAT and shows it with VAT as it is typed", () => {
+    render(<PartForm suggestions={SUGGEST} onSaved={() => {}} onCancel={() => {}} />);
+    screen.getByText("Como en la factura del proveedor.");
+    fireEvent.change(field("Coste sin IVA"), { target: { value: "50" } });
+    fireEvent.blur(field("Coste sin IVA"));
+    screen.getByText("Con IVA: 60,50 €.");
+  });
+
   it("says plainly when the SKU is taken", async () => {
     fetchMock.mockResolvedValue(json({ message: "duplicado" }, 409));
     render(<PartForm suggestions={SUGGEST} onSaved={() => {}} onCancel={() => {}} />);

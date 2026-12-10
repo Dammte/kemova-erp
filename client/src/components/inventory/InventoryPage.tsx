@@ -337,7 +337,7 @@ function PartsList() {
                   <th>Repuesto · compatible con</th>
                   <th className={styles.wide}>Categoría</th>
                   <th>Stock</th>
-                  <th className={`${styles.num} ${styles.cost}`}>Coste</th>
+                  <th className={`${styles.num} ${styles.cost}`}>Coste sin IVA</th>
                   <th className={`${styles.num} ${styles.wide}`}>Venta</th>
                   <th className={`${styles.num} ${styles.wide}`}>Margen</th>
                   <th className={styles.wide}>Ubic.</th>

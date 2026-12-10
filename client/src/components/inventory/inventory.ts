@@ -69,9 +69,21 @@ export const stockFill = (stock: number, minimal: number): number =>
 /** «PAN» for the thumbnail: the SKU's first part. */
 export const skuTag = (sku: string): string => sku.split("-")[0].slice(0, 3).toUpperCase();
 
-/** Margin on the sale price, «52 %», or «—» without a sale price. */
+/** VAT on parts and repairs in Spain. */
+export const VAT = 0.21;
+
+/**
+ * A cost with VAT added. Costs are kept without VAT, as on the supplier's
+ * invoice: that VAT is recovered in the quarterly return, so it is not a cost.
+ */
+export const withVat = (cost: string | number): number => Math.round(Number(cost) * (1 + VAT) * 100) / 100;
+
+/**
+ * Margin on the sale price, «52 %», or «—» without a sale price. The sale
+ * price carries VAT and the cost does not, so VAT comes off the sale first.
+ */
 export function margin(sale: string | null, cost: string | null): string {
-  const s = Number(sale);
+  const s = Number(sale) / (1 + VAT);
   // Without a cost the margin is unknown, not 100 %.
   if (!sale || !s || cost === null || cost === "") return "—";
   return `${Math.round(((s - Number(cost ?? 0)) / s) * 100)} %`;
