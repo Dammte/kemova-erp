@@ -22,5 +22,7 @@ export { PageTabs } from "./PageTabs";
 export type { PageTab } from "./PageTabs";
 export { QuickFilters, ViewSwitch } from "./Filters";
 export type { QuickFilter, ViewOption } from "./Filters";
+export { Page, PageHeader } from "./Page";
+export type { PageAction, PageWidth } from "./Page";
 export { BalanceList, DocChip } from "./Documents";
 export type { Balance, DocTone } from "./Documents";

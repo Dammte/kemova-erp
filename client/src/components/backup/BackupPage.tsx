@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Download } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { formatDateTime } from "@/components/orders/orderDetail";
-import { Button } from "@/components/ui";
+import { Button, Page, PageHeader } from "@/components/ui";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import {
   STALE_DAYS,
@@ -76,8 +76,8 @@ function StoreExportCard() {
   };
 
   return (
-    <div className={styles.page}>
-      <h1 className={styles.title}>Exportar datos</h1>
+    <Page width="read">
+      <PageHeader title="Exportar datos" />
       <section className={styles.card} aria-label="Exportar">
         <p>
           Descarga un Excel con las órdenes de tu tienda y tus clientes, en dos
@@ -109,7 +109,7 @@ function StoreExportCard() {
           </p>
         )}
       </section>
-    </div>
+    </Page>
   );
 }
 
@@ -187,8 +187,8 @@ function Backup() {
   const stale = status ? isStale(status) : false;
 
   return (
-    <div className={styles.page}>
-      <h1 className={styles.title}>Copia de seguridad</h1>
+    <Page width="read">
+      <PageHeader title="Copia de seguridad" />
 
       <section
         className={`${styles.card} ${stale ? styles.stale : ""}`}
@@ -260,6 +260,6 @@ function Backup() {
         falta. Para restaurar el sistema entero hace falta además una copia de
         la base de datos.
       </p>
-    </div>
+    </Page>
   );
 }
