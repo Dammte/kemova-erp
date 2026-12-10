@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ActionCard, ActionSection, Button, SegmentedControl, SelectChips } from "@/components/ui";
 import { formatEur } from "@/lib/format";
-import { PartsPicker, shortParts, type UsedPart } from "./PartsPicker";
+import { PartsPicker, type UsedPart } from "./PartsPicker";
 import styles from "./OrderPanel.module.css";
 
 /** The server's ORDER_TESTS, in the order the technician runs them. */
@@ -101,9 +101,7 @@ export function FinishForm({
       ? reason === "Otro"
         ? "Escribe el motivo"
         : "Elige el motivo"
-      : shortParts(used).length
-        ? "Corrige las piezas sin stock"
-        : null;
+      : null;
 
   const payload = () => finishPayload(work, tests, result ?? "repaired", reasonText, used);
   const toggle = (t: Test) => setTests((s) => (s.includes(t) ? s.filter((x) => x !== t) : [...s, t]));

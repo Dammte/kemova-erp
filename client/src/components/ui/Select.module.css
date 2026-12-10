@@ -1,0 +1,186 @@
+/* Design R5 A·03: the app's own select. */
+.root {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-1);
+  min-width: 0;
+}
+
+.label {
+  font: 500 13px/18px var(--k-font-sans);
+  color: var(--k-text);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.trigger {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+  width: 100%;
+  height: var(--k-control-h);
+  padding: 0 10px 0 var(--k-space-3);
+  border: var(--k-border-w) solid var(--k-border-strong);
+  border-radius: var(--k-radius-md);
+  background: var(--k-surface);
+  font: var(--k-text-base);
+  color: var(--k-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.trigger:hover:not(:disabled) {
+  border-color: var(--k-text-muted);
+}
+
+.trigger:focus-visible,
+.trigger[aria-expanded="true"] {
+  outline: none;
+  border-color: var(--k-accent);
+  box-shadow: 0 0 0 3px var(--k-accent-subtle);
+}
+
+.trigger[aria-invalid="true"] {
+  border-color: var(--k-danger);
+}
+
+.trigger:disabled {
+  background: var(--k-subtle);
+  color: var(--k-text-muted);
+  cursor: not-allowed;
+}
+
+.value,
+.placeholder {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.placeholder {
+  color: var(--k-text-muted);
+}
+
+.chevron {
+  flex: none;
+  color: var(--k-text-muted);
+  transition: transform 120ms;
+}
+
+.chevron[data-open] {
+  transform: rotate(180deg);
+}
+
+.help {
+  margin: 0;
+  font: var(--k-text-sm);
+  color: var(--k-text-muted);
+}
+
+.pop {
+  position: absolute;
+  top: calc(100% + var(--k-space-1));
+  left: 0;
+  right: 0;
+  min-width: 200px;
+  z-index: var(--k-z-popover);
+  background: var(--k-surface);
+  border: var(--k-border-w) solid var(--k-border);
+  border-radius: var(--k-radius-md);
+  box-shadow: var(--k-shadow-pop);
+  overflow: hidden;
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+  padding: 0 var(--k-space-3);
+  border-bottom: var(--k-border-w) solid var(--k-border);
+  color: var(--k-text-muted);
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  border: 0;
+  background: transparent;
+  font: var(--k-text-base);
+  color: var(--k-text);
+  outline: none;
+}
+
+/* Eight rows are seen at once; the rest scroll. */
+.list {
+  max-height: calc(8 * 40px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--k-space-1) 0;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+  min-height: 40px;
+  padding: 0 var(--k-space-3);
+  font: var(--k-text-base);
+  color: var(--k-text);
+  cursor: pointer;
+}
+
+.option[data-active] {
+  background: var(--k-subtle);
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+}
+
+.meta {
+  font: var(--k-text-sm);
+  color: var(--k-text-muted);
+}
+
+.check {
+  flex: none;
+  color: var(--k-accent);
+  visibility: hidden;
+}
+
+.option[aria-selected="true"] {
+  font-weight: 600;
+}
+
+.option[aria-selected="true"] .check {
+  visibility: visible;
+}
+
+.none {
+  margin: 0;
+  padding: var(--k-space-3);
+  font: var(--k-text-sm);
+  color: var(--k-text-muted);
+}
+
+/* Phones: 48 px rows, easier to touch. */
+@media (max-width: 600px) {
+  .option {
+    min-height: 48px;
+  }
+  .list {
+    max-height: calc(8 * 48px);
+  }
+}

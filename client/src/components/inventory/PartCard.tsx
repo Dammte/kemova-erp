@@ -23,7 +23,7 @@ const MOVE_DETAIL: Record<StockLine["kind"], string> = {
   adjust: "Corrección a mano",
 };
 
-const statusOf = (stock: number, min: number): StockStatus => (stock === 0 ? "out" : stock < min ? "low" : "ok");
+const statusOf = (stock: number, min: number): StockStatus => (stock <= 0 ? "out" : stock < min ? "low" : "ok");
 
 /** A part's card: its data, prices and why its stock is what it is. */
 export function PartCard({

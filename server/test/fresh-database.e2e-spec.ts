@@ -96,6 +96,7 @@ describe('Migrations on an empty database', () => {
       'OrderAppointment1767600000000',
       'SupplierReturns1767700000000',
       'OrderCommissionOverride1767800000000',
+      'AllowNegativeStock1767900000000',
     ]);
   });
 

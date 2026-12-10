@@ -125,8 +125,9 @@ describe("TodayPage", () => {
   it("lets a partner look at one store", async () => {
     render(<TodayPage />);
     await act(async () => {});
+    fireEvent.click(screen.getByRole("combobox", { name: "Tienda" }));
     await act(async () => {
-      fireEvent.change(screen.getByRole("combobox"), { target: { value: "vc" } });
+      fireEvent.click(screen.getByRole("option", { name: "Villarcayo" }));
     });
     expect(fetchMock.mock.calls.map((c) => c[0])).toContain("/api/today?storeId=vc");
   });

@@ -22,7 +22,10 @@ export interface UsedPart {
 /** Rows the list offers before anything is typed. */
 const SUGGESTED = 30;
 
-/** Parts asking for more than there is in stock. */
+/** Stock as written in the panel: a real minus sign for parts owed. */
+const units = (n: number) => (n < 0 ? `−${-n}` : String(n));
+
+/** Parts asking for more than there is in stock: allowed, their stock goes below zero. */
 export const shortParts = (used: UsedPart[]) => used.filter((u) => u.quantity > (u.part.stock ?? 0));
 
 /**
@@ -94,9 +97,9 @@ export function PartsPicker({ used, onChange }: { used: UsedPart[]; onChange: (u
               <li key={part.id}>
                 <span>
                   {part.name}
-                  <span className={short ? styles.error : styles.muted}>
+                  <span className={short ? styles.stockShort : styles.muted}>
                     {short
-                      ? ` · Sin stock: quedan ${stock}. Haz un ajuste de stock o quita la pieza.`
+                      ? ` · ${stock > 0 ? `hay ${stock}` : "sin stock"} · quedará en ${units(stock - quantity)}`
                       : ` · stock ${stock} → ${stock - quantity}`}
                   </span>
                 </span>
@@ -123,6 +126,11 @@ export function PartsPicker({ used, onChange }: { used: UsedPart[]; onChange: (u
             );
           })}
         </ul>
+      )}
+      {shortParts(used).length > 0 && (
+        <p className={styles.stockShort}>
+          Puedes finalizar igualmente: el stock quedará en negativo en Inventario hasta que entre la compra.
+        </p>
       )}
 
       {failed ? (
