@@ -370,6 +370,15 @@
   justify-content: space-between;
   gap: var(--k-space-3);
 }
+.noteTypes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-3);
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
 .check {
   display: inline-flex;
   align-items: center;

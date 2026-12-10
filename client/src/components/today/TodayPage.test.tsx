@@ -254,6 +254,37 @@ describe("TodayPage", () => {
     expect(screen.queryByRole("region", { name: /Pedidos al proveedor/ })).toBeNull();
   });
 
+  it("puts a store's unread important notes first, and «Leída» takes one off (Daniel, 2026-12-10)", async () => {
+    const storeNotes = {
+      total: 2,
+      rows: [
+        { id: 7, orderId: "o7", code: "VC-0007", store: "Villarcayo", author: "Lucía", type: "urgent", content: "El cliente viene a las 17:00", createdAt: new Date().toISOString() },
+        { id: 5, orderId: "o5", code: "VC-0005", store: "Villarcayo", author: null, type: "important", content: "Revisar la pantalla", createdAt: "2026-10-27T10:00:00Z" },
+      ],
+    };
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.startsWith("/api/today")) return json({ ...SUMMARY, storeNotes });
+      if (url.endsWith("/review")) return json({ id: 7, reviewedAt: "2026-10-29T10:00:00Z" }, 201);
+      return json(init ? {} : []);
+    });
+    render(<TodayPage />);
+    await act(async () => {});
+    const card = screen.getByRole("region", { name: /Notas de tiendas por leer/ });
+    expect(document.querySelector("section[aria-labelledby^=\"card-\"]")).toBe(card);
+    within(card).getByText("Urgente · hoy");
+    within(card).getByText("El cliente viene a las 17:00");
+    within(card).getByText("Villarcayo · Lucía");
+    expect(within(card).getByRole("link", { name: "VC-0007" }).getAttribute("href")).toBe("/ordenes?orden=o7");
+    await act(async () => {
+      fireEvent.click(within(card).getAllByRole("button", { name: "Leída" })[0]);
+    });
+    const post = fetchMock.mock.calls.find(([url]) => String(url).endsWith("/review"));
+    expect(post?.[0]).toBe("/api/service-orders/o7/sticky-notes/7/review");
+    expect((post?.[1] as RequestInit).method).toBe("POST");
+    expect(within(card).queryByText("El cliente viene a las 17:00")).toBeNull();
+    within(card).getByText("Revisar la pantalla");
+  });
+
   it("says all is done when every list is empty", async () => {
     role = "STORE_ADMIN";
     const none = { total: 0, rows: [] };

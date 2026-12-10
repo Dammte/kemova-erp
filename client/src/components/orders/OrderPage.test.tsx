@@ -304,7 +304,8 @@ describe("OrderPage", () => {
       expect(notes().value).toBe("Pantalla negra");
       // What was not touched shows the other person's change, and is not sent back.
       expect((screen.getByLabelText("Accesorios que deja") as HTMLInputElement).value).toBe("Cargador");
-      expect((screen.getByLabelText("Urgente") as HTMLInputElement).checked).toBe(true);
+      const fault = within(screen.getByRole("form", { name: "Editar avería" }));
+      expect((fault.getByLabelText("Urgente") as HTMLInputElement).checked).toBe(true);
       fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
       await act(async () => {});
       expect(sent("PATCH").at(-1)?.[1]).toEqual({ faultNotes: "Pantalla negra", expectedUpdatedAt: "2026-10-29T11:00:00.000Z" });

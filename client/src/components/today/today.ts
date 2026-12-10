@@ -46,6 +46,17 @@ export interface TodaySummary {
     /** 0 today, 1 tomorrow, negative: the client did not come. */
     dayOffset: number;
   }>;
+  /** Partners only: a store's important or urgent notes not read yet (Daniel, 2026-12-10). */
+  storeNotes?: List<{
+    id: number;
+    orderId: string;
+    code: string;
+    store: string;
+    author: string | null;
+    type: "important" | "urgent";
+    content: string;
+    createdAt: string;
+  }> | null;
   /** Partners only: supplier orders to check and receive; null for a store. */
   supplierOrders?: List<{
     id: string;

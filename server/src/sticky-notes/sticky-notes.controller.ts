@@ -12,6 +12,8 @@ import {
   ParseUUIDPipe,
 } from '@nestjs/common';
 import type { AuthUser } from '../auth/auth.types';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { UserRole } from '../users/entities/user.entity';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { StickyNotesService } from './sticky-notes.service';
 import { CreateStickyNoteDto } from './dto/create-sticky-note.dto';
@@ -66,6 +68,17 @@ export class StickyNotesController {
       updateStickyNoteDto,
       user,
     );
+  }
+
+  /** Daniel, 2026-12-10: the admin marks a store's note as read. */
+  @Post(':id/review')
+  @Roles(UserRole.SUPER_ADMIN)
+  review(
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.stickyNotesService.review(orderId, id, user);
   }
 
   @Delete(':id')
