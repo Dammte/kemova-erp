@@ -264,19 +264,8 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
-.select {
-  display: flex;
-  flex-direction: column;
-  gap: var(--k-space-1);
-  font: var(--k-text-sm);
-}
-.select select {
-  height: var(--k-control-h);
-  border: var(--k-border-w) solid var(--k-border-strong);
-  border-radius: var(--k-radius-md);
-  background: var(--k-surface);
-  color: var(--k-text);
-  font: inherit;
+.quality {
+  min-width: 150px;
 }
 .rateSearch {
   position: relative;
