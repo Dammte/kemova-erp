@@ -266,10 +266,12 @@ export function OrderActions({
 
   const available = (a: PanelAction): boolean => {
     switch (a) {
+      // Daniel, 2026-12-10: the workshop finishes; a partner store delivers
+      // what the workshop finished.
       case "finish":
-        return open;
+        return open && partner;
       case "deliver":
-        return !closed;
+        return partner ? !closed : status === "finalizado";
       case "charge":
         return Boolean(onCharge) && Number(order.balance) > 0 && status !== "cancelado";
       case "notify":

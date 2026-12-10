@@ -97,7 +97,9 @@ describe("OrderPage", () => {
     expect(screen.getByRole("link", { name: "Órdenes" }).getAttribute("href")).toBe("/ordenes");
     // Everything is edited here now: no link to the previous edit screen.
     expect(screen.queryByRole("link", { name: /pantalla anterior/ })).toBeNull();
-    screen.getByRole("button", { name: "Finalizar…" });
+    // The workshop finishes; a partner store waits for it (Daniel, 2026-12-10).
+    screen.getByRole("button", { name: "Avisar al cliente" });
+    expect(screen.queryByRole("button", { name: "Finalizar…" })).toBeNull();
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
       "Servicios y trabajo",
       "Notas internas y avisos",

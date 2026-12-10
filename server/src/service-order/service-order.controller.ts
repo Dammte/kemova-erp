@@ -102,7 +102,7 @@ export class ServiceOrderController {
     @Body() dto: UpdateServiceOrderDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.serviceOrderService.update(id, dto, user);
+    return this.serviceOrderService.update(id, dto, user, undefined, true);
   }
 
   /** When the device came in, to type in orders from earlier days. */

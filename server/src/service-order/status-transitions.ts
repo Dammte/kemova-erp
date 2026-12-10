@@ -48,6 +48,30 @@ export function bulkProblem(
   return null;
 }
 
+/**
+ * The statuses a partner store sets by hand (Daniel, 2026-12-10): back to
+ * work («En progreso», which is also where an order starts), cancelled, or
+ * delivered once the workshop has finished it. The rest are the workshop's.
+ */
+const STORE_STATUSES: ServiceStatus[] = [
+  ServiceStatus.EN_PROGRESO,
+  ServiceStatus.CANCELADO,
+  ServiceStatus.ENTREGADO,
+];
+
+/** Why a partner store cannot set `to` by hand on an order at `from`, or null. */
+export function storeStatusProblem(
+  from: ServiceStatus,
+  to: ServiceStatus,
+): string | null {
+  if (from === to) return null;
+  if (!STORE_STATUSES.includes(to))
+    return 'Ese estado lo pone el taller: la tienda pasa sus órdenes a En progreso, Cancelado o Entregado';
+  if (to === ServiceStatus.ENTREGADO && from !== ServiceStatus.FINALIZADO)
+    return 'Se entrega cuando el taller la ha finalizado';
+  return null;
+}
+
 /** Where a store's device is out of the store's hands: on its way or at the workshop. */
 const AWAY: OrderLocation[] = [
   OrderLocation.TO_WORKSHOP,

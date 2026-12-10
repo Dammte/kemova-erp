@@ -24,7 +24,7 @@ import {
 } from "./orderListModel";
 import { Toast } from "@/components/feedback/Toast";
 import OrderPanel from "./OrderPanel";
-import { QUICK_STATUSES, StatusMenu } from "./StatusMenu";
+import { QUICK_STATUSES, STORE_QUICK_STATUSES, StatusMenu } from "./StatusMenu";
 import { FinishDialog } from "./FinishDialog";
 import { PaymentDialog } from "./PaymentDialog";
 import { RowMenu } from "./RowMenu";
@@ -284,6 +284,8 @@ export default function OrderList() {
       setBulkBusy(null);
     }
   };
+  // A partner store sets only En progreso, Cancelado and Entregado (Daniel, 2026-12-10).
+  const storeOnly = user?.role === "STORE_ADMIN";
   const filtered = Boolean(query.q.trim()) || query.view.length > 0 || Boolean(query.store);
 
   return (
@@ -432,6 +434,7 @@ export default function OrderList() {
                   }}
                   onPay={() => setPaying(row)}
                   finishBlocked={finishBlocked(row.location, user?.role)}
+                  storeOnly={storeOnly}
                   picked={picked.has(row.id)}
                   onPick={() => togglePick(row.id)}
                 />
@@ -448,7 +451,7 @@ export default function OrderList() {
             {pickedRows.length} {pickedRows.length === 1 ? "seleccionada" : "seleccionadas"}
           </span>
           <span className={styles.muted}>Cambiar estado a</span>
-          {QUICK_STATUSES.map((st) => (
+          {(storeOnly ? STORE_QUICK_STATUSES : QUICK_STATUSES).map((st) => (
             <Button key={st} size="sm" loading={bulkBusy === st} loadingText="Cambiando…" onClick={() => void bulkStatus(st)}>
               {STATUS_LABEL[st]}
             </Button>
@@ -527,10 +530,13 @@ function Row({
   onDeliver,
   onPay,
   finishBlocked: blocked,
+  storeOnly,
   picked,
   onPick,
 }: {
   row: OrderRow;
+  /** A partner store: only its own statuses (Daniel, 2026-12-10). */
+  storeOnly: boolean;
   /** Picked for a batch action (design R3 B4). */
   picked: boolean;
   onPick: () => void;
@@ -604,6 +610,7 @@ function Row({
           onOpen={onOpen}
           onDeliver={onDeliver}
           deliverBlocked={awayReason(row)}
+          storeOnly={storeOnly}
         />
         {row.workshopStatus && <span className={styles.workshop}>Taller: {WORKSHOP_LABEL[row.workshopStatus]}</span>}
       </td>
