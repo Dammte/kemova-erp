@@ -1,0 +1,209 @@
+/* Design R5 A·05: DatePicker and TimeField. */
+.root {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-1);
+  min-width: 0;
+}
+
+.label {
+  font: 500 13px/18px var(--k-font-sans);
+  color: var(--k-text);
+}
+
+.note {
+  font-weight: 400;
+  color: var(--k-text-muted);
+}
+
+.control {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+  height: var(--k-control-h);
+  padding-left: var(--k-space-1);
+  background: var(--k-surface);
+  border: var(--k-border-w) solid var(--k-border-strong);
+  border-radius: var(--k-radius-md);
+}
+
+.control:focus-within {
+  border-color: var(--k-accent);
+  box-shadow: 0 0 0 3px var(--k-accent-subtle);
+}
+
+.control[data-invalid] {
+  border-color: var(--k-danger);
+}
+
+.icon {
+  flex: none;
+  margin-left: var(--k-space-2);
+  color: var(--k-text-muted);
+}
+
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--k-radius-sm);
+  background: transparent;
+  color: var(--k-text-muted);
+  cursor: pointer;
+}
+
+.iconButton:hover:not(:disabled) {
+  background: var(--k-subtle);
+  color: var(--k-text);
+}
+
+.dow {
+  flex: none;
+  font: 600 13px/18px var(--k-font-sans);
+  color: var(--k-text-muted);
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 var(--k-space-3) 0 0;
+  border: 0;
+  background: transparent;
+  font: var(--k-text-base);
+  font-variant-numeric: tabular-nums;
+  color: var(--k-text);
+  outline: none;
+}
+
+.help,
+.error {
+  font: var(--k-text-sm);
+  color: var(--k-text-muted);
+}
+
+.error {
+  color: var(--k-danger);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-2);
+}
+
+.chip {
+  min-height: 32px;
+  padding: 0 var(--k-space-3);
+  border: var(--k-border-w) solid var(--k-border-strong);
+  border-radius: var(--k-radius-full);
+  background: var(--k-surface);
+  font: var(--k-text-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--k-text);
+  cursor: pointer;
+}
+
+.chip[aria-pressed="true"] {
+  border-color: var(--k-accent);
+  background: var(--k-accent-subtle);
+  font-weight: 600;
+}
+
+.chip:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.pop {
+  position: absolute;
+  top: calc(18px + var(--k-space-1) + var(--k-control-h) + var(--k-space-1));
+  left: 0;
+  z-index: var(--k-z-popover);
+  width: 288px;
+  padding: var(--k-space-3);
+  background: var(--k-surface);
+  border: var(--k-border-w) solid var(--k-border);
+  border-radius: var(--k-radius-md);
+  box-shadow: var(--k-shadow-pop);
+}
+
+.calHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--k-space-2);
+  font: 600 14px/20px var(--k-font-sans);
+}
+
+.nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--k-radius-sm);
+  background: transparent;
+  color: var(--k-text);
+  cursor: pointer;
+}
+
+.nav:hover {
+  background: var(--k-subtle);
+}
+
+.dows,
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  text-align: center;
+}
+
+.dows {
+  font: 600 11px/24px var(--k-font-sans);
+  color: var(--k-text-muted);
+}
+
+.day {
+  height: 36px;
+  border: var(--k-border-w) solid transparent;
+  border-radius: var(--k-radius-sm);
+  background: transparent;
+  font: var(--k-text-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--k-text);
+  cursor: pointer;
+}
+
+.day:hover:not(:disabled) {
+  background: var(--k-subtle);
+}
+
+.day[data-today] {
+  border-color: var(--k-border-strong);
+}
+
+.day[aria-pressed="true"] {
+  border: 1.5px solid var(--k-accent);
+  background: var(--k-accent-subtle);
+  font-weight: 600;
+}
+
+.day:disabled {
+  color: var(--k-text-muted);
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.calFoot {
+  margin: var(--k-space-2) 0 0;
+  font: var(--k-text-xs);
+  color: var(--k-text-muted);
+}

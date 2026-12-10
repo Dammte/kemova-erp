@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { X } from "lucide-react";
-import { Button } from "@/components/ui";
+import { Button, DatePicker } from "@/components/ui";
 import { SupplierLookup, type SupplierProduct } from "@/components/inventory/SupplierLookup";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import styles from "./OrderPanel.module.css";
@@ -327,17 +327,7 @@ export function PartOrderForm({
           />
         </span>
         <span className={styles.field}>
-          <label className={styles.label} htmlFor="part-order-expected">
-            Llegada prevista
-          </label>
-          <input
-            id="part-order-expected"
-            type="date"
-            className={styles.input}
-            min={today()}
-            value={expected}
-            onChange={(e) => setExpected(e.target.value)}
-          />
+          <DatePicker label="Llegada prevista" min={today()} value={expected} onChange={setExpected} />
         </span>
         <span className={styles.field}>
           <label className={styles.label} htmlFor="part-order-qty">
