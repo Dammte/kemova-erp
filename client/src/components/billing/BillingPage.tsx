@@ -208,10 +208,11 @@ export function BillingPage() {
                 Cómo se calcula
               </h2>
               <p className={styles.muted}>
-                Línea de factura = cobrado − comisión de la tienda. Los importes
-                incluyen IVA; la base se calcula al pie. Quitar una orden de la
-                factura no cambia la liquidación: la tienda te sigue entregando
-                ese dinero.
+                Entran las órdenes que finalizas en el mes, las haya entregado y
+                cobrado la tienda o no. Línea de factura = precio de la orden −
+                comisión de la tienda. Los importes incluyen IVA; la base se
+                calcula al pie. Quitar una orden de la factura no cambia la
+                liquidación: la tienda te sigue entregando ese dinero.
               </p>
               <p className={styles.muted}>
                 La factura legal se emite en Odoo. Este informe es documento
@@ -322,7 +323,7 @@ function Report({
 
       {r.lines.length === 0 ? (
         <p className={styles.muted}>
-          Ninguna orden entregada en {monthName(r.month)}.
+          Ninguna orden finalizada en {monthName(r.month)}.
         </p>
       ) : (
         <div className={styles.tableWrap}>
@@ -333,10 +334,10 @@ function Report({
             <thead>
               <tr>
                 <th scope="col">Orden</th>
-                <th scope="col">Entregada</th>
+                <th scope="col">Finalizada</th>
                 <th scope="col">Equipo</th>
                 <th scope="col" className={num.num}>
-                  Cobrado
+                  Precio
                 </th>
                 <th scope="col" className={num.num}>
                   Comisión
@@ -428,7 +429,7 @@ function Report({
             {excluded.map((l) => (
               <li key={l.orderId}>
                 <span>
-                  {l.orderCode} · {day(l.deliveredAt)} · {l.device ?? "—"}
+                  {l.orderCode} · {day(l.finishedAt)} · {l.device ?? "—"}
                 </span>
                 <span className={styles.reason}>
                   Motivo: {l.excluded?.reason}
@@ -611,9 +612,9 @@ function LineRows({
     <>
       <tr className={asking ? styles.asking : undefined}>
         <td>{l.orderCode}</td>
-        <td>{day(l.deliveredAt)}</td>
+        <td>{day(l.finishedAt)}</td>
         <td>{l.device ?? "—"}</td>
-        <td className={num.num}>{formatEur(l.amountPaid)}</td>
+        <td className={num.num}>{formatEur(l.price)}</td>
         <td className={num.num}>{formatEur(l.commissionAmount)}</td>
         <td className={num.num}>{formatEur(l.toKenova)}</td>
         {review && (

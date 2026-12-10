@@ -62,10 +62,10 @@ const OCTOBER: CommissionMonth = {
     {
       orderId: "o36",
       orderCode: "VC-0036",
-      deliveredAt: "2026-10-12T10:00:00Z",
+      finishedAt: "2026-10-12T10:00:00Z",
       clientName: "Iker Bárcena",
       device: "Apple iPhone 13",
-      amountPaid: "129.00",
+      price: "129.00",
       commissionType: "percent",
       commissionValue: "15.00",
       commissionAmount: "19.35",
@@ -74,10 +74,10 @@ const OCTOBER: CommissionMonth = {
     {
       orderId: "o40",
       orderCode: "VC-0040",
-      deliveredAt: "2026-10-20T10:00:00Z",
+      finishedAt: "2026-10-20T10:00:00Z",
       clientName: "Sonia Gil",
       device: null,
-      amountPaid: "0.00",
+      price: "0.00",
       commissionType: "percent",
       commissionValue: "15.00",
       commissionAmount: "0.00",
@@ -241,7 +241,7 @@ describe("Comisiones", () => {
     );
     await show();
     screen.getByText(
-      "Este mes aún no hay órdenes entregadas, así que no hay comisión.",
+      "Este mes aún no hay órdenes finalizadas, así que no hay comisión.",
     );
   });
 
@@ -419,7 +419,7 @@ describe("Excel", () => {
   it("exports the month's orders with numeric amounts and the totals", async () => {
     writeFile.mockReset();
     await show();
-    screen.getByText("2 órdenes entregadas");
+    screen.getByText("2 órdenes finalizadas");
     fireEvent.click(screen.getByRole("button", { name: "Exportar a Excel" }));
     await act(async () => {});
     expect(writeFile).toHaveBeenCalledTimes(1);
@@ -433,10 +433,10 @@ describe("Excel", () => {
     const rows = exportRows(OCTOBER);
     expect(rows[0]).toEqual([
       "Orden",
-      "Entregada",
+      "Finalizada",
       "Cliente",
       "Equipo",
-      "Cobrado (€)",
+      "Precio (€)",
       "Comisión",
       "Importe (€)",
     ]);
@@ -451,7 +451,7 @@ describe("Excel", () => {
     ]);
     expect(rows[2].slice(3)).toEqual(["", 0, "garantía", 0]);
     expect(rows.slice(4).map((r) => r[0])).toEqual([
-      "Cobrado",
+      "Precio de las órdenes",
       "Comisión de Villarcayo",
       "Del mes para Kemova",
       "A entregar a Kemova",
@@ -483,7 +483,7 @@ describe("Excel", () => {
     );
     await show();
     expect(totals().className).toMatch(/pinned/);
-    screen.getByText("101 órdenes entregadas");
+    screen.getByText("101 órdenes finalizadas");
   });
 });
 

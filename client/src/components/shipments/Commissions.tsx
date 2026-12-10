@@ -24,15 +24,18 @@ export interface CommissionMonth {
   lines: {
     orderId: string;
     orderCode: string;
-    deliveredAt: string;
+    /** The day the workshop finished it (Daniel, 2026-12-10). */
+    finishedAt: string;
     clientName: string;
     device: string | null;
-    amountPaid: string;
-    commissionType: CommissionType;
-    commissionValue: string;
+    /** The order's price, with VAT. */
+    price: string;
+    commissionType: CommissionType | null;
+    commissionValue: string | null;
     commissionAmount: string;
     warranty: boolean;
   }[];
+  /** The price of the month's finished orders. */
   collected: string;
   commission: string;
   toKenova: string;
@@ -70,26 +73,26 @@ export function exportRows(data: CommissionMonth): (string | number)[][] {
   const rows: (string | number)[][] = [
     [
       "Orden",
-      "Entregada",
+      "Finalizada",
       "Cliente",
       "Equipo",
-      "Cobrado (€)",
+      "Precio (€)",
       "Comisión",
       "Importe (€)",
     ],
     ...data.lines.map((l) => [
       l.orderCode,
-      formatDay(l.deliveredAt),
+      formatDay(l.finishedAt),
       l.clientName || "",
       l.device ?? "",
-      money(l.amountPaid),
+      money(l.price),
       l.warranty
         ? "garantía"
         : commissionLabel(l.commissionType, l.commissionValue),
       money(l.commissionAmount),
     ]),
     [],
-    ["Cobrado", "", "", "", money(data.collected)],
+    ["Precio de las órdenes", "", "", "", money(data.collected)],
     [
       `Comisión de ${data.store.name}`,
       "",
@@ -138,7 +141,7 @@ function ExportBar({ data }: { data: CommissionMonth }) {
     <>
       <div className={styles.exportBar}>
         <span className={styles.sub}>
-          {n === 1 ? "1 orden entregada" : `${n} órdenes entregadas`}
+          {n === 1 ? "1 orden finalizada" : `${n} órdenes finalizadas`}
         </span>
         <Button
           variant="secondary"
@@ -308,7 +311,7 @@ export function Commissions() {
             className={`${styles.totals} ${data.lines.length > MANY_LINES ? styles.pinned : ""}`}
           >
             <div>
-              <dt>Cobrado</dt>
+              <dt>Precio de las órdenes</dt>
               <dd>{formatEur(data.collected)}</dd>
             </div>
             <div>
@@ -356,7 +359,8 @@ export function Commissions() {
           {data.lines.length === 0 ? (
             <div className={styles.empty}>
               <p>
-                Este mes aún no hay órdenes entregadas, así que no hay comisión.
+                Este mes aún no hay órdenes finalizadas, así que no hay
+                comisión.
               </p>
             </div>
           ) : (
@@ -365,11 +369,11 @@ export function Commissions() {
                 <thead>
                   <tr>
                     <th scope="col">Orden</th>
-                    <th scope="col">Entregada</th>
+                    <th scope="col">Finalizada</th>
                     <th scope="col">Cliente</th>
                     <th scope="col">Equipo</th>
                     <th scope="col" className={styles.num}>
-                      Cobrado
+                      Precio
                     </th>
                     <th scope="col">Comisión</th>
                     <th scope="col" className={styles.num}>
@@ -388,10 +392,10 @@ export function Commissions() {
                           {l.orderCode}
                         </Link>
                       </td>
-                      <td>{formatDay(l.deliveredAt)}</td>
+                      <td>{formatDay(l.finishedAt)}</td>
                       <td>{l.clientName || "—"}</td>
                       <td>{l.device ?? "—"}</td>
-                      <td className={styles.num}>{formatEur(l.amountPaid)}</td>
+                      <td className={styles.num}>{formatEur(l.price)}</td>
                       <td>
                         {l.warranty
                           ? "garantía"
@@ -420,8 +424,9 @@ export function Commissions() {
           )}
 
           <p className={styles.sub}>
-            La comisión se congela al entregar cada orden: cambiarla en
-            Configuración › Tienda no altera las ya entregadas.
+            Cada orden cuenta en el mes en que se finaliza, por su precio, la
+            haya cobrado la tienda o no. La comisión se congela entonces:
+            cambiarla en Configuración › Tienda no altera las ya finalizadas.
           </p>
         </>
       )}

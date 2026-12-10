@@ -8,7 +8,7 @@ export type BillingPeriod = "monthly" | "weekly" | "per_order";
 export const BILLING_LABEL: Record<BillingPeriod, string> = {
   monthly: "Una factura al mes",
   weekly: "Una factura a la semana (de lunes a domingo)",
-  per_order: "Una factura por orden entregada",
+  per_order: "Una factura por orden finalizada",
 };
 
 /** GET /api/stores and /api/stores/:id (decimals come as text, hours as "HH:MM:SS"). */
@@ -72,7 +72,7 @@ export function commissionLabel(type: CommissionType | null, value: string | num
 export function commissionExample(type: CommissionType | null, value: number | null): string | null {
   if (!type || value === null) return null;
   const amount = type === "percent" ? Math.round(129 * value) / 100 : value;
-  return `Ejemplo: una reparación de ${formatEur(129)} cobrada genera ${formatEur(amount)} de comisión.`;
+  return `Ejemplo: una reparación de ${formatEur(129)} genera ${formatEur(amount)} de comisión.`;
 }
 
 export interface StoreDraft {
