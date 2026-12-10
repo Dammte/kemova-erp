@@ -8,7 +8,7 @@ import { Button } from "@/components/ui";
 import { API_URL, apiFetch } from "@/lib/api";
 import { formatEur } from "@/lib/format";
 import { StockBadge } from "./StockBadge";
-import { MOVE_LABEL, margin, signed, skuTag, type StockLine, type StockStatus } from "./inventory";
+import { MOVE_LABEL, margin, signed, skuTag, withVat, type StockLine, type StockStatus } from "./inventory";
 import { supplierCostLine, type PartData } from "./partFormModel";
 import styles from "./Inventory.module.css";
 
@@ -154,12 +154,17 @@ export function PartCard({
           </dd>
         </div>
         <div>
-          <dt>Venta</dt>
+          <dt>Venta con IVA</dt>
           <dd>{Number(sale) ? formatEur(sale) : "—"}</dd>
         </div>
         <div>
-          <dt>Coste</dt>
-          <dd>{part.costPrice !== null ? formatEur(part.costPrice) : "—"}</dd>
+          <dt>Coste sin IVA</dt>
+          <dd>
+            {part.costPrice !== null ? formatEur(part.costPrice) : "—"}
+            {part.costPrice !== null && (
+              <span className={styles.withVat}>{formatEur(withVat(part.costPrice))} con IVA</span>
+            )}
+          </dd>
         </div>
         <div>
           <dt>Margen</dt>

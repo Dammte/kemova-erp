@@ -4,7 +4,8 @@ import { useEffect, useId, useState, type FormEvent } from "react";
 import { X } from "lucide-react";
 import { Button, MoneyInput, TextField } from "@/components/ui";
 import { API_URL, apiFetch } from "@/lib/api";
-import { signed } from "./inventory";
+import { formatEur } from "@/lib/format";
+import { signed, withVat } from "./inventory";
 import {
   BASE_CATEGORIES,
   bodyFor,
@@ -251,11 +252,23 @@ export function PartForm({ id, suggestions, onSaved, onCancel }: Props) {
           />
         </div>
         <div className={styles.formPair}>
-          <MoneyInput label="Precio de venta" value={draft.salesPrice} onChange={(v) => set("salesPrice", v)} />
           <MoneyInput
-            label="Coste"
+            label="Precio de venta"
+            value={draft.salesPrice}
+            hint="Con IVA, lo que paga el cliente."
+            onChange={(v) => set("salesPrice", v)}
+          />
+          <MoneyInput
+            label="Coste sin IVA"
             value={draft.costPrice}
-            hint={original ? "Las facturas lo recalculan como coste medio." : undefined}
+            hint={[
+              draft.costPrice !== null
+                ? `Con IVA: ${formatEur(withVat(draft.costPrice))}.`
+                : "Como en la factura del proveedor.",
+              original ? "Las facturas lo recalculan como coste medio." : "",
+            ]
+              .filter(Boolean)
+              .join(" ")}
             onChange={(v) => set("costPrice", v)}
           />
         </div>
