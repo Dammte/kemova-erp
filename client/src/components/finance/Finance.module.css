@@ -1,20 +1,9 @@
-.page {
-  display: grid;
-  gap: var(--k-space-4);
-  max-width: 960px;
-  padding: var(--k-space-4);
-}
-.top,
 .cardHead {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
   justify-content: space-between;
   gap: var(--k-space-3);
-}
-.title {
-  margin: 0;
-  font: var(--k-text-xl);
 }
 .select {
   display: grid;
@@ -43,25 +32,6 @@
 }
 .error {
   margin: 0;
-  color: var(--k-danger);
-}
-.tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: var(--k-space-2);
-}
-.tile {
-  padding: var(--k-space-3);
-  border: var(--k-border-w) solid var(--k-border);
-  border-radius: var(--k-radius-md);
-  background: var(--k-surface);
-}
-.amount {
-  margin: var(--k-space-1) 0 0;
-  font: var(--k-text-md);
-  font-variant-numeric: tabular-nums;
-}
-.negative {
   color: var(--k-danger);
 }
 .card {
