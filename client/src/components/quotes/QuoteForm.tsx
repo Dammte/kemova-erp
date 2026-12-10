@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { Button, MoneyInput, TextField } from "@/components/ui";
+import { Button, MoneyInput, Select, TextField } from "@/components/ui";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import { formatEur } from "@/lib/format";
 import { FAULT_LABEL } from "@/components/orders/orderListModel";
@@ -11,6 +11,8 @@ import { QUALITIES } from "@/lib/qualities";
 import { linesTotal, QUALITY_LABEL, type Quality, type QuoteDetail } from "./quotes";
 import { QuoteClient, type QuoteClientValue } from "./QuoteClient";
 import styles from "./Quotes.module.css";
+
+const QUALITY_OPTIONS = [{ value: "", label: "—" }, ...QUALITIES.map((q) => ({ value: q, label: QUALITY_LABEL[q] }))];
 
 interface DraftLine {
   key: number;
@@ -265,20 +267,13 @@ export function QuoteForm({
               value={l.description}
               onChange={(e) => change(l.key, { description: e.target.value })}
             />
-            <label className={styles.select}>
-              <span>Calidad</span>
-              <select
-                value={l.quality ?? ""}
-                onChange={(e) => change(l.key, { quality: (e.target.value || null) as Quality | null })}
-              >
-                <option value="">—</option>
-                {QUALITIES.map((q) => (
-                  <option key={q} value={q}>
-                    {QUALITY_LABEL[q]}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <Select
+              label={`Calidad ${i + 1}`}
+              className={styles.quality}
+              options={QUALITY_OPTIONS}
+              value={l.quality ?? ""}
+              onChange={(q) => change(l.key, { quality: (q || null) as Quality | null })}
+            />
             <MoneyInput label={`Importe ${i + 1}`} value={l.unitPrice} onChange={(v) => change(l.key, { unitPrice: v })} />
             <Button
               variant="ghost"

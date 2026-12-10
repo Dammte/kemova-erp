@@ -191,6 +191,9 @@ describe("QuotesPage", () => {
     fireEvent.click(within(form).getByRole("button", { name: "Línea libre" }));
     fireEvent.change(within(form).getByLabelText("Concepto 2"), { target: { value: "Protector" } });
     fireEvent.change(within(form).getByLabelText("Importe 2"), { target: { value: "9,90" } });
+    expect(within(form).getByRole("combobox", { name: "Calidad 1" }).textContent).toContain("Compatible");
+    fireEvent.click(within(form).getByRole("combobox", { name: "Calidad 2" }));
+    fireEvent.click(screen.getByRole("option", { name: "Original" }));
     expect(within(form).getByLabelText("Total del presupuesto").textContent).toMatch(/64,90\s€/);
 
     await act(async () => {
@@ -208,7 +211,7 @@ describe("QuotesPage", () => {
       diagnosticFee: null,
       lines: [
         { serviceId: "s9", description: "Batería Galaxy A54", quality: "compatible", unitPrice: 55 },
-        { serviceId: null, description: "Protector", quality: null, unitPrice: 9.9 },
+        { serviceId: null, description: "Protector", quality: "original", unitPrice: 9.9 },
       ],
     });
     expect(replace).toHaveBeenCalledWith("/presupuestos?presupuesto=q7", { scroll: false });
