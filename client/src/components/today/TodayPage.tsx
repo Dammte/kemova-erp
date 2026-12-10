@@ -6,7 +6,7 @@ import { CheckCircle2, Phone } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { BackupReminder } from "@/components/backup/BackupReminder";
 import { PickupReminders } from "@/components/notices/PickupReminders";
-import { Button } from "@/components/ui";
+import { Button, Select } from "@/components/ui";
 import { API_URL, apiFetch } from "@/lib/api";
 import { formatEur } from "@/lib/format";
 import { ago, appointmentWhen, expiresIn, longDate, sentOn, versusLastWeek, type TodaySummary } from "./today";
@@ -64,17 +64,14 @@ export function TodayPage() {
           {data && <p className={styles.muted}>{longDate(data.date)}</p>}
         </div>
         {isPartner && stores.length > 1 && (
-          <label className={styles.store}>
-            Tienda
-            <select value={storeId} onChange={(e) => setStoreId(e.target.value)}>
-              <option value="">Todas</option>
-              {stores.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <Select
+            label="Tienda"
+            hideLabel
+            className={styles.store}
+            options={[{ value: "", label: "Todas las tiendas" }, ...stores.map((s) => ({ value: s.id, label: s.name }))]}
+            value={storeId}
+            onChange={setStoreId}
+          />
         )}
       </header>
 
