@@ -16,3 +16,5 @@ export { Select } from "./Select";
 export type { SelectOption } from "./Select";
 export { Checkbox, Switch } from "./Toggle";
 export { DatePicker, TimeField, dayText, isoDay, parseDayText, parseTimeText } from "./DateTime";
+export { QuickFilters, ViewSwitch } from "./Filters";
+export type { QuickFilter, ViewOption } from "./Filters";

@@ -226,7 +226,7 @@ describe("OrderList", () => {
     expect(replace).toHaveBeenCalledWith("/ordenes?tab=entregado&vista=debt", { scroll: false });
   });
 
-  it("quick views show their counts and filter the list, one at a time", async () => {
+  it("quick views show their counts and combine (design R5 A·04)", async () => {
     respond({ ...PAGE, views: { urgent: 1, to_notify: 2, uncollected: 0, debt: 1 } });
     await show();
     const views = within(screen.getByRole("group", { name: "Vistas rápidas" }));
@@ -238,6 +238,17 @@ describe("OrderList", () => {
     ]);
     fireEvent.click(views.getByRole("button", { name: /Listas para avisar/ }));
     expect(replace).toHaveBeenLastCalledWith("/ordenes?vista=to_notify", { scroll: false });
+  });
+
+  it("adds a second quick view to the first and clears them all", async () => {
+    search = "vista=urgent";
+    await show();
+    expect(requested()).toBe("/api/service-orders/list?view=urgent");
+    const views = within(screen.getByRole("group", { name: "Vistas rápidas" }));
+    fireEvent.click(views.getByRole("button", { name: /Con saldo/ }));
+    expect(replace).toHaveBeenLastCalledWith("/ordenes?vista=urgent%2Cdebt", { scroll: false });
+    fireEvent.click(views.getByRole("button", { name: "Limpiar" }));
+    expect(replace).toHaveBeenLastCalledWith("/ordenes", { scroll: false });
   });
 
   it("a view already on turns off", async () => {
@@ -464,7 +475,7 @@ describe("list query", () => {
     expect(readQuery(new URLSearchParams("tab=nope&page=-3"))).toEqual({
       tab: "open",
       q: "",
-      view: null,
+      view: [],
       store: null,
       page: 1,
     });
@@ -472,8 +483,12 @@ describe("list query", () => {
     expect(queryString(q)).toBe("tab=cancelado&q=ana&vista=uncollected&page=4");
     expect(queryString(q, true)).toBe("tab=cancelado&q=ana&view=uncollected&page=4");
     // The older link to «Con saldo pendiente» still works.
-    expect(readQuery(new URLSearchParams("debt=true")).view).toBe("debt");
-    expect(readQuery(new URLSearchParams("vista=nope")).view).toBeNull();
+    expect(readQuery(new URLSearchParams("debt=true")).view).toEqual(["debt"]);
+    expect(readQuery(new URLSearchParams("vista=nope")).view).toEqual([]);
+    // Several views at once, unknown ones and repeats left out.
+    const both = readQuery(new URLSearchParams("vista=urgent,nope,debt,urgent"));
+    expect(both.view).toEqual(["urgent", "debt"]);
+    expect(queryString(both, true)).toBe("view=urgent%2Cdebt");
     // The «Tienda» filter: Spanish in the address, the API's own name.
     const s = readQuery(new URLSearchParams("tienda=s2"));
     expect([queryString(s), queryString(s, true)]).toEqual(["tienda=s2", "store=s2"]);
