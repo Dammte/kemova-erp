@@ -16,19 +16,6 @@
   font: var(--k-text-xl);
   font-weight: 600;
 }
-.month {
-  display: grid;
-  gap: var(--k-space-1);
-  font: var(--k-text-sm);
-}
-.month input {
-  min-height: 40px;
-  padding: 0 var(--k-space-2);
-  border: var(--k-border-w) solid var(--k-border);
-  border-radius: var(--k-radius-md);
-  background: var(--k-surface);
-  color: inherit;
-}
 .muted {
   margin: 0;
   color: var(--k-text-muted);

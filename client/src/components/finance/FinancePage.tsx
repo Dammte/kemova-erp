@@ -1,7 +1,13 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { Button, MoneyInput, TextField } from "@/components/ui";
+import {
+  Button,
+  MoneyInput,
+  MonthPicker,
+  PeriodPicker,
+  TextField,
+} from "@/components/ui";
 import { currentMonth } from "@/components/shipments/Commissions";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import { formatEur } from "@/lib/format";
@@ -70,27 +76,14 @@ export function FinancePage() {
     <div className={styles.page}>
       <header className={styles.top}>
         <h1 className={styles.title}>Finanzas</h1>
-        <div className={styles.range}>
-          <label>
-            Desde
-            <input
-              type="month"
-              value={from}
-              max={to}
-              onChange={(e) => e.target.value && setFrom(e.target.value)}
-            />
-          </label>
-          <label>
-            Hasta
-            <input
-              type="month"
-              value={to}
-              min={from}
-              max={now}
-              onChange={(e) => e.target.value && setTo(e.target.value)}
-            />
-          </label>
-        </div>
+        <PeriodPicker
+          value={{ from, to }}
+          max={now}
+          onChange={(p) => {
+            setFrom(p.from);
+            setTo(p.to);
+          }}
+        />
       </header>
       <p className={styles.muted}>
         Importes sin IVA. Es una estimación para que veas cómo va el negocio;
@@ -343,14 +336,7 @@ function Expenses({
         <h2 id="finance-expenses" className={styles.cardTitle}>
           Gastos de {shortMonth(month)}
         </h2>
-        <label className={styles.range}>
-          Mes
-          <input
-            type="month"
-            value={month}
-            onChange={(e) => e.target.value && onMonth(e.target.value)}
-          />
-        </label>
+        <MonthPicker label="Mes" hideLabel value={month} onChange={onMonth} />
       </div>
       {!rows ? (
         <p className={styles.muted}>Cargando…</p>
@@ -604,14 +590,11 @@ function ExpenseForm({
       </label>
       {recurring ? (
         <>
-          <label className={styles.select}>
-            Desde
-            <input
-              type="month"
-              value={startMonth}
-              onChange={(e) => e.target.value && setStartMonth(e.target.value)}
-            />
-          </label>
+          <MonthPicker
+            label="Desde"
+            value={startMonth}
+            onChange={setStartMonth}
+          />
           <TextField
             label="Día del mes"
             inputMode="numeric"

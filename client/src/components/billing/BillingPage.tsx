@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button, TextField } from "@/components/ui";
+import { Button, MonthPicker, TextField } from "@/components/ui";
 import { currentMonth } from "@/components/shipments/Commissions";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import { formatEur } from "@/lib/format";
@@ -105,15 +105,13 @@ export function BillingPage() {
     <div className={styles.page}>
       <header className={styles.top}>
         <h1 className={styles.title}>Facturación</h1>
-        <label className={styles.month}>
-          Mes
-          <input
-            type="month"
-            value={month}
-            max={currentMonth()}
-            onChange={(e) => e.target.value && setMonth(e.target.value)}
-          />
-        </label>
+        <MonthPicker
+          label="Mes"
+          hideLabel
+          value={month}
+          max={currentMonth()}
+          onChange={setMonth}
+        />
       </header>
       <p className={styles.muted}>
         Lo que facturas a cada tienda aliada: lo cobrado menos su comisión.
