@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { CashPage } from "./CashPage";
 import {
   cashFileName,
@@ -230,13 +230,22 @@ describe("CashPage", () => {
     expect(screen.queryByRole("button", { name: "Guardar recuento" })).toBeNull();
   });
 
+  it("opens an older day typed in «Otra fecha»", async () => {
+    render(<CashPage />);
+    fireEvent.change(await screen.findByRole("textbox", { name: /Otra fecha/ }), { target: { value: "12/10/2026" } });
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith("/api/cash/day?date=2026-10-12", expect.anything()),
+    );
+  });
+
   it("lets a partner pick the store", async () => {
     role = "SUPER_ADMIN";
     fetchMock.mockImplementation(async (url: string) =>
       url === "/api/stores" ? json([{ id: "mp", name: "Medina" }, { id: "vc", name: "Villarcayo" }]) : json(DAY),
     );
     render(<CashPage />);
-    fireEvent.change(await screen.findByLabelText("Tienda"), { target: { value: "vc" } });
+    fireEvent.click(await screen.findByRole("combobox", { name: "Tienda" }));
+    fireEvent.click(screen.getByRole("option", { name: "Villarcayo" }));
     expect(fetchMock).toHaveBeenCalledWith("/api/cash/day?storeId=vc", expect.anything());
   });
 
