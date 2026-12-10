@@ -1,3 +1,4 @@
+import type { DocTone } from "@/components/ui";
 import { VAT_PCT } from "@/components/shipments/invoiceDraftModel";
 
 export type ReportStatus = "review" | "ready" | "registered";
@@ -8,6 +9,22 @@ export const STATUS_LABEL: Record<ReportStatus | "none", string> = {
   ready: "Listo para Odoo",
   registered: "Registrado en Odoo",
 };
+
+/** Design R5 D: the report's chip. */
+export const STATUS_TONE: Record<ReportStatus | "none", DocTone> = {
+  none: "draft",
+  review: "draft",
+  ready: "pending",
+  registered: "done",
+};
+
+/** Design R5 D·5.8: the usual reasons to leave an order out; «Otro» asks for the text. */
+export const LEAVE_OUT_REASONS = [
+  "Ya facturada aparte",
+  "Error en el cobro",
+  "Garantía: no se factura",
+  "Otro",
+] as const;
 
 /** GET /api/invoice-reports?month=: one order of a store's month. */
 export interface ReportLine {
@@ -70,6 +87,26 @@ export function previousMonth(month: string): string {
 const cell = (v: string) =>
   /[;"\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
 const comma = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
+
+/**
+ * The invoice's foot in cents: base and VAT rounded per line, as Odoo does,
+ * so it matches the sheet.
+ */
+export function invoiceTotals(r: InvoiceReport): {
+  base: number;
+  vat: number;
+  total: number;
+} {
+  let base = 0;
+  let total = 0;
+  for (const l of r.lines) {
+    if (l.excluded) continue;
+    const t = Math.round(Number(l.toKenova) * 100);
+    base += Math.round((t * 100) / (100 + VAT_PCT));
+    total += t;
+  }
+  return { base, vat: total - base, total };
+}
 
 /**
  * The report as a sheet to copy into Odoo: one row per invoiced order with
