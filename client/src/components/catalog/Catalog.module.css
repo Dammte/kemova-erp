@@ -13,8 +13,7 @@
   color: var(--k-text);
   font: var(--k-text-base);
 }
-.search:focus-visible,
-.select:focus-visible {
+.search:focus-visible {
   outline: none;
   box-shadow: var(--k-focus-ring);
 }
@@ -37,25 +36,6 @@
   border: var(--k-border-w) solid var(--k-accent);
   border-radius: var(--k-radius-lg);
   background: var(--k-surface);
-}
-.choices {
-  display: flex;
-  flex-direction: column;
-  gap: var(--k-space-2);
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.choices legend {
-  margin-bottom: var(--k-space-2);
-  font: var(--k-text-sm);
-  font-weight: 500;
-}
-.choice {
-  display: flex;
-  align-items: center;
-  gap: var(--k-space-2);
-  cursor: pointer;
 }
 .formActions {
   display: flex;
@@ -115,14 +95,8 @@
   background: var(--k-status-pendiente-cliente-bg);
   color: var(--k-status-pendiente-cliente);
 }
-.select {
-  height: 32px;
-  padding: 0 var(--k-space-2);
-  border: var(--k-border-w) solid var(--k-border-strong);
-  border-radius: var(--k-radius-md);
-  background: var(--k-surface);
-  color: var(--k-text);
-  font: var(--k-text-sm);
+.typePick {
+  min-width: 140px;
 }
 .num {
   text-align: right !important;
@@ -178,16 +152,6 @@
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: var(--k-space-3);
   align-items: end;
-}
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--k-space-1);
-  font: var(--k-text-sm);
-  font-weight: 500;
-}
-.field .select {
-  height: 40px;
 }
 
 /* «Anterior · Página 2 de 12 · Siguiente» under the table, as in Inventario. */

@@ -129,8 +129,8 @@ describe("CatalogPage", () => {
         .map((c) => c.textContent),
     ).toContain("44");
     expect(
-      (screen.getByLabelText("Tipo de iphone 13") as HTMLSelectElement).value,
-    ).toBe("");
+      screen.getByRole("combobox", { name: "Tipo de iphone 13" }).textContent,
+    ).toContain("Sin tipo");
     screen.getByText("Posibles duplicados: «iPhone 13» y «iphone 13» (Apple).");
   });
 
@@ -148,9 +148,8 @@ describe("CatalogPage", () => {
 
   it("sets the type, withdraws and renames, then reloads", async () => {
     await show();
-    fireEvent.change(screen.getByLabelText("Tipo de iphone 13"), {
-      target: { value: "tablet" },
-    });
+    fireEvent.click(screen.getByRole("combobox", { name: "Tipo de iphone 13" }));
+    fireEvent.click(screen.getByRole("option", { name: "Tablet" }));
     fireEvent.click(screen.getByRole("button", { name: "Reactivar iPhone 8" }));
     fireEvent.click(
       screen.getByRole("button", { name: "Renombrar iPhone 12" }),
@@ -178,22 +177,23 @@ describe("CatalogPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Nuevo modelo" }));
     await act(async () => {});
     const form = screen.getByRole("form", { name: "Nuevo modelo" });
-    const brand = within(form).getByLabelText("Marca") as HTMLSelectElement;
-    expect([...brand.options].map((o) => o.textContent)).toEqual([
-      "Elige la marca",
+    const brand = within(form).getByRole("combobox", { name: "Marca" });
+    expect(brand.textContent).toContain("Elige la marca");
+    fireEvent.click(brand);
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
       "Apple",
       "Samsung",
     ]);
+    fireEvent.keyDown(brand, { key: "Escape" });
     expect(
       within(form).getByRole("button", { name: "Crear modelo" }).hasAttribute("disabled"),
     ).toBe(true);
-    fireEvent.change(brand, { target: { value: "b1" } });
+    fireEvent.click(brand);
+    fireEvent.click(screen.getByRole("option", { name: "Apple" }));
     fireEvent.change(within(form).getByLabelText("Modelo"), {
       target: { value: " iPad Air 5 " },
     });
-    fireEvent.change(within(form).getByLabelText("Tipo · opcional"), {
-      target: { value: "tablet" },
-    });
+    fireEvent.click(within(form).getByRole("radio", { name: "Tablet" }));
     fireEvent.submit(form);
     await act(async () => {});
     expect(sent()).toEqual([
@@ -215,7 +215,8 @@ describe("CatalogPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Nuevo modelo" }));
     await act(async () => {});
     const form = screen.getByRole("form", { name: "Nuevo modelo" });
-    fireEvent.change(within(form).getByLabelText("Marca"), { target: { value: "b1" } });
+    fireEvent.click(within(form).getByRole("combobox", { name: "Marca" }));
+    fireEvent.click(screen.getByRole("option", { name: "Apple" }));
     fireEvent.change(within(form).getByLabelText("Modelo"), {
       target: { value: "iphone 13" },
     });
@@ -254,6 +255,7 @@ describe("CatalogPage", () => {
     await show();
     fireEvent.click(screen.getByRole("button", { name: "Revisar y unir" }));
     const panel = screen.getByRole("region", { name: "Unir duplicados" });
+    expect(within(panel).getByRole("radio", { name: /^iPhone 13/ })).toHaveProperty("checked", true);
     within(panel).getByText(
       "«iphone 13» pasa a «iPhone 13» con 3 equipos y 0 tarifas, y desaparece de la lista.",
     );
