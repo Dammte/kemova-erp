@@ -27,6 +27,13 @@ export class StickyNote {
   @CreateDateColumn()
   createdAt: Date;
 
+  /**
+   * When the admin read it. An important or urgent note from a store waits in
+   * «Hoy» while this is null; the admin's own and normal notes are born read.
+   */
+  @Column({ type: 'timestamptz', nullable: true })
+  reviewedAt: Date | null;
+
   /** Who wrote it; null for notes from before authors were kept. */
   @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({

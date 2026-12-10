@@ -59,7 +59,17 @@ export function TodayPage() {
   const c = data?.counts;
   const storeName = stores.find((s) => s.id === storeId)?.name ?? "Todas las tiendas";
   const showStores = isPartner && stores.length > 1;
-  const cards = data ? todayCards(data, isPartner) : [];
+  // A store's note marked read leaves its card at once; the next load confirms it.
+  const reviewed = (id: number) =>
+    setData((d) =>
+      d?.storeNotes
+        ? {
+            ...d,
+            storeNotes: { total: d.storeNotes.total - 1, rows: d.storeNotes.rows.filter((r) => r.id !== id) },
+          }
+        : d,
+    );
+  const cards = data ? todayCards(data, isPartner, reviewed) : [];
   return (
     <Page label="Hoy">
       <PageHeader
@@ -203,8 +213,30 @@ const orderLink = (id: string, label: string) => (
  * Design R5 5.6: the cards in the order the day is dealt with. Empty ones are
  * left out, so the grid only shows what needs doing.
  */
-function todayCards(data: TodaySummary, isPartner: boolean): CardData[] {
+function todayCards(
+  data: TodaySummary,
+  isPartner: boolean,
+  onReviewed: (id: number) => void = () => {},
+): CardData[] {
   const cards: CardData[] = [];
+  // Daniel, 2026-12-10: a store's note asking for attention must not go unnoticed.
+  if (data.storeNotes) {
+    cards.push({
+      title: "Notas de tiendas por leer",
+      total: data.storeNotes.total,
+      ownerOnly: true,
+      rows: data.storeNotes.rows.map((r) => ({
+        key: `note-${r.id}`,
+        when: `${r.type === "urgent" ? "Urgente" : "Importante"} · ${ago(daysSince(r.createdAt))}`,
+        code: r.code,
+        who: [r.store, r.author].filter(Boolean).join(" · "),
+        note: r.content,
+        href: order(r.orderId),
+        late: r.type === "urgent",
+        action: <MarkRead orderId={r.orderId} noteId={r.id} onDone={() => onReviewed(r.id)} />,
+      })),
+    });
+  }
   const appointments = data.appointments;
   if (appointments) {
     cards.push({
@@ -363,6 +395,35 @@ function todayCards(data: TodaySummary, isPartner: boolean): CardData[] {
     });
   }
   return cards.filter((card) => card.total > 0);
+}
+
+/** Whole days since a moment, for «hoy», «ayer», «hace 3 días». */
+const daysSince = (iso: string) => Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 86_400_000));
+
+/** Marks a store's note as read, so it leaves «Hoy». */
+function MarkRead({ orderId, noteId, onDone }: { orderId: string; noteId: number; onDone: () => void }) {
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const read = async () => {
+    setSaving(true);
+    setFailed(false);
+    try {
+      const res = await apiFetch(`${API_URL}/service-orders/${orderId}/sticky-notes/${noteId}/review`, {
+        method: "POST",
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      onDone();
+    } catch {
+      setFailed(true);
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <Button size="sm" variant="secondary" loading={saving} loadingText="Guardando…" onClick={read}>
+      {failed ? "Reintentar" : "Leída"}
+    </Button>
+  );
 }
 
 function Card({ title, total, rows, more, ownerOnly }: CardData) {

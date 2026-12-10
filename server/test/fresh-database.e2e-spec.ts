@@ -98,6 +98,7 @@ describe('Migrations on an empty database', () => {
       'OrderCommissionOverride1767800000000',
       'AllowNegativeStock1767900000000',
       'CommissionAtFinish1768000000000',
+      'StickyNoteReview1768100000000',
     ]);
   });
 
