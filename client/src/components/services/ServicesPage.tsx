@@ -9,7 +9,7 @@ import { API_URL, apiFetch } from "@/lib/api";
 import { formatEur } from "@/lib/format";
 import { RatesTabs } from "@/components/rates/RatesTabs";
 import { ServiceForm } from "./ServiceForm";
-import { RateImport } from "./RateImport";
+import { useRatesCsv } from "@/components/rates/useRatesCsv";
 import { categoryCounts, defaultsAddedText, estimatesAddedText, filterCatalog, modelLabel, type CatalogRow } from "./services";
 import styles from "./Services.module.css";
 
@@ -48,6 +48,7 @@ export function ServicesPage() {
 }
 
 function Services() {
+  const csv = useRatesCsv();
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -209,7 +210,27 @@ function Services() {
           </Button>
         </header>
         <RatesTabs current="lista" />
-        <RateImport onImported={() => setAttempt((n) => n + 1)} />
+        {csv.actions.length > 0 && (
+          <p className={styles.csvRow}>
+            {csv.actions.map((a) =>
+              a.href ? (
+                <Link key={a.label} href={a.href} className={styles.csvLink}>
+                  {a.icon}
+                  {a.label}
+                </Link>
+              ) : (
+                <Button key={a.label} size="sm" icon={a.icon} loading={a.disabled} loadingText={a.label} onClick={a.onClick}>
+                  {a.label}
+                </Button>
+              ),
+            )}
+          </p>
+        )}
+        {csv.error && (
+          <p role="alert" className={styles.error}>
+            {csv.error}
+          </p>
+        )}
         {defaults && defaults.missing > 0 && (
           <p className={styles.defaults}>
             <span>

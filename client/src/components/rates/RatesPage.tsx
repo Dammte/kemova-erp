@@ -25,6 +25,7 @@ import {
 } from "./rates";
 import { RateEditor } from "./RateEditor";
 import { RatesTabs } from "./RatesTabs";
+import { useRatesCsv } from "./useRatesCsv";
 import { PricingRulePanel } from "./PricingRulePanel";
 import { marginText } from "./pricing";
 import styles from "./Rates.module.css";
@@ -285,6 +286,7 @@ export function RatesPage() {
   const { user } = useAuth();
   // Decision: the partners keep the price list; stores only read it.
   const onEdit = user?.role === "SUPER_ADMIN" ? setEditing : undefined;
+  const csv = useRatesCsv();
   const input = useRef<HTMLInputElement>(null);
   const card = useRef<HTMLDivElement>(null);
 
@@ -340,7 +342,9 @@ export function RatesPage() {
         title="Tarifas"
         meta={rows ? `${rows.length} ${rows.length === 1 ? "precio" : "precios"}` : undefined}
         controls={<RatesTabs current="matriz" />}
+        actions={csv.actions}
       />
+      {csv.error && <p role="alert">{csv.error}</p>}
       {onEdit && rows && <PricingRulePanel lowCount={rows.filter((r) => r.margin?.low).length} />}
 
       <div className={styles.toolbar}>
