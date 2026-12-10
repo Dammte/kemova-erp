@@ -32,9 +32,9 @@ export function InvoiceDraft({ data, period, legalName, taxId }: Props) {
       <p className={styles.sub}>
         {BILLING_LABEL[period]} · {legalName ?? data.store.name}
         {taxId ? ` · ${taxId}` : " · falta el NIF en Configuración › Tienda"}.
-        Precio cobrado menos la comisión de la tienda, IVA {VAT_PCT} % incluido
-        (por confirmar con la gestoría). El número y la factura legal los pone
-        Odoo.
+        Precio de la orden menos la comisión de la tienda, IVA {VAT_PCT} %
+        incluido (por confirmar con la gestoría). El número y la factura legal
+        los pone Odoo.
       </p>
       {drafts.map((d) => (
         <div key={d.lines[0].orderId} className={styles.tableWrap}>

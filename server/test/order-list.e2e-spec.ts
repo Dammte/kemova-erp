@@ -131,8 +131,26 @@ describe('Order list', () => {
   });
   afterAll(() => t.close());
 
-  it('opens on the open orders, most urgent first and then the oldest', async () => {
+  it('opens on the open orders, newest first (Daniel, 2026-12-10)', async () => {
     const { status, body } = await list();
+    expect(status).toBe(200);
+    expect(codes(body)).toEqual([
+      finished.code,
+      urgent.code,
+      newMedium.code,
+      oldMedium.code,
+    ]);
+    expect(codes((await list('?sort=oldest')).body)).toEqual([
+      oldMedium.code,
+      newMedium.code,
+      urgent.code,
+      finished.code,
+    ]);
+    expect((await list('?sort=random')).status).toBe(400);
+  });
+
+  it('sorted by urgency: most urgent first and then the oldest', async () => {
+    const { status, body } = await list('?sort=priority');
     expect(status).toBe(200);
     expect(codes(body)).toEqual([
       urgent.code,
@@ -153,7 +171,7 @@ describe('Order list', () => {
   });
 
   it('gives each row what the list shows', async () => {
-    const rows = (await list()).body.rows;
+    const rows = (await list('?sort=priority')).body.rows;
     expect(rows[0]).toMatchObject({
       clientName: 'Lucía Fernández',
       phoneNumber: '612 345 678',

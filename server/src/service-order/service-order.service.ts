@@ -688,7 +688,7 @@ export class ServiceOrderService {
     } = createServiceOrderDto;
     // An order starts open: finishing, delivering or cancelling it goes
     // through the update, which checks the transition and freezes the
-    // store's commission at delivery.
+    // store's commission when it is finished.
     if (orderData.status && !OPEN_STATUSES.includes(orderData.status)) {
       throw new BadRequestException(
         'Una orden nueva empieza abierta: en progreso, pendiente del cliente o pendiente de piezas',
@@ -1023,6 +1023,7 @@ export class ServiceOrderService {
 
     // Capturar estado anterior antes de aplicar cambios
     const previousStatus = serviceOrder.status;
+    const previousFinishedAt = serviceOrder.finishedAt ?? null;
     const previousPaid = serviceOrder.amountPaid;
 
     if (
@@ -1090,14 +1091,16 @@ export class ServiceOrderService {
       );
     }
 
-    // The commission is frozen at delivery and dropped if the order is reopened.
+    // Daniel, 2026-12-10: a partner store's order is invoiced when it is
+    // finished, so its commission is frozen then (on the price) and dropped
+    // if the order goes back to work. A later price change recounts it.
     const delivering =
       serviceOrder.status === ServiceStatus.ENTREGADO &&
       previousStatus !== ServiceStatus.ENTREGADO;
-    if (serviceOrder.status !== ServiceStatus.ENTREGADO) {
+    const freezing = !!serviceOrder.finishedAt && !previousFinishedAt;
+    if (!serviceOrder.finishedAt) {
       Object.assign(serviceOrder, NO_COMMISSION);
-    } else if (!delivering && updateData.amountPaid !== undefined) {
-      // Paid after delivery: the store's share follows what was paid.
+    } else if (!freezing) {
       const amount = recountedCommission(serviceOrder);
       if (amount !== null) serviceOrder.commissionAmount = amount;
     }
@@ -1114,7 +1117,7 @@ export class ServiceOrderService {
     }
 
     await this.dataSource.transaction(async (m) => {
-      if (delivering) {
+      if (freezing) {
         const store = await m
           .getRepository(Store)
           .findOneOrFail({ where: { id: serviceOrder.storeId } });
@@ -1241,8 +1244,8 @@ export class ServiceOrderService {
 
   /**
    * The commission of a partner store's order (owner only): the store's,
-   * the order's own if it has one, and what it comes to. Before delivery the
-   * amount is what it would be with what is paid now.
+   * the order's own if it has one, and what it comes to. Before it is
+   * finished the amount is what it would be with the price now.
    */
   async commission(id: string, actor: AuthUser): Promise<OrderCommissionView> {
     const order = await this.findOne(id, actor);
@@ -1250,7 +1253,7 @@ export class ServiceOrderService {
       .getRepository(Store)
       .findOneOrFail({ where: { id: order.storeId } });
     const rule = commissionRule(store, order);
-    const delivered = order.status === ServiceStatus.ENTREGADO;
+    const frozen = !!order.finishedAt && !!order.commissionType;
     return {
       partner: !store.isMain,
       store:
@@ -1263,23 +1266,22 @@ export class ServiceOrderService {
             value: order.commissionOverrideValue!,
           }
         : null,
-      applied:
-        delivered && order.commissionType
-          ? { type: order.commissionType, value: order.commissionValue! }
-          : rule,
-      amount: delivered
+      applied: frozen
+        ? { type: order.commissionType!, value: order.commissionValue! }
+        : rule,
+      amount: frozen
         ? (order.commissionAmount ?? null)
         : rule
           ? commissionFor(store, order).commissionAmount
           : null,
-      frozen: delivered,
+      frozen,
       locked: await this.commissionLocked(order),
     };
   }
 
   /**
    * Gives a partner store's order its own commission, or back the store's
-   * (owner only). A delivered order recounts what the store earns, unless the
+   * (owner only). A finished order recounts what the store earns, unless the
    * month's invoice is already closed for Odoo.
    */
   async setCommission(
@@ -1312,8 +1314,8 @@ export class ServiceOrderService {
     await this.dataSource.transaction(async (m) => {
       await m.getRepository(ServiceOrder).update(id, {
         ...next,
-        // Delivered: the frozen commission follows the new rule.
-        ...(order.status === ServiceStatus.ENTREGADO
+        // Finished: the frozen commission follows the new rule.
+        ...(order.finishedAt
           ? commissionFor(store, { ...order, ...next })
           : {}),
       });
@@ -1336,16 +1338,14 @@ export class ServiceOrderService {
       .exists({ where: { id: storeId, isMain: true } });
   }
 
-  /** Why a delivered order's commission can no longer change, or null. */
+  /** Why a finished order's commission can no longer change, or null. */
   private async commissionLocked(order: ServiceOrder): Promise<string | null> {
-    if (order.status !== ServiceStatus.ENTREGADO || !order.deliveredAt) {
-      return null;
-    }
+    if (!order.finishedAt) return null;
     const month = new Intl.DateTimeFormat('en-CA', {
       timeZone: 'Europe/Madrid',
       year: 'numeric',
       month: '2-digit',
-    }).format(order.deliveredAt);
+    }).format(order.finishedAt);
     const closed = await this.dataSource.getRepository(InvoiceReport).exists({
       where: {
         storeId: order.storeId,

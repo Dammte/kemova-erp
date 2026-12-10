@@ -51,7 +51,7 @@ describe("CommissionBlock", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Cambiar" }));
     fireEvent.click(screen.getByRole("radio", { name: "Porcentaje" }));
-    fireEvent.change(screen.getByLabelText("Porcentaje de lo cobrado"), { target: { value: "10" } });
+    fireEvent.change(screen.getByLabelText("Porcentaje del precio"), { target: { value: "10" } });
     current = {
       ...STORE_RULE,
       override: { type: "percent", value: "10.00" },

@@ -33,6 +33,13 @@ export type OrderView =
   | 'debt'
   | 'workshop';
 
+/**
+ * How the list is ordered (Daniel, 2026-12-10): newest first by default, to
+ * see what comes in each day; oldest first; or most urgent first.
+ */
+export const ORDER_SORTS = ['newest', 'oldest', 'priority'] as const;
+export type OrderSort = (typeof ORDER_SORTS)[number];
+
 export class ListOrdersDto {
   @IsOptional()
   @IsIn(ORDER_TABS)
@@ -63,6 +70,10 @@ export class ListOrdersDto {
   @Transform(({ value }) => value === 'true' || value === true)
   @IsBoolean()
   debt?: boolean;
+
+  @IsOptional()
+  @IsIn(ORDER_SORTS)
+  sort: OrderSort = 'newest';
 
   /** Only this store's orders, among the ones the actor sees. */
   @IsOptional()

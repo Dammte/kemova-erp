@@ -140,7 +140,7 @@ describe('Commission of each partner store', () => {
     ).toBe(403);
   });
 
-  it('freezes the commission when the order is delivered', async () => {
+  it('freezes the commission when the order is finished', async () => {
     const id = await delivered(129);
     expect(await order(id)).toMatchObject({
       commissionType: 'percent',
@@ -161,7 +161,7 @@ describe('Commission of each partner store', () => {
   it('reopening the order drops its commission', async () => {
     const id = await delivered(50);
     const res = await send('patch', sa, `/api/service-orders/${id}`, {
-      status: 'finalizado',
+      status: 'en_progreso',
     });
     expect(res.status).toBe(200);
     expect(await order(id)).toMatchObject({
@@ -218,23 +218,23 @@ describe('Commission of each partner store', () => {
     ).toBe(404);
   });
 
-  it("adds up the month's delivered orders: collected, commission and what goes to Kemova", async () => {
+  it("adds up the month's finished orders: price, commission and what goes to Kemova", async () => {
     const res = await get(vc, `/api/stores/${vcId}/commissions`);
     expect(res.status).toBe(200);
     const month = res.body.month as string;
     expect(month).toMatch(/^\d{4}-\d{2}$/);
-    // 129 € at 15 %, 200 € and 80 € at 12 € fixed, a warranty claim at 0;
-    // the reopened order and the workshop's order do not count.
+    // 129 € at 15 %, 200 € and 80 € at 12 € fixed; the warranty claim (no
+    // price), the reopened order and the workshop's order do not count.
     expect(res.body).toMatchObject({
       store: { id: vcId, name: 'Villarcayo' },
       collected: '409.00',
       commission: '43.35',
       toKenova: '365.65',
     });
-    expect(res.body.lines).toHaveLength(4);
+    expect(res.body.lines).toHaveLength(3);
     expect(res.body.lines[0]).toMatchObject({
       clientName: 'Iker',
-      amountPaid: '129.00',
+      price: '129.00',
       commissionType: 'percent',
       commissionValue: '15.00',
       commissionAmount: '19.35',
@@ -242,12 +242,12 @@ describe('Commission of each partner store', () => {
     });
     expect(
       res.body.lines.filter((l: { warranty: boolean }) => l.warranty),
-    ).toHaveLength(1);
+    ).toHaveLength(0);
 
-    // An order delivered last month belongs to last month.
+    // An order finished last month belongs to last month.
     const moved = res.body.lines[0].orderId as string;
     await t.db.query(
-      `UPDATE service_orders SET "deliveredAt" = date_trunc('month', now() AT TIME ZONE 'Europe/Madrid') AT TIME ZONE 'Europe/Madrid' - interval '1 minute' WHERE id = $1`,
+      `UPDATE service_orders SET "finishedAt" = date_trunc('month', now() AT TIME ZONE 'Europe/Madrid') AT TIME ZONE 'Europe/Madrid' - interval '1 minute' WHERE id = $1`,
       [moved],
     );
     const [y, m] = month.split('-').map(Number);

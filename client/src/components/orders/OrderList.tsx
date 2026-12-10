@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { AlertTriangle, ChevronLeft, ChevronRight, Clock, Search } from "lucide-react";
-import { Button, Checkbox, PageTabs, QuickFilters, STATUS_LABEL, type OrderStatus } from "@/components/ui";
+import { Button, Checkbox, PageTabs, QuickFilters, Select, STATUS_LABEL, type OrderStatus } from "@/components/ui";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import { formatEur } from "@/lib/format";
 import {
@@ -12,6 +12,7 @@ import {
   EMPTY_VIEW,
   FAULT_LABEL,
   PRIORITY_LABEL,
+  SORTS,
   TABS,
   VIEWS,
   daysLevel,
@@ -331,6 +332,14 @@ export default function OrderList() {
             ))}
           </select>
         )}
+        <Select
+          label="Ordenar"
+          hideLabel
+          className={styles.sortPick}
+          options={SORTS.map(({ sort, label }) => ({ value: sort, label }))}
+          value={query.sort}
+          onChange={(sort) => go({ sort })}
+        />
         {/* Design R3 3.1: quick views of what needs doing today. */}
         <QuickFilters
           label="Vistas rápidas"

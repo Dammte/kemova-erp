@@ -1,3 +1,4 @@
+import { CommissionAtFinish1768000000000 } from '../src/migration/1768000000000-CommissionAtFinish';
 import { ORIGIN, PASSWORD, TestContext, createTestApp } from './utils/harness';
 
 /** Daniel, 2026-12-06: each order can carry its own commission, shown in Finanzas. */
@@ -88,7 +89,7 @@ describe("An order's own commission", () => {
   });
   afterAll(() => t.close());
 
-  it("shows the store's commission and freezes the order's own at delivery", async () => {
+  it("shows the store's commission and freezes the order's own when finished", async () => {
     const id = await newOrder(100, 100);
     expect(await commission(id)).toMatchObject({
       partner: true,
@@ -113,7 +114,7 @@ describe("An order's own commission", () => {
     expect(text).toContain('Comisión de la tienda: 20,00 € → 10 %');
   });
 
-  it('a delivered order recounts with the new rule, or back with the store one', async () => {
+  it('a finished order recounts with the new rule, or back with the store one', async () => {
     const id = await newOrder(100, 100);
     await deliver(id);
     expect(await frozenAmount(id)).toBe('20.00');
@@ -124,16 +125,49 @@ describe("An order's own commission", () => {
     expect(await frozenAmount(id)).toBe('20.00');
   });
 
-  it('delivered with the balance pending, the commission follows what is paid later', async () => {
+  it('goes on the price, whatever has been paid (Daniel, 2026-12-10)', async () => {
     const id = await newOrder(59, 0);
     await deliver(id);
-    expect(await frozenAmount(id)).toBe('0.00');
+    expect(await frozenAmount(id)).toBe('20.00');
     const pay = await send('post', vc, `/api/service-orders/${id}/payments`, {
       kind: 'charge',
       amount: 59,
       method: 'cash',
     });
     expect(pay.status).toBe(201);
+    expect(await frozenAmount(id)).toBe('20.00');
+  });
+
+  it('is frozen when the workshop finishes it and follows a later price change', async () => {
+    const id = await newOrder(100, 0);
+    await setCommission(id, { type: 'percent', value: 10 });
+    const done = await send('patch', sa, `/api/service-orders/${id}`, {
+      status: 'finalizado',
+    });
+    expect(done.status).toBe(200);
+    expect(await frozenAmount(id)).toBe('10.00');
+    expect((await commission(id)).frozen).toBe(true);
+    const dearer = await send('patch', sa, `/api/service-orders/${id}`, {
+      totalPrice: 150,
+    });
+    expect(dearer.status).toBe(200);
+    expect(await frozenAmount(id)).toBe('15.00');
+  });
+
+  it('the migration freezes it on the price of orders finished before', async () => {
+    const id = await newOrder(80, 0);
+    await send('patch', sa, `/api/service-orders/${id}`, {
+      status: 'finalizado',
+    });
+    // As an order finished before 2026-12-10 was left: nothing frozen yet.
+    await t.db.query(
+      `UPDATE service_orders SET "commissionType" = NULL, "commissionValue" = NULL,
+              "commissionAmount" = NULL WHERE id = $1`,
+      [id],
+    );
+    const runner = t.db.createQueryRunner();
+    await new CommissionAtFinish1768000000000().up(runner);
+    await runner.release();
     expect(await frozenAmount(id)).toBe('20.00');
   });
 
@@ -203,7 +237,7 @@ describe("An order's own commission", () => {
     ]);
     const month = body.months[body.months.length - 1];
     const [{ kept }] = await t.db.query(
-      `SELECT sum(coalesce("amountPaid", 0) - "commissionAmount")::text AS kept
+      `SELECT sum("totalPrice" - "commissionAmount")::text AS kept
          FROM service_orders WHERE "commissionAmount" IS NOT NULL`,
     );
     expect(Number(month.partnerIncome)).toBe(Number(kept));

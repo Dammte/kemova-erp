@@ -202,9 +202,9 @@ export function FinancePage() {
                 ))}
               </ul>
               <p className={styles.hint}>
-                Con IVA, por órdenes entregadas en el periodo. Ya está
-                descontado de Ingresos: es lo que la tienda se queda de lo que
-                cobró al cliente.
+                Con IVA, por las órdenes finalizadas en el periodo. Ya está
+                descontado de Ingresos: es lo que la tienda se queda del precio
+                de cada orden.
               </p>
             </section>
           )}

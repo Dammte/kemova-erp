@@ -29,9 +29,9 @@ const line = (
 ) => ({
   orderId,
   orderCode: code,
-  deliveredAt: "2026-11-15T11:00:00.000Z",
+  finishedAt: "2026-11-15T11:00:00.000Z",
   device: "Galaxy A54",
-  amountPaid: paid,
+  price: paid,
   commissionAmount: commission,
   toKenova: (Number(paid) - Number(commission)).toFixed(2),
   excluded,
@@ -73,7 +73,7 @@ describe("billing helpers", () => {
     });
     const rows = csv.replace("﻿", "").trim().split("\r\n");
     expect(rows).toEqual([
-      "orden;fecha;equipo;cobrado;comision;base;iva;total",
+      "orden;fecha;equipo;precio;comision;base;iva;total",
       "MD-0001;2026-11-15;Galaxy A54;119,00;20,00;81,82;17,18;99,00",
       "Total;;;;;81,82;17,18;99,00",
     ]);
@@ -162,11 +162,18 @@ describe("BillingPage", () => {
         name: "Quitar MD-0002 de la factura",
       }),
     );
-    // The button says what is missing until a reason is chosen.
+    // The reason is optional (Daniel, 2026-12-10).
     const confirm = within(card).getByRole("button", {
       name: "Quitar MD-0002",
     });
-    expect(confirm.hasAttribute("disabled")).toBe(true);
+    expect(confirm.hasAttribute("disabled")).toBe(false);
+    expect(confirm.getAttribute("aria-disabled")).not.toBe("true");
+    // The device opens its order in a new tab.
+    const device = within(card).getByRole("link", {
+      name: "Abrir la orden MD-0001 (Galaxy A54)",
+    });
+    expect(device.getAttribute("href")).toBe("/ordenes/o1");
+    expect(device.getAttribute("target")).toBe("_blank");
     fireEvent.click(within(card).getByRole("radio", { name: "Otro" }));
     fireEvent.change(
       within(card).getByRole("textbox", {

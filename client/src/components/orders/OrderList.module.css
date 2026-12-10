@@ -154,6 +154,11 @@
   color: var(--k-text);
   font: var(--k-text-sm);
 }
+/* «Ordenar» (Daniel, 2026-12-10): as wide as its longest option. */
+.sortPick {
+  flex: 0 0 auto;
+  min-width: 11rem;
+}
 .storeFilter:focus-visible {
   outline: none;
   box-shadow: var(--k-focus-ring);

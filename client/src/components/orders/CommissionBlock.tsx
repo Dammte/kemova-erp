@@ -104,7 +104,7 @@ export function CommissionBlock({ order, onChanged }: { order: OrderDetail; onCh
             <MoneyInput label="Importe por esta orden" value={value} onChange={setValue} />
           ) : (
             <TextField
-              label="Porcentaje de lo cobrado"
+              label="Porcentaje del precio"
               inputMode="decimal"
               suffix="%"
               value={value === null ? "" : String(value).replace(".", ",")}

@@ -13,10 +13,10 @@ const store = (type: CommissionType | null, value: string | null) => ({
 });
 
 describe('commissionFor', () => {
-  it('takes the percentage of what the customer paid', () => {
+  it("takes the percentage of the order's price", () => {
     expect(
       commissionFor(store(CommissionType.PERCENT, '15.00'), {
-        amountPaid: '129.00',
+        totalPrice: '129.00',
       }),
     ).toEqual({
       commissionType: 'percent',
@@ -28,14 +28,14 @@ describe('commissionFor', () => {
   it('rounds to the cent', () => {
     expect(
       commissionFor(store(CommissionType.PERCENT, '12.50'), {
-        amountPaid: 59.99,
+        totalPrice: 59.99,
       }).commissionAmount,
     ).toBe('7.50');
   });
 
-  it('pays a fixed amount per device, never more than was charged', () => {
-    const fixed = (paid: number) =>
-      commissionFor(store(CommissionType.FIXED, '20.00'), { amountPaid: paid })
+  it('pays a fixed amount per device, never more than the price', () => {
+    const fixed = (price: number) =>
+      commissionFor(store(CommissionType.FIXED, '20.00'), { totalPrice: price })
         .commissionAmount;
     expect(fixed(129)).toBe('20.00');
     expect(fixed(15)).toBe('15.00');
@@ -45,7 +45,7 @@ describe('commissionFor', () => {
   it('a warranty claim earns nothing', () => {
     expect(
       commissionFor(store(CommissionType.FIXED, '8.00'), {
-        amountPaid: 0,
+        totalPrice: 0,
         warrantyOfId: 'x',
       }).commissionAmount,
     ).toBe('0.00');
@@ -55,10 +55,10 @@ describe('commissionFor', () => {
     expect(
       commissionFor(
         { ...store(CommissionType.PERCENT, '15.00'), isMain: true },
-        { amountPaid: 100 },
+        { totalPrice: 100 },
       ),
     ).toEqual(NO_COMMISSION);
-    expect(commissionFor(store(null, null), { amountPaid: 100 })).toEqual(
+    expect(commissionFor(store(null, null), { totalPrice: 100 })).toEqual(
       NO_COMMISSION,
     );
   });
@@ -72,7 +72,7 @@ describe("an order's own commission", () => {
     };
     expect(
       commissionFor(store(CommissionType.PERCENT, '15.00'), {
-        amountPaid: 100,
+        totalPrice: 100,
         ...own,
       }),
     ).toEqual({
@@ -81,25 +81,25 @@ describe("an order's own commission", () => {
       commissionAmount: '10.00',
     });
     expect(
-      commissionFor(store(null, null), { amountPaid: 100, ...own })
+      commissionFor(store(null, null), { totalPrice: 100, ...own })
         .commissionAmount,
     ).toBe('10.00');
     expect(
       commissionFor(
         { ...store(null, null), isMain: true },
-        { amountPaid: 100, ...own },
+        { totalPrice: 100, ...own },
       ),
     ).toEqual(NO_COMMISSION);
   });
 
-  it('recounts the frozen rule with what is paid later', () => {
+  it('recounts the frozen rule when the price changes', () => {
     const frozen = {
       commissionType: CommissionType.FIXED,
       commissionValue: '20.00',
     };
-    expect(recountedCommission({ ...frozen, amountPaid: 0 })).toBe('0.00');
-    expect(recountedCommission({ ...frozen, amountPaid: 59 })).toBe('20.00');
-    expect(recountedCommission({ amountPaid: 59 })).toBeNull();
+    expect(recountedCommission({ ...frozen, totalPrice: 0 })).toBe('0.00');
+    expect(recountedCommission({ ...frozen, totalPrice: 59 })).toBe('20.00');
+    expect(recountedCommission({ totalPrice: 59 })).toBeNull();
   });
 
   it('says the rule for the history', () => {

@@ -12,6 +12,7 @@ import {
   InvoiceReport,
   InvoiceReportLine,
   InvoiceReportStatus,
+  StoredReportLine,
 } from './entities/invoice-report.entity';
 import { Store } from './entities/store.entity';
 import { StoresService } from './stores.service';
@@ -26,8 +27,19 @@ const thisMonth = () =>
 const cents = (v: string) => Math.round(Number(v) * 100);
 const euros = (c: number) => (c / 100).toFixed(2);
 
+/** A frozen line in today's shape, whatever shape it was frozen in. */
+const current = (l: StoredReportLine): InvoiceReportLine => ({
+  orderId: l.orderId,
+  orderCode: l.orderCode,
+  finishedAt: l.finishedAt ?? l.deliveredAt ?? '',
+  device: l.device,
+  price: l.price ?? l.amountPaid ?? '0.00',
+  commissionAmount: l.commissionAmount,
+  excluded: l.excluded ?? null,
+});
+
 export interface ReportLineView extends InvoiceReportLine {
-  /** What Kemova invoices: what the customer paid minus the store's commission. */
+  /** What Kemova invoices: the order's price minus the store's commission. */
   toKenova: string;
   excluded: { reason: string } | null;
 }
@@ -42,6 +54,7 @@ export interface InvoiceReportView {
   lines: ReportLineView[];
   /** Totals of the lines that are invoiced (not left out). */
   orders: number;
+  /** The price of the invoiced orders (the name the client already reads). */
   collected: string;
   commission: string;
   toKenova: string;
@@ -105,10 +118,11 @@ export class InvoiceReportsService {
     }));
   }
 
-  private static sum(lines: InvoiceReportLine[]) {
+  private static sum(lines: StoredReportLine[]) {
     return lines
+      .map(current)
       .filter((l) => !l.excluded)
-      .reduce((n, l) => n + cents(l.amountPaid) - cents(l.commissionAmount), 0);
+      .reduce((n, l) => n + cents(l.price) - cents(l.commissionAmount), 0);
   }
 
   /** The store's month: frozen lines once ready, the live ones while in review. */
@@ -128,13 +142,13 @@ export class InvoiceReportsService {
     const row = await this.stores.findOneByOrFail({ id: storeId });
     const store = { id: storeId, name: row.name, taxId: row.taxId };
     const source: InvoiceReportLine[] =
-      report?.lines ??
+      report?.lines?.map(current) ??
       live!.lines.map((l) => ({
         orderId: l.orderId,
         orderCode: l.orderCode,
-        deliveredAt: new Date(l.deliveredAt).toISOString(),
+        finishedAt: new Date(l.finishedAt).toISOString(),
         device: l.device,
-        amountPaid: l.amountPaid,
+        price: l.price,
         commissionAmount: l.commissionAmount,
       }));
     const out = new Map(
@@ -143,7 +157,7 @@ export class InvoiceReportsService {
     // Frozen lines carry their own «left out»; live ones take it from the table.
     const lines: ReportLineView[] = source.map((l) => ({
       ...l,
-      toKenova: euros(cents(l.amountPaid) - cents(l.commissionAmount)),
+      toKenova: euros(cents(l.price) - cents(l.commissionAmount)),
       excluded: report?.lines
         ? (l.excluded ?? null)
         : out.has(l.orderId)
@@ -158,7 +172,7 @@ export class InvoiceReportsService {
       status: report?.status ?? null,
       lines,
       orders: billed.length,
-      collected: euros(billed.reduce((n, l) => n + cents(l.amountPaid), 0)),
+      collected: euros(billed.reduce((n, l) => n + cents(l.price), 0)),
       commission: euros(
         billed.reduce((n, l) => n + cents(l.commissionAmount), 0),
       ),
@@ -201,18 +215,25 @@ export class InvoiceReportsService {
     return report;
   }
 
-  /** Leaves an order of the month out of the report, with why. */
-  async exclude(id: string, orderId: string, reason: string, actor: AuthUser) {
-    if (!reason.trim()) {
-      throw new BadRequestException('Escribe por qué no se factura');
-    }
+  /** Leaves an order of the month out of the report, with why if given. */
+  async exclude(
+    id: string,
+    orderId: string,
+    reason: string | undefined,
+    actor: AuthUser,
+  ) {
     const report = await this.inReview(id);
     const view = await this.view(report.storeId, report.month, actor);
     if (!view.lines.some((l) => l.orderId === orderId)) {
       throw new NotFoundException('Esa orden no está en el informe');
     }
     await this.exclusions.upsert(
-      { reportId: id, orderId, reason: reason.trim(), createdById: actor.id },
+      {
+        reportId: id,
+        orderId,
+        reason: reason?.trim() ?? '',
+        createdById: actor.id,
+      },
       ['reportId', 'orderId'],
     );
     return this.view(report.storeId, report.month, actor);
@@ -237,9 +258,9 @@ export class InvoiceReportsService {
     report.lines = view.lines.map((l) => ({
       orderId: l.orderId,
       orderCode: l.orderCode,
-      deliveredAt: l.deliveredAt,
+      finishedAt: l.finishedAt,
       device: l.device,
-      amountPaid: l.amountPaid,
+      price: l.price,
       commissionAmount: l.commissionAmount,
       excluded: l.excluded,
     }));
