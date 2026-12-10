@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { X } from "lucide-react";
-import { Button, MoneyInput, TextField, TimeField } from "@/components/ui";
+import { Button, MoneyInput, SegmentedControl, TextField, TimeField } from "@/components/ui";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import {
   commissionExample,
@@ -24,6 +24,17 @@ import {
 } from "./stores";
 import { StoreGrants } from "./StoreGrants";
 import styles from "./Stores.module.css";
+
+const COMMISSION_OPTIONS: { value: CommissionType | "none"; label: string }[] = [
+  { value: "percent", label: "Porcentaje" },
+  { value: "fixed", label: "Importe fijo" },
+  { value: "none", label: "Sin comisión" },
+];
+const BILLING_OPTIONS: { value: BillingPeriod; label: string }[] = [
+  { value: "monthly", label: "Mensual" },
+  { value: "weekly", label: "Semanal" },
+  { value: "per_order", label: "Por orden" },
+];
 
 /** GET /api/users, the fields this screen needs. */
 export interface StoreUser {
@@ -209,28 +220,16 @@ export function StoreForm({ store, accounts, stores = [], onSaved, onCancel }: P
           <fieldset className={styles.section}>
             <legend>Comisión de la tienda</legend>
             <p className={styles.muted}>Se guarda en cada orden al entregarla; las ya entregadas no cambian.</p>
-            <div className={styles.radios} role="radiogroup" aria-label="Tipo de comisión">
-              {(
-                [
-                  ["percent", "Porcentaje"],
-                  ["fixed", "Importe fijo"],
-                  [null, "Sin comisión"],
-                ] as [CommissionType | null, string][]
-              ).map(([value, label]) => (
-                <label key={label} className={styles.radio}>
-                  <input
-                    type="radio"
-                    name="commissionType"
-                    checked={d.commissionType === value}
-                    onChange={() => {
-                      set("commissionType", value);
-                      if (value !== d.commissionType) typeCommission("");
-                    }}
-                  />
-                  {label}
-                </label>
-              ))}
-            </div>
+            <SegmentedControl
+              label="Tipo de comisión"
+              options={COMMISSION_OPTIONS}
+              value={d.commissionType ?? "none"}
+              onChange={(v) => {
+                const value = v === "none" ? null : v;
+                set("commissionType", value);
+                if (value !== d.commissionType) typeCommission("");
+              }}
+            />
             {d.commissionType === "percent" && (
               <TextField
                 label="Porcentaje"
@@ -274,19 +273,13 @@ export function StoreForm({ store, accounts, stores = [], onSaved, onCancel }: P
             <p className={styles.muted}>
               Cuándo se prepara el borrador de factura de esta tienda. La factura legal la emite Odoo.
             </p>
-            <div className={styles.radios} role="radiogroup" aria-label="Periodo de facturación">
-              {(Object.entries(BILLING_LABEL) as [BillingPeriod, string][]).map(([value, label]) => (
-                <label key={value} className={styles.radio}>
-                  <input
-                    type="radio"
-                    name="billingPeriod"
-                    checked={d.billingPeriod === value}
-                    onChange={() => set("billingPeriod", value)}
-                  />
-                  {label}
-                </label>
-              ))}
-            </div>
+            <SegmentedControl
+              label="Periodo de facturación"
+              options={BILLING_OPTIONS}
+              value={d.billingPeriod}
+              onChange={(v) => set("billingPeriod", v)}
+            />
+            <p className={styles.muted}>{BILLING_LABEL[d.billingPeriod]}.</p>
           </fieldset>
         )}
 

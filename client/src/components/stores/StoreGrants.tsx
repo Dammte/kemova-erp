@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button } from "@/components/ui";
+import { Button, Select } from "@/components/ui";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import type { StoreData } from "./stores";
 import styles from "./Stores.module.css";
@@ -18,6 +18,7 @@ const LEVELS = [
   ["view", "Ver"],
   ["edit", "Ver y editar"],
 ] as const;
+const LEVEL_OPTIONS = LEVELS.map(([value, label]) => ({ value, label }));
 
 interface Props {
   store: StoreData;
@@ -86,19 +87,15 @@ export function StoreGrants({ store, stores }: Props) {
           {grants.map((g) => (
             <li key={g.ownerStore.id}>
               <span>{g.ownerStore.name}</span>
-              <select
-                className={styles.select}
-                aria-label={`Permiso sobre ${g.ownerStore.name}`}
+              <Select
+                label={`Permiso sobre ${g.ownerStore.name}`}
+                hideLabel
+                className={styles.grantLevel}
+                options={LEVEL_OPTIONS}
                 value={g.canEdit ? "edit" : "view"}
                 disabled={busy}
-                onChange={(e) => void change(g.ownerStore.id, e.target.value === "edit")}
-              >
-                {LEVELS.map(([v, label]) => (
-                  <option key={v} value={v}>
-                    {label}
-                  </option>
-                ))}
-              </select>
+                onChange={(v) => void change(g.ownerStore.id, v === "edit")}
+              />
               <Button
                 variant="ghost"
                 size="sm"
@@ -114,31 +111,23 @@ export function StoreGrants({ store, stores }: Props) {
       )}
       {grants && others.length > 0 && (
         <div className={styles.grantAdd}>
-          <select
-            className={styles.select}
-            aria-label="Tienda"
-            value={owner}
-            onChange={(e) => setOwner(e.target.value)}
-          >
-            <option value="">Elige una tienda…</option>
-            {others.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-          <select
-            className={styles.select}
-            aria-label="Permiso"
+          <Select
+            label="Tienda"
+            hideLabel
+            placeholder="Elige una tienda…"
+            className={styles.grantStore}
+            options={others.map((s) => ({ value: s.id, label: s.name }))}
+            value={owner || null}
+            onChange={setOwner}
+          />
+          <Select
+            label="Permiso"
+            hideLabel
+            className={styles.grantLevel}
+            options={LEVEL_OPTIONS}
             value={level}
-            onChange={(e) => setLevel(e.target.value as "view" | "edit")}
-          >
-            {LEVELS.map(([v, label]) => (
-              <option key={v} value={v}>
-                {label}
-              </option>
-            ))}
-          </select>
+            onChange={setLevel}
+          />
           <Button
             size="sm"
             loading={busy}

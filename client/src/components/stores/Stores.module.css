@@ -289,16 +289,9 @@
   align-items: center;
   gap: var(--k-space-2);
 }
-.select {
-  height: 32px;
-  padding: 0 var(--k-space-2);
-  border: var(--k-border-w) solid var(--k-border-strong);
-  border-radius: var(--k-radius-md);
-  background: var(--k-surface);
-  color: var(--k-text);
-  font: var(--k-text-sm);
+.grantStore {
+  width: 220px;
 }
-.select:focus-visible {
-  outline: none;
-  box-shadow: var(--k-focus-ring);
+.grantLevel {
+  width: 160px;
 }

@@ -188,9 +188,11 @@ describe("StoresPage", () => {
     render(<StoresPage />);
     await act(async () => {});
     const card = screen.getByRole("complementary", { name: "Tienda Villarcayo" });
-    const group = within(card).getByRole("radiogroup", { name: "Periodo de facturación" });
-    expect(within(group).getByRole("radio", { name: "Una factura al mes" })).toHaveProperty("checked", true);
-    fireEvent.click(within(group).getByRole("radio", { name: "Una factura por orden entregada" }));
+    const group = within(card).getByRole("group", { name: "Periodo de facturación" });
+    expect(within(group).getByRole("radio", { name: "Mensual" })).toHaveProperty("checked", true);
+    within(card).getByText("Una factura al mes.");
+    fireEvent.click(within(group).getByRole("radio", { name: "Por orden" }));
+    within(card).getByText("Una factura por orden entregada.");
     await act(async () => {
       fireEvent.click(within(card).getByRole("button", { name: "Guardar cambios" }));
     });
@@ -246,18 +248,22 @@ describe("StoresPage", () => {
     const card = screen.getByRole("complementary", { name: "Tienda Villarcayo" });
     const granted = within(card).getByRole("list", { name: "Permisos concedidos" });
     within(granted).getByText("Medina de Pomar");
-    expect((within(granted).getByLabelText("Permiso sobre Medina de Pomar") as HTMLSelectElement).value).toBe("view");
+    expect(within(granted).getByRole("combobox", { name: "Permiso sobre Medina de Pomar" }).textContent).toContain(
+      "Ver",
+    );
     // Only the stores not granted yet, never itself.
-    const pick = within(card).getByLabelText("Tienda") as HTMLSelectElement;
-    expect([...pick.options].map((o) => o.textContent)).toEqual(["Elige una tienda…", "Espinosa"]);
-
-    fireEvent.change(pick, { target: { value: "s3" } });
-    fireEvent.change(within(card).getByLabelText("Permiso"), { target: { value: "edit" } });
+    const pick = within(card).getByRole("combobox", { name: "Tienda" });
+    expect(pick.textContent).toContain("Elige una tienda…");
+    fireEvent.click(pick);
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Espinosa"]);
+    fireEvent.click(screen.getByRole("option", { name: "Espinosa" }));
+    fireEvent.click(within(card).getByRole("combobox", { name: "Permiso" }));
+    fireEvent.click(screen.getByRole("option", { name: "Ver y editar" }));
     await act(async () => {
       fireEvent.click(within(card).getByRole("button", { name: "Conceder" }));
     });
     expect(sent("PUT")).toEqual(["/api/stores/s2/grants/s3", { canEdit: true }]);
-    expect((within(card).getByLabelText("Permiso sobre Espinosa") as HTMLSelectElement).value).toBe("edit");
+    expect(within(card).getByRole("combobox", { name: "Permiso sobre Espinosa" }).textContent).toContain("Ver y editar");
     // Nothing of the store's own form is touched by it.
     expect(within(card).queryByRole("button", { name: "Guardar cambios" })).toBeNull();
 
