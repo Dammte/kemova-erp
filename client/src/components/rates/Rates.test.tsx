@@ -134,7 +134,8 @@ describe("RatesPage", () => {
   it("shows the whole price list as models × repairs, with the stock for partners", async () => {
     await show();
     expect(String(fetchMock.mock.calls[0][0])).toContain("/services/rates/all");
-    expect(header()).toEqual(["Modelo", "Batería", "Conector de carga", "Pantalla", "Revisión"]);
+    // Screen and battery lead (Daniel, 2026-12-10); the rest by how many models have them.
+    expect(header()).toEqual(["Modelo", "Pantalla", "Batería", "Conector de carga", "Revisión"]);
     expect(models()).toEqual(["Galaxy A54Samsung", "iPhone 13Apple", "General"]);
     const battery = within(matrix()).getByRole("button", { name: /^Batería Galaxy A54: 55,00/ });
     expect(battery.textContent).toMatch(/55,00\s€stock 4/);

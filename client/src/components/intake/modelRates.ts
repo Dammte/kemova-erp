@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { sameName } from "@/components/catalog/catalog";
-import type { RateRow } from "@/components/rates/rates";
+import { mainRank, type RateRow } from "@/components/rates/rates";
 import { API_URL, apiFetch } from "@/lib/api";
 
 /** Wait after the last keystroke in Marca/Modelo before asking for rates. */
@@ -25,7 +25,9 @@ export function ratesOfModel(rows: RateRow[], brand: string, model: string): Mod
         sameName(r.model.name) === key &&
         (!brandKey || !r.model.brand || sameName(r.model.brand) === brandKey),
     )
-    .map(({ id, name, price, quality }) => ({ id, name, price, quality }));
+    .map(({ id, name, price, quality }) => ({ id, name, price, quality }))
+    // Screen and battery first (Daniel, 2026-12-10); the rest as the server sends them.
+    .sort((a, b) => mainRank(a.name) - mainRank(b.name));
 }
 
 /** Loads the rates of the device's model while it is being typed or chosen. */
