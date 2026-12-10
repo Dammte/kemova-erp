@@ -3,6 +3,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import type { AuthUser } from '../auth/auth.types';
+import { UserRole } from '../users/entities/user.entity';
 import { assertOrderVisible } from '../common/store-scope';
 import { StickyNote } from './entities/sticky-note.entity';
 import { ServiceOrder } from '../service-order/entities/service-order.entity';
@@ -43,6 +44,12 @@ export class StickyNotesService {
       ...createStickyNoteDto,
       orderService: { id: orderId } as ServiceOrder,
       createdById: actor.id,
+      // Only a store's important or urgent note waits for the admin.
+      reviewedAt:
+        actor.role === UserRole.SUPER_ADMIN ||
+        createStickyNoteDto.type === 'normal'
+          ? new Date()
+          : null,
     });
 
     const saved = await this.stickyNotesRepository.save(stickyNote);
@@ -104,6 +111,20 @@ export class StickyNotesService {
     const stickyNote = await this.findOne(orderId, id, actor, 'write');
     Object.assign(stickyNote, updateStickyNoteDto);
     return this.stickyNotesRepository.save(stickyNote);
+  }
+
+  /** The admin has read a store's note: it leaves «Hoy». */
+  async review(
+    orderId: string,
+    id: number,
+    actor: AuthUser,
+  ): Promise<StickyNote> {
+    const stickyNote = await this.findOne(orderId, id, actor);
+    if (!stickyNote.reviewedAt) {
+      stickyNote.reviewedAt = new Date();
+      await this.stickyNotesRepository.save(stickyNote);
+    }
+    return stickyNote;
   }
 
   async remove(orderId: string, id: number, actor: AuthUser): Promise<void> {

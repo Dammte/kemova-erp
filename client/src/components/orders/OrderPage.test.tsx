@@ -145,6 +145,28 @@ describe("OrderPage", () => {
     expect((aside.getByLabelText("Importe") as HTMLInputElement).value).toBe("90,00");
   });
 
+  it("an amount above what is owed offers «Cambiar el precio», which opens the lines", async () => {
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: "Más acciones" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cobrar" }));
+    const aside = within(screen.getByRole("complementary", { name: "Cliente, equipo y dinero" }));
+    fireEvent.change(aside.getByLabelText("Importe"), { target: { value: "120" } });
+    expect(aside.getAllByText(/^No puede pasar de lo pendiente, 90,00/).length).toBeGreaterThan(0);
+    fireEvent.click(aside.getByRole("button", { name: "Cambiar el precio" }));
+    screen.getByRole("heading", { name: "Editar servicios y piezas" });
+    expect(aside.queryByLabelText("Importe")).toBeNull();
+  });
+
+  it("arrives with the lines open from «Cambiar el precio» elsewhere", async () => {
+    window.history.replaceState(null, "", "/ordenes/o1?editar=servicios");
+    try {
+      await open();
+      screen.getByRole("heading", { name: "Editar servicios y piezas" });
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
   it("does not offer editing on a delivered order", async () => {
     serve({ status: "entregado" } as Partial<OrderDetail>);
     await open();
@@ -306,7 +328,8 @@ describe("OrderPage", () => {
       expect(notes().value).toBe("Pantalla negra");
       // What was not touched shows the other person's change, and is not sent back.
       expect((screen.getByLabelText("Accesorios que deja") as HTMLInputElement).value).toBe("Cargador");
-      expect((screen.getByLabelText("Urgente") as HTMLInputElement).checked).toBe(true);
+      const fault = within(screen.getByRole("form", { name: "Editar avería" }));
+      expect((fault.getByLabelText("Urgente") as HTMLInputElement).checked).toBe(true);
       fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
       await act(async () => {});
       expect(sent("PATCH").at(-1)?.[1]).toEqual({ faultNotes: "Pantalla negra", expectedUpdatedAt: "2026-10-29T11:00:00.000Z" });

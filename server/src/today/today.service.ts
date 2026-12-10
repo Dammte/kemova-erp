@@ -127,6 +127,17 @@ export interface TodaySummary {
     amount: string | null;
     supplierStatus: string | null;
   }> | null;
+  /** Partners only: important or urgent notes from a store, not read yet. */
+  storeNotes: List<{
+    id: number;
+    orderId: string;
+    code: string;
+    store: string;
+    author: string | null;
+    type: 'important' | 'urgent';
+    content: string;
+    createdAt: string;
+  }> | null;
 }
 
 /**
@@ -317,6 +328,20 @@ export class TodayService {
             [],
           )
         : null;
+    const storeNotes =
+      actor.role === UserRole.SUPER_ADMIN
+        ? await list<NonNullable<TodaySummary['storeNotes']>['rows'][number]>(
+            `SELECT n.id, o.id AS "orderId", o.code, s.name AS store,
+                    u."fullName" AS author, n.type, n.content, n."createdAt",
+                    count(*) OVER () AS total
+               FROM sticky_notes n
+               JOIN service_orders o ON o.id = n."orderServiceId"
+               JOIN stores s ON s.id = o."storeId"
+               LEFT JOIN users u ON u.id = n."createdById"
+              WHERE n."reviewedAt" IS NULL AND n.type <> 'normal' AND ${orders}
+              ORDER BY (n.type = 'urgent') DESC, n."createdAt" ASC LIMIT ${LIST_LIMIT}`,
+          )
+        : null;
     const [{ date }] = await this.db.query<{ date: string }[]>(
       `SELECT to_char(${TODAY}, 'YYYY-MM-DD') AS date`,
     );
@@ -343,6 +368,7 @@ export class TodayService {
       lowStock,
       incoming,
       supplierOrders,
+      storeNotes,
       appointments,
     };
   }

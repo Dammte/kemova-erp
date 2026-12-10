@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type FormEvent, type KeyboardEvent } from "react";
 import { Banknote, CircleEllipsis, CreditCard, Landmark, Smartphone } from "lucide-react";
 import { Button, MoneyInput, SelectTiles } from "@/components/ui";
@@ -34,18 +35,24 @@ const half = (pending: number) => Math.floor(pending * 50) / 100;
 
 /**
  * Design 2.1: records a charge on the order. Opens with the whole pending
- * amount written in; a charge can never leave the balance below zero.
+ * amount written in; a charge can never leave the balance below zero. When
+ * the customer pays more because the price went up, the way out is changing
+ * the price first: with `onChangePrice` it opens the lines here, without it
+ * it links to the order's page with them open.
  */
 export function ChargeForm({
   orderId,
   pending,
   onDone,
   onCancel,
+  onChangePrice,
 }: {
   orderId: string;
   pending: number;
   onDone: (charged: Charged) => void;
   onCancel: () => void;
+  /** null: the price cannot be changed here (a closed order), so nothing is offered. */
+  onChangePrice?: (() => void) | null;
 }) {
   // One id per charge: retrying after a lost connection records the same
   // payment again instead of a second one.
@@ -57,10 +64,14 @@ export function ChargeForm({
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
+  // Refused here, not in the field, so the form can offer to change the price.
+  const over = amount !== null && Math.round(amount * 100) > Math.round(pending * 100);
   const missing =
     amount === null || amount <= 0
       ? "Escribe un importe mayor que 0."
-      : method === null
+      : over
+        ? `No puede pasar de lo pendiente, ${formatEur(pending)}.`
+        : method === null
         ? "Elige la forma de pago."
         : undefined;
 
@@ -104,7 +115,26 @@ export function ChargeForm({
 
   return (
     <form className={`${styles.finish} ${styles.charge}`} onSubmit={submit} onKeyDown={onKey} aria-label="Registrar cobro">
-      <MoneyInput label="Importe" value={amount} onChange={setAmount} max={pending} autoFocus onFocus={(e) => e.target.select()} />
+      <MoneyInput
+        label="Importe"
+        value={amount}
+        onChange={setAmount}
+        error={over ? `No puede pasar de lo pendiente, ${formatEur(pending)}.` : undefined}
+        autoFocus
+        onFocus={(e) => e.target.select()}
+      />
+      {over && (
+        <p className={styles.muted}>
+          ¿Ha cambiado el precio de la reparación? Cámbialo primero y luego cobra.{" "}
+          {onChangePrice === null ? null : onChangePrice ? (
+            <Button type="button" size="sm" variant="secondary" onClick={onChangePrice}>
+              Cambiar el precio
+            </Button>
+          ) : (
+            <Link href={`/ordenes/${orderId}?editar=servicios`}>Cambiar el precio</Link>
+          )}
+        </p>
+      )}
       <div className={styles.chips}>
         <button type="button" className={styles.chip} onClick={() => setAmount(pending)}>
           Todo el pendiente · {formatEur(pending)}

@@ -380,6 +380,28 @@ describe("OrderPanel", () => {
     expect((field as HTMLTextAreaElement).value).toBe("");
   });
 
+  it("a store marks a note urgent and is told the workshop will see it in «Hoy»", async () => {
+    await open();
+    tab(NOTES_TAB);
+    fireEvent.change(screen.getByLabelText("Nueva nota interna"), { target: { value: "Cliente con prisa" } });
+    const types = within(screen.getByRole("group", { name: "Tipo de nota" }));
+    expect((types.getByLabelText("Normal") as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(types.getByLabelText("Urgente"));
+    screen.getByText("Va arriba y le llega al taller en «Hoy» hasta que la lea.");
+    serve({
+      "/api/service-orders/o1/sticky-notes": new Response(
+        JSON.stringify({ id: 3, content: "Cliente con prisa", type: "urgent", createdAt: "2026-10-30T10:00:00Z" }),
+        { status: 201 },
+      ),
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Añadir" }));
+    await act(async () => {});
+    const [, init] = fetchMock.mock.calls.at(-1) as [string, RequestInit];
+    expect(init.body).toBe(JSON.stringify({ content: "Cliente con prisa", type: "urgent" }));
+    screen.getByText(/30\/10\/2026 \d\d:00 · urgente/);
+    expect((types.getByLabelText("Normal") as HTMLInputElement).checked).toBe(true);
+  });
+
   it("keeps the note typed when it cannot be saved", async () => {
     await open();
     tab(NOTES_TAB);
@@ -628,6 +650,15 @@ describe("OrderPanel charge", () => {
     expect(body).toEqual({ id: expect.stringMatching(/^[0-9a-f-]{36}$/), kind: "charge", amount: 90, method: "card", note: null });
     expect(onChanged).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("form", { name: "Registrar cobro" })).toBeNull();
+  });
+
+  it("refuses more than is owed and links to the order's page to change the price", async () => {
+    await open();
+    charge();
+    fireEvent.change(screen.getByLabelText("Importe"), { target: { value: "95" } });
+    expect(screen.getByRole("button", { name: /^Cobrar 95,00\s€$/ }).hasAttribute("disabled")).toBe(true);
+    const link = screen.getByRole("link", { name: "Cambiar el precio" });
+    expect(link.getAttribute("href")).toBe("/ordenes/o1?editar=servicios");
   });
 
   it("offers half the pending amount and works out the change in cash", async () => {

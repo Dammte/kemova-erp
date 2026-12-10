@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { InventoryPage } from "./InventoryPage";
-import { arrival, margin, partsFileName, partsSheet, signed, stockFill, stockLabel, summaryLine, type PartPage } from "./inventory";
+import { arrival, margin, partsFileName, withVat, partsSheet, signed, stockFill, stockLabel, summaryLine, type PartPage } from "./inventory";
 
 const written: { rows: unknown[][]; name: string }[] = [];
 vi.mock("xlsx", () => ({
@@ -94,9 +94,10 @@ describe("inventory helpers", () => {
     expect([stockFill(2, 3), stockFill(9, 3), stockFill(1, 0), stockFill(0, 0), stockFill(-2, 3)]).toEqual([
       33, 100, 100, 0, 0,
     ]);
-    expect(margin("59.00", "18.50")).toBe("69 %");
+    expect(margin("59.00", "18.50")).toBe("62 %");
     expect(margin(null, "0.90")).toBe("—");
     expect(margin("149.00", null)).toBe("—");
+    expect([withVat("50"), withVat(18.5), withVat("0.90")]).toEqual([60.5, 22.39, 1.09]);
     expect([signed(4), signed(-1)]).toEqual(["+4", "−1"]);
     expect(arrival({ expectedAt: null, waitingDays: 9, late: true })).toBe("Sin fecha · 9 días");
     expect(arrival({ expectedAt: "2026-10-31", waitingDays: 1, late: false })).toBe("31/10/2026");
@@ -118,7 +119,7 @@ describe("InventoryPage", () => {
     fireEvent.click(screen.getByRole("combobox", { name: "Categoría" }));
     screen.getByRole("option", { name: "Baterías (3)" });
     fireEvent.keyDown(screen.getByRole("combobox", { name: "Categoría" }), { key: "Escape" });
-    within(screen.getByRole("row", { name: /Batería iPhone 13/ })).getByText("69 %");
+    within(screen.getByRole("row", { name: /Batería iPhone 13/ })).getByText("62 %");
     screen.getByText("2 repuestos");
   });
 
@@ -168,7 +169,10 @@ describe("InventoryPage", () => {
     render(<InventoryPage />);
     await act(async () => {});
     const card = screen.getByRole("complementary", { name: "Repuesto Batería iPhone 13" });
-    expect(within(card).getByText("Margen").nextSibling?.textContent).toBe("69 %");
+    expect(within(card).getByText("Margen").nextSibling?.textContent).toBe("62 %");
+    // The cost is kept without VAT, as on the supplier's invoice; the card shows both.
+    const cost = within(card).getByText("Coste sin IVA").nextSibling?.textContent?.replace(/\s/g, "");
+    expect(cost).toBe("18,50€22,39€conIVA");
     const use = within(card).getByRole("row", { name: /MP-0142/ });
     within(use).getByText("Uso");
     within(use).getByText("−1");
