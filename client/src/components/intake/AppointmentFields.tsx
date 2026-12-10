@@ -9,15 +9,24 @@ const USUAL_HOURS = ["10:00", "13:30", "17:30", "19:00"];
 export function AppointmentFields({
   value,
   onChange,
+  onClear,
 }: {
   value: AppointmentDraft;
   onChange: (a: AppointmentDraft) => void;
+  /** «Quitar cita», offered once something is filled in. */
+  onClear?: () => void;
 }) {
+  const filled = Boolean(value.date || value.time || value.note.trim());
   return (
     <fieldset className={styles.appointment} data-field="appointment-date">
       <legend className={styles.label}>
         Cita con el cliente <span className={styles.muted}>· opcional, sale en el Panel ese día</span>
       </legend>
+      {onClear && filled && (
+        <button type="button" className={`${styles.link} ${styles.clearAppointment}`} onClick={onClear}>
+          Quitar cita
+        </button>
+      )}
       <div className={styles.appointmentRow}>
         <DatePicker
           label="Día"

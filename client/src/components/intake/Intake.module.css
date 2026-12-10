@@ -807,6 +807,10 @@ li[aria-selected="true"] > .result {
   border: var(--k-border-w) solid var(--k-border);
   border-radius: var(--k-radius-lg);
 }
+.clearAppointment {
+  justify-self: start;
+  font: var(--k-text-sm);
+}
 .appointmentRow {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
