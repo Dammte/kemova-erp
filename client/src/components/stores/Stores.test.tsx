@@ -101,7 +101,7 @@ describe("store logic", () => {
     expect(commissionLabel("fixed", "8.00").replace(/\s/g, " ")).toBe("8,00 €/equipo");
     expect(commissionLabel(null, null)).toBe("sin comisión");
     expect(commissionExample("percent", 15)?.replace(/\s/g, " ")).toBe(
-      "Ejemplo: una reparación de 129,00 € cobrada genera 19,35 € de comisión.",
+      "Ejemplo: una reparación de 129,00 € genera 19,35 € de comisión.",
     );
   });
 
@@ -192,7 +192,7 @@ describe("StoresPage", () => {
     expect(within(group).getByRole("radio", { name: "Mensual" })).toHaveProperty("checked", true);
     within(card).getByText("Una factura al mes.");
     fireEvent.click(within(group).getByRole("radio", { name: "Por orden" }));
-    within(card).getByText("Una factura por orden entregada.");
+    within(card).getByText("Una factura por orden finalizada.");
     await act(async () => {
       fireEvent.click(within(card).getByRole("button", { name: "Guardar cambios" }));
     });

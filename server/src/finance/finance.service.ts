@@ -53,12 +53,15 @@ export interface FinanceMonth {
   month: string;
   /** With VAT: the workshop's own charges, minus refunds. */
   directIncome: string;
-  /** With VAT: what the partner stores' delivered orders leave Kemova. */
+  /**
+   * With VAT: what Kemova invoices the partner stores for the orders it
+   * finished (price minus commission), leaving out the orders taken off an
+   * invoice (Daniel, 2026-12-10).
+   */
   partnerIncome: string;
   /**
-   * What the partner stores kept as their commission on the orders they
-   * delivered, as paid by the customer. Already left out of `partnerIncome`:
-   * it is shown, not subtracted again.
+   * What the partner stores keep as their commission on those orders.
+   * Already left out of `partnerIncome`: it is shown, not subtracted again.
    */
   commissions: string;
   /** Without VAT. */
@@ -301,20 +304,28 @@ export class FinanceService {
         WHERE p.method <> 'credit' AND ${window('p."createdAt"')}
         GROUP BY 1`,
     );
+    // Daniel, 2026-12-10: a partner store's order counts the month the
+    // workshop finished it, for its price minus the store's commission, as on
+    // the store's invoice; an order taken off the invoice does not count.
+    const invoiced = `FROM service_orders o
+         JOIN stores s ON s.id = o."storeId" AND NOT s."isMain"
+        WHERE o."deletedAt" IS NULL AND o."totalPrice" > 0
+          AND NOT EXISTS (
+                SELECT 1 FROM invoice_exclusions e
+                  JOIN invoice_reports r ON r.id = e."reportId"
+                 WHERE e."orderId" = o.id AND r."storeId" = o."storeId"
+                   AND r.month = ${madrid('o."finishedAt"')})
+          AND ${window('o."finishedAt"')}`;
     const partner = await byMonth(
-      `SELECT ${madrid('o."deliveredAt"')} AS month,
-              sum(coalesce(o."amountPaid", 0) - o."commissionAmount")::text AS v
-         FROM service_orders o
-        WHERE o."deletedAt" IS NULL AND o."commissionAmount" IS NOT NULL
-          AND ${window('o."deliveredAt"')}
+      `SELECT ${madrid('o."finishedAt"')} AS month,
+              sum(o."totalPrice" - coalesce(o."commissionAmount", 0))::text AS v
+         ${invoiced}
         GROUP BY 1`,
     );
     const commission = await byMonth(
-      `SELECT ${madrid('o."deliveredAt"')} AS month,
-              sum(o."commissionAmount")::text AS v
-         FROM service_orders o
-        WHERE o."deletedAt" IS NULL AND o."commissionAmount" IS NOT NULL
-          AND ${window('o."deliveredAt"')}
+      `SELECT ${madrid('o."finishedAt"')} AS month,
+              sum(coalesce(o."commissionAmount", 0))::text AS v
+         ${invoiced}
         GROUP BY 1`,
     );
     // Daniel, 2026-12-06: how much each partner store kept in the period.
@@ -322,12 +333,11 @@ export class FinanceService {
       { storeId: string; store: string; amount: string; orders: string }[]
     >(
       `SELECT s.id AS "storeId", s.name AS store,
-              sum(o."commissionAmount")::text AS amount, count(*)::text AS orders
-         FROM service_orders o JOIN stores s ON s.id = o."storeId"
-        WHERE o."deletedAt" IS NULL AND o."commissionAmount" IS NOT NULL
-          AND ${window('o."deliveredAt"')}
+              sum(coalesce(o."commissionAmount", 0))::text AS amount,
+              count(*)::text AS orders
+         ${invoiced}
         GROUP BY s.id, s.name
-        ORDER BY sum(o."commissionAmount") DESC, s.name`,
+        ORDER BY sum(coalesce(o."commissionAmount", 0)) DESC, s.name`,
       [...range],
     );
     const repairs = await byMonth(

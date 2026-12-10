@@ -177,14 +177,17 @@ export class OrderListService {
       );
     }
 
-    if (tab === 'open' || OPEN.includes(tab as ServiceStatus)) {
+    const sort = query.sort ?? 'newest';
+    if (sort === 'priority') {
       // Most urgent first, then the oldest.
       qb.orderBy(
         `CASE o.priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END`,
       ).addOrderBy('o.createdAt', 'ASC');
     } else {
-      qb.orderBy('o.createdAt', 'DESC');
+      qb.orderBy('o.createdAt', sort === 'oldest' ? 'ASC' : 'DESC');
     }
+    // Ties are broken by id, so pages never repeat or skip an order.
+    qb.addOrderBy('o.id', sort === 'oldest' ? 'ASC' : 'DESC');
 
     const total = await qb.clone().getCount();
     const raw = await qb

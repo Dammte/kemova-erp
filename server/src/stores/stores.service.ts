@@ -18,21 +18,28 @@ import { CommissionSettlement } from './entities/commission-settlement.entity';
 import { StoreCommissionChange } from './entities/store-commission-change.entity';
 import { CommissionType, Store } from './entities/store.entity';
 
-/** One delivered order of the month and the commission frozen on it. */
+/**
+ * One order the workshop finished in the month and the commission frozen on
+ * it (Daniel, 2026-12-10: invoiced when finished, on its price).
+ */
 export interface CommissionLine {
   orderId: string;
   orderCode: string;
-  deliveredAt: Date;
+  finishedAt: Date;
   clientName: string;
   device: string | null;
-  amountPaid: string;
-  commissionType: CommissionType;
-  commissionValue: string;
+  /** The order's total price, with VAT. */
+  price: string;
+  commissionType: CommissionType | null;
+  commissionValue: string | null;
   commissionAmount: string;
   warranty: boolean;
 }
 
-/** A partner store's month: what it collected, what it keeps, what it hands over. */
+/**
+ * A partner store's month: the price of what was finished (`collected`, the
+ * name the settlements keep), what the store keeps and what it hands over.
+ */
 export interface CommissionMonth {
   month: string;
   store: { id: string; name: string };
@@ -198,39 +205,41 @@ export class StoresService {
     const rows: {
       orderId: string;
       orderCode: string;
-      deliveredAt: Date;
+      finishedAt: Date;
       clientName: string;
       device: string | null;
-      amountPaid: string | null;
-      commissionType: CommissionType;
-      commissionValue: string;
+      price: string;
+      commissionType: CommissionType | null;
+      commissionValue: string | null;
       commissionAmount: string;
       warranty: boolean;
     }[] = await m.query(
-      `SELECT o.id AS "orderId", o.code AS "orderCode", o."deliveredAt",
+      `SELECT o.id AS "orderId", o.code AS "orderCode", o."finishedAt",
               trim(concat_ws(' ', c."firstName", c."lastName")) AS "clientName",
               CASE WHEN d.id IS NULL THEN NULL
                    ELSE concat_ws(' ', d.brand, d.model) END AS device,
-              o."amountPaid", o."commissionType", o."commissionValue",
-              o."commissionAmount", o."warrantyOfId" IS NOT NULL AS warranty
+              o."totalPrice" AS price, o."commissionType", o."commissionValue",
+              coalesce(o."commissionAmount", 0)::text AS "commissionAmount",
+              o."warrantyOfId" IS NOT NULL AS warranty
          FROM service_orders o
          LEFT JOIN client c ON c.id = o."clientId"
          LEFT JOIN devices d ON d.id = o."deviceId"
         WHERE o."storeId" = $1
           AND o."deletedAt" IS NULL
-          AND o."commissionAmount" IS NOT NULL
-          AND o."deliveredAt" >= ($2::date)::timestamp AT TIME ZONE 'Europe/Madrid'
-          AND o."deliveredAt" < (($2::date) + interval '1 month')::timestamp
+          AND o."totalPrice" > 0
+          AND o."finishedAt" >= ($2::date)::timestamp AT TIME ZONE 'Europe/Madrid'
+          AND o."finishedAt" < (($2::date) + interval '1 month')::timestamp
                                  AT TIME ZONE 'Europe/Madrid'
-        ORDER BY o."deliveredAt", o.code`,
+        ORDER BY o."finishedAt", o.code`,
       [store.id, `${asked}-01`],
     );
 
+    // Postgres hands numerics back as text with the column's scale.
     const lines = rows.map((r) => ({
       ...r,
-      amountPaid: r.amountPaid ?? '0.00',
+      commissionAmount: Number(r.commissionAmount).toFixed(2),
     }));
-    const collected = lines.reduce((sum, l) => sum + cents(l.amountPaid), 0);
+    const collected = lines.reduce((sum, l) => sum + cents(l.price), 0);
     const commission = lines.reduce(
       (sum, l) => sum + cents(l.commissionAmount),
       0,

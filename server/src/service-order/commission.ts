@@ -20,20 +20,21 @@ export interface CommissionRule {
 }
 
 /**
- * What a rule comes to for an order: a percentage of what the customer paid,
- * or a fixed amount capped at what the customer paid (Daniel, 2026-12-06
- * «Tope en lo cobrado»: nothing paid means nothing earned). A warranty claim
- * earns nothing. In cents.
+ * What a rule comes to for an order: a percentage of the order's price, or a
+ * fixed amount capped at that price. Daniel, 2026-12-10: Kemova invoices the
+ * store what it finished, so the commission goes on the price agreed with the
+ * customer, not on what the store has collected. A warranty claim earns
+ * nothing. In cents.
  */
 export function commissionCents(
   rule: CommissionRule,
-  order: { amountPaid?: number | string | null; warrantyOfId?: string | null },
+  order: { totalPrice?: number | string | null; warrantyOfId?: string | null },
 ): number {
   if (order.warrantyOfId) return 0;
-  const paid = toCents(order.amountPaid);
+  const price = Math.max(0, toCents(order.totalPrice));
   return rule.type === CommissionType.PERCENT
-    ? Math.round((paid * Number(rule.value)) / 100)
-    : Math.max(0, Math.min(toCents(rule.value), paid));
+    ? Math.round((price * Number(rule.value)) / 100)
+    : Math.max(0, Math.min(toCents(rule.value), price));
 }
 
 /** The order's own commission if it has one, else the store's; null if none. */
@@ -60,7 +61,7 @@ export function commissionRule(
 }
 
 /**
- * What a partner store earns for an order when it is delivered, frozen on the
+ * What a partner store earns for an order when it is finished, frozen on the
  * order. The workshop, or a store without a commission, gets none.
  */
 export function commissionFor(
@@ -70,7 +71,7 @@ export function commissionFor(
     commissionValue: string | null;
   },
   order: {
-    amountPaid?: number | string | null;
+    totalPrice?: number | string | null;
     warrantyOfId?: string | null;
     commissionOverrideType?: CommissionType | null;
     commissionOverrideValue?: string | null;
@@ -86,14 +87,13 @@ export function commissionFor(
 }
 
 /**
- * A delivered order paid later (delivered «con saldo pendiente»): its frozen
- * rule applied to what is paid now, so the store's share follows the money.
- * Null when the order has no frozen commission.
+ * A finished order whose price changes: its frozen rule applied to the price
+ * now. Null when the order has no frozen commission.
  */
 export function recountedCommission(order: {
   commissionType?: CommissionType | null;
   commissionValue?: string | null;
-  amountPaid?: number | string | null;
+  totalPrice?: number | string | null;
   warrantyOfId?: string | null;
 }): string | null {
   if (!order.commissionType || order.commissionValue == null) return null;
@@ -118,11 +118,11 @@ export interface OrderCommissionView {
   store: CommissionRule | null;
   /** This order's own, when set. */
   override: CommissionRule | null;
-  /** The rule that counts: frozen at delivery, else override or store. */
+  /** The rule that counts: frozen when finished, else override or store. */
   applied: CommissionRule | null;
   /** What it comes to, in euros («12.50»). */
   amount: string | null;
-  /** Delivered: the amount is the one frozen on the order. */
+  /** Finished: the amount is the one frozen on the order. */
   frozen: boolean;
   /** Why it can no longer change, or null. */
   locked: string | null;
