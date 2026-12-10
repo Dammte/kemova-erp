@@ -3,8 +3,12 @@
 import { useEffect, useState, type FormEvent } from "react";
 import {
   Button,
+  KpiGrid,
+  KpiTile,
   MoneyInput,
   MonthPicker,
+  Page,
+  PageHeader,
   PeriodPicker,
   TextField,
   allZero,
@@ -79,18 +83,20 @@ export function FinancePage() {
     (summary?.months.some((m) => Number(m.commissions ?? 0) !== 0) ?? false);
   const columns = 6 + (hasCash ? 1 : 0) + (hasCommissions ? 1 : 0);
   return (
-    <div className={styles.page}>
-      <header className={styles.top}>
-        <h1 className={styles.title}>Finanzas</h1>
-        <PeriodPicker
-          value={{ from, to }}
-          max={now}
-          onChange={(p) => {
-            setFrom(p.from);
-            setTo(p.to);
-          }}
-        />
-      </header>
+    <Page>
+      <PageHeader
+        title="Finanzas"
+        controls={
+          <PeriodPicker
+            value={{ from, to }}
+            max={now}
+            onChange={(p) => {
+              setFrom(p.from);
+              setTo(p.to);
+            }}
+          />
+        }
+      />
       <p className={styles.muted}>
         Importes sin IVA. Es una estimación para que veas cómo va el negocio;
         los libros y los impuestos los presenta tu gestoría.
@@ -105,36 +111,64 @@ export function FinancePage() {
 
       {t && summary && (
         <>
-          <section className={styles.tiles} aria-label="Resultado del periodo">
-            <Tile label="Ingresos" value={t.income} />
-            <Tile label="Piezas" value={t.parts} minus />
-            <Tile label="Gastos" value={t.expenses} minus />
+          <KpiGrid label="Resultado del periodo">
+            <KpiTile
+              label="Ingresos"
+              value={formatEur(t.income)}
+              sub="Cobrado a clientes, sin IVA"
+            />
+            <KpiTile
+              label="Piezas"
+              value={formatEur(t.parts)}
+              sub="Coste de los repuestos usados"
+            />
+            <KpiTile
+              label="Gastos"
+              value={formatEur(t.expenses)}
+              sub="Fijos y sueltos del periodo"
+            />
             {hasCash && (
-              <Tile
+              <KpiTile
                 label="Dinero marcado"
-                value={t.cash}
-                hint="Entradas menos salidas de Dinero que cuentan en Finanzas"
+                value={formatEur(t.cash)}
+                sub="Entradas menos salidas de Dinero que cuentan en Finanzas"
               />
             )}
             {hasCommissions && (
-              <Tile
+              <KpiTile
                 label="Comisiones a tiendas"
-                value={t.commissions ?? "0.00"}
-                hint="Lo que se quedan las aliadas, con IVA. Ya está descontado de Ingresos"
+                value={formatEur(t.commissions ?? "0.00")}
+                sub="Lo que se quedan las aliadas, con IVA. Ya está descontado de Ingresos"
               />
             )}
-            <Tile label="Beneficio" value={t.profit} strong />
-            <Tile
-              label="IVA a apartar"
-              value={t.vat}
-              hint="IVA cobrado menos el de piezas y gastos"
+            <KpiTile
+              label="Beneficio"
+              value={formatEur(t.profit)}
+              sub="Ingresos − piezas − gastos"
+              tone={Number(t.profit) < 0 ? "loss" : "strong"}
             />
-            <Tile
+            {Number(t.vat) < 0 ? (
+              <KpiTile
+                label="IVA a compensar"
+                value={formatEur(-Number(t.vat))}
+                sub="Has soportado más IVA del que has cobrado"
+                tone="reserve"
+              />
+            ) : (
+              <KpiTile
+                label="IVA a apartar"
+                value={formatEur(t.vat)}
+                sub="IVA cobrado menos el de piezas y gastos"
+                tone="reserve"
+              />
+            )}
+            <KpiTile
               label="IRPF a apartar"
-              value={t.irpf}
-              hint="20 % del beneficio (modelo 130)"
+              value={formatEur(t.irpf)}
+              sub="20 % del beneficio, orientativo (modelo 130)"
+              tone="reserve"
             />
-          </section>
+          </KpiGrid>
           <p className={styles.muted}>
             {t.repairs}{" "}
             {t.repairs === 1
@@ -265,7 +299,7 @@ export function FinancePage() {
         reload={reload}
       />
       <Recurring onChange={changed} />
-    </div>
+    </Page>
   );
 }
 
@@ -308,33 +342,6 @@ function MonthRow({
       </td>
       <td className={num.num}>{m.repairs}</td>
     </tr>
-  );
-}
-
-function Tile({
-  label,
-  value,
-  hint,
-  minus,
-  strong,
-}: {
-  label: string;
-  value: string;
-  hint?: string;
-  minus?: boolean;
-  strong?: boolean;
-}) {
-  return (
-    <div className={styles.tile}>
-      <p className={styles.muted}>{label}</p>
-      <p
-        className={`${styles.amount} ${strong && Number(value) < 0 ? styles.negative : ""}`}
-      >
-        {minus && Number(value) > 0 ? "−" : ""}
-        {formatEur(value)}
-      </p>
-      {hint && <p className={styles.hint}>{hint}</p>}
-    </div>
   );
 }
 

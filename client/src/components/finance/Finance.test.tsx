@@ -115,6 +115,33 @@ describe("FinancePage", () => {
     });
   });
 
+  it("names a negative VAT «a compensar» and paints a loss red", async () => {
+    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/summary"))
+        return new Response(
+          JSON.stringify({
+            from: "2026-11",
+            to: "2026-11",
+            months: [],
+            totals: { ...TOTALS, profit: "-40.00", vat: "-98.79" },
+          }),
+        );
+      return new Response("[]");
+    });
+    render(<FinancePage />);
+    await act(async () => {});
+    const tiles = screen.getByRole("region", { name: "Resultado del periodo" });
+    expect(within(tiles).queryByText("IVA a apartar")).toBeNull();
+    const vat = within(tiles).getByText("IVA a compensar").parentElement!;
+    expect(vat.textContent).toContain("98,79");
+    expect(vat.textContent).not.toContain("−");
+    expect(vat.getAttribute("data-tone")).toBe("reserve");
+    const profit = within(tiles).getByText("Beneficio").parentElement!;
+    expect(profit.getAttribute("data-tone")).toBe("loss");
+    expect(profit.textContent).toContain("−40,00");
+  });
+
   it("shows the Dinero entries and exits that count in Finanzas", async () => {
     const month = {
       month: "2026-12",
