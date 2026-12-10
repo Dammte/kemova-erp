@@ -677,6 +677,7 @@ export function PaymentsBlock({
   onMoney,
   onChanged,
   onCharged,
+  onChangePrice,
 }: {
   order: OrderDetail;
   payments: OrderPayment[];
@@ -685,6 +686,8 @@ export function PaymentsBlock({
   onChanged: () => void;
   /** A charge was saved; the payment dialog shows it instead of closing the form. */
   onCharged?: (charged: Charged) => void;
+  /** Opens the lines in place; without it, the charge form links to the order's page. */
+  onChangePrice?: (() => void) | null;
 }) {
   const { user } = useAuth();
   const pending = Number(order.balance ?? 0);
@@ -720,6 +723,7 @@ export function PaymentsBlock({
         <ChargeForm
           orderId={order.id}
           pending={pending}
+          onChangePrice={onChangePrice}
           onCancel={() => onMoney("idle")}
           onDone={(charged) => {
             onMoney("idle");

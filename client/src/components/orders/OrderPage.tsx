@@ -123,6 +123,18 @@ function Loaded({ order, payments, notes, notices, onChanged }: LoadedOrder & { 
     setEditing(null);
     setBlocked(null);
   };
+  // «Cambiar el precio» from a charge elsewhere lands here with the lines open.
+  useEffect(() => {
+    if (closed || readOnly || new URLSearchParams(window.location.search).get("editar") !== "servicios") return;
+    setEditing("servicios");
+    // Only on arrival.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const changePrice = () => {
+    setMoney("idle");
+    edit("servicios");
+    document.getElementById("orden-servicios")?.scrollIntoView?.({ block: "start" });
+  };
   const editButton = (block: Block) =>
     !closed && !readOnly && editing !== block ? (
       <Button size="sm" variant="ghost" icon={<Pencil size={14} aria-hidden />} aria-label={`Editar ${BLOCK_NAME[block]}`} onClick={() => edit(block)}>
@@ -223,7 +235,7 @@ function Loaded({ order, payments, notes, notices, onChanged }: LoadedOrder & { 
           <AppointmentBlock order={order} onChanged={onChanged} />
           <FlaggedNotes notes={notes} />
 
-          <section className={panel.section}>
+          <section className={panel.section} id="orden-servicios">
             <div className={`${panel.blockHead} ${styles.sectionHead}`}>
               <h2 className={styles.blockTitle}>{editing === "servicios" ? "Editar servicios y piezas" : "Servicios y trabajo"}</h2>
               {editButton("servicios")}
@@ -322,7 +334,14 @@ function Loaded({ order, payments, notes, notices, onChanged }: LoadedOrder & { 
             <h3 className={panel.cardTitle}>Dinero</h3>
             <MoneyTotals order={order} />
             <div className={styles.payments}>
-              <PaymentsBlock order={order} payments={payments} money={money} onMoney={setMoney} onChanged={onChanged} />
+              <PaymentsBlock
+                order={order}
+                payments={payments}
+                money={money}
+                onMoney={setMoney}
+                onChanged={onChanged}
+                onChangePrice={closed || readOnly ? null : changePrice}
+              />
             </div>
           </section>
           {order.quote && (
