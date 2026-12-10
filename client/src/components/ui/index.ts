@@ -20,3 +20,5 @@ export { MonthPicker, PeriodPicker, addMonths, isoMonth, monthLabel, monthsRange
 export type { Period } from "./Period";
 export { PageTabs } from "./PageTabs";
 export type { PageTab } from "./PageTabs";
+export { allZero, groupQuiet } from "./numeric";
+export type { NumericRun } from "./numeric";

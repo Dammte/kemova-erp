@@ -365,10 +365,10 @@ describe("RatesPage", () => {
     fireEvent.click(within(matrix()).getByRole("button", { name: /^Conector de carga/ }));
     const desglose = within(screen.getByRole("region", { name: "Tarifa elegida" })).getByLabelText("Desglose del precio");
     const text = desglose.textContent ?? "";
-    expect(text).toContain("IVA 21 %− 7,81\u00a0€");
-    expect(text).toContain("Pieza SM-A546-CON (de la tarifa, sin IVA)− 6,50\u00a0€");
-    expect(text).toContain("Mano de obra (30 min a 30,00\u00a0€/h)− 15,00\u00a0€");
-    expect(text).toContain("Consumibles y gastos fijos− 3,00\u00a0€");
+    expect(text).toContain("IVA 21 %−7,81\u00a0€");
+    expect(text).toContain("Pieza SM-A546-CON (de la tarifa, sin IVA)−6,50\u00a0€");
+    expect(text).toContain("Mano de obra (30 min a 30,00\u00a0€/h)−15,00\u00a0€");
+    expect(text).toContain("Consumibles y gastos fijos−3,00\u00a0€");
     expect(text).toContain("Te queda (34 % del precio sin IVA)12,69\u00a0€");
   });
 

@@ -116,6 +116,23 @@ const SHORT = [
 export const shortMonth = (m: string) =>
   `${SHORT[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
 
+/**
+ * A run of months without activity, as one dimmed row:
+ * «ene–ago 2026 · sin actividad», «dic 2025–feb 2026 · …», «mar 2026 · …».
+ */
+export function quietMonths(months: readonly { month: string }[]): string {
+  const first = months[0].month;
+  const last = months[months.length - 1].month;
+  const [fy, ly] = [first.slice(0, 4), last.slice(0, 4)];
+  const span =
+    first === last
+      ? shortMonth(first)
+      : fy === ly
+        ? `${SHORT[Number(first.slice(5, 7)) - 1]}–${shortMonth(last)}`
+        : `${shortMonth(first)}–${shortMonth(last)}`;
+  return `${span} · sin actividad`;
+}
+
 /** «Necesitas 12 reparaciones al mes para cubrir los gastos fijos». */
 export function breakEvenText(t: FinanceSummary["totals"]): string {
   if (t.breakEvenRepairs === null)

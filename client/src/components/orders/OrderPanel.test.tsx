@@ -301,7 +301,7 @@ describe("OrderPanel", () => {
     expect(screen.getByText("Pendiente").nextSibling?.textContent).toMatch(/^90,00\s€$/);
     tab("Pagos 2");
     screen.getByText("79,00 €");
-    screen.getByText("-20,00 €");
+    screen.getByText("−20,00 €");
     screen.getByText(/Devolución · Tarjeta · Funda devuelta/);
   });
 

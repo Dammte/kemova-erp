@@ -356,7 +356,7 @@ describe("Corregir un día cerrado", () => {
   it("says what a corrected line was", () => {
     expect(correctedNote(FIXED.movements[0])).toBe("Corregido · Ana Rojo · antes Tarjeta");
     const exit = { ...DAY.movements[2], corrected: { by: null, at: "", before: "12.50", reason: "x" } };
-    expect(correctedNote(exit)?.replace(/\s/g, " ")).toBe("Corregido · antes -12,50 €");
+    expect(correctedNote(exit)?.replace(/\s/g, " ")).toBe("Corregido · antes −12,50 €");
     expect(correctedNote(DAY.movements[0])).toBeNull();
   });
 

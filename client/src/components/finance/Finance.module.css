@@ -79,17 +79,6 @@
 .tableWrap {
   overflow-x: auto;
 }
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  font: var(--k-text-sm);
-}
-.table th,
-.table td {
-  padding: var(--k-space-2);
-  border-bottom: var(--k-border-w) solid var(--k-border);
-  text-align: left;
-}
 .num {
   text-align: right !important;
   font-variant-numeric: tabular-nums;
