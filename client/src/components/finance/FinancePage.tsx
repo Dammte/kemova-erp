@@ -7,7 +7,10 @@ import {
   MonthPicker,
   PeriodPicker,
   TextField,
+  allZero,
+  groupQuiet,
 } from "@/components/ui";
+import num from "@/components/ui/Numeric.module.css";
 import { currentMonth } from "@/components/shipments/Commissions";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import { formatEur } from "@/lib/format";
@@ -15,10 +18,12 @@ import {
   CATEGORIES,
   CATEGORY_LABEL,
   breakEvenText,
+  quietMonths,
   shortMonth,
   withVat,
   type Expense,
   type ExpenseCategory,
+  type FinanceMonth,
   type FinanceSummary,
   type RecurringExpense,
 } from "./finance";
@@ -72,6 +77,7 @@ export function FinancePage() {
   const hasCommissions =
     byStore.length > 0 ||
     (summary?.months.some((m) => Number(m.commissions ?? 0) !== 0) ?? false);
+  const columns = 6 + (hasCash ? 1 : 0) + (hasCommissions ? 1 : 0);
   return (
     <div className={styles.page}>
       <header className={styles.top}>
@@ -174,69 +180,78 @@ export function FinancePage() {
               Mes a mes
             </h2>
             <div className={styles.tableWrap}>
-              <table className={styles.table} aria-label="Resultado por mes">
+              <table className={num.table} aria-label="Resultado por mes">
                 <thead>
                   <tr>
                     <th scope="col">Mes</th>
-                    <th scope="col" className={styles.num}>
+                    <th scope="col" className={num.num}>
                       Ingresos
                     </th>
-                    <th scope="col" className={styles.num}>
+                    <th scope="col" className={num.num}>
                       Piezas
                     </th>
-                    <th scope="col" className={styles.num}>
+                    <th scope="col" className={num.num}>
                       Gastos
                     </th>
                     {hasCash && (
-                      <th scope="col" className={styles.num}>
+                      <th scope="col" className={num.num}>
                         Dinero
                       </th>
                     )}
                     {hasCommissions && (
-                      <th scope="col" className={styles.num}>
+                      <th scope="col" className={num.num}>
                         Comisiones
                       </th>
                     )}
-                    <th scope="col" className={styles.num}>
+                    <th scope="col" className={num.num}>
                       Beneficio
                     </th>
-                    <th scope="col" className={styles.num}>
+                    <th scope="col" className={num.num}>
                       Reparaciones
                     </th>
                   </tr>
                 </thead>
                 <tbody>
-                  {summary.months.map((m) => (
-                    <tr key={m.month}>
-                      <td>
-                        <button
-                          type="button"
-                          className={styles.link}
-                          onClick={() => setMonth(m.month)}
-                        >
-                          {shortMonth(m.month)}
-                        </button>
-                      </td>
-                      <td className={styles.num}>{formatEur(m.income)}</td>
-                      <td className={styles.num}>{formatEur(m.parts)}</td>
-                      <td className={styles.num}>{formatEur(m.expenses)}</td>
+                  {groupQuiet(summary.months, quietMonth).map((run) =>
+                    run.kind === "quiet" ? (
+                      <tr key={run.rows[0].month} className={num.quiet}>
+                        <td colSpan={columns}>{quietMonths(run.rows)}</td>
+                      </tr>
+                    ) : (
+                      <MonthRow
+                        key={run.row.month}
+                        m={run.row}
+                        hasCash={hasCash}
+                        hasCommissions={hasCommissions}
+                        onOpen={setMonth}
+                      />
+                    ),
+                  )}
+                </tbody>
+                {summary.months.length > 1 && (
+                  <tfoot>
+                    <tr className={num.total}>
+                      <th scope="row">Total</th>
+                      <td className={num.num}>{formatEur(t.income)}</td>
+                      <td className={num.num}>{formatEur(t.parts)}</td>
+                      <td className={num.num}>{formatEur(t.expenses)}</td>
                       {hasCash && (
-                        <td className={styles.num}>{formatEur(m.cash)}</td>
+                        <td className={num.num}>{formatEur(t.cash)}</td>
                       )}
                       {hasCommissions && (
-                        <td className={styles.num}>
-                          {formatEur(m.commissions ?? "0.00")}
+                        <td className={num.num}>
+                          {formatEur(t.commissions ?? "0.00")}
                         </td>
                       )}
                       <td
-                        className={`${styles.num} ${Number(m.profit) < 0 ? styles.negative : ""}`}
+                        className={`${num.num} ${Number(t.profit) < 0 ? num.loss : ""}`}
                       >
-                        {formatEur(m.profit)}
+                        {formatEur(t.profit)}
                       </td>
-                      <td className={styles.num}>{m.repairs}</td>
+                      <td className={num.num}>{t.repairs}</td>
                     </tr>
-                  ))}
-                </tbody>
+                  </tfoot>
+                )}
               </table>
             </div>
           </section>
@@ -251,6 +266,48 @@ export function FinancePage() {
       />
       <Recurring onChange={changed} />
     </div>
+  );
+}
+
+/** Nothing happened that month: it joins the dimmed «sin actividad» row. */
+const quietMonth = (m: FinanceMonth) =>
+  m.repairs === 0 &&
+  allZero(m.income, m.parts, m.expenses, m.cash, m.profit, m.commissions);
+
+function MonthRow({
+  m,
+  hasCash,
+  hasCommissions,
+  onOpen,
+}: {
+  m: FinanceMonth;
+  hasCash: boolean;
+  hasCommissions: boolean;
+  onOpen: (month: string) => void;
+}) {
+  return (
+    <tr>
+      <td>
+        <button
+          type="button"
+          className={styles.link}
+          onClick={() => onOpen(m.month)}
+        >
+          {shortMonth(m.month)}
+        </button>
+      </td>
+      <td className={num.num}>{formatEur(m.income)}</td>
+      <td className={num.num}>{formatEur(m.parts)}</td>
+      <td className={num.num}>{formatEur(m.expenses)}</td>
+      {hasCash && <td className={num.num}>{formatEur(m.cash)}</td>}
+      {hasCommissions && (
+        <td className={num.num}>{formatEur(m.commissions ?? "0.00")}</td>
+      )}
+      <td className={`${num.num} ${Number(m.profit) < 0 ? num.loss : ""}`}>
+        {formatEur(m.profit)}
+      </td>
+      <td className={num.num}>{m.repairs}</td>
+    </tr>
   );
 }
 
@@ -273,7 +330,7 @@ function Tile({
       <p
         className={`${styles.amount} ${strong && Number(value) < 0 ? styles.negative : ""}`}
       >
-        {minus && Number(value) > 0 ? "− " : ""}
+        {minus && Number(value) > 0 ? "−" : ""}
         {formatEur(value)}
       </p>
       {hint && <p className={styles.hint}>{hint}</p>}

@@ -200,6 +200,49 @@ describe("FinancePage", () => {
     expect(within(table).getByRole("columnheader", { name: "Comisiones" })).toBeTruthy();
   });
 
+  it("groups the months without activity and closes with the total", async () => {
+    const empty = {
+      directIncome: "0.00",
+      partnerIncome: "0.00",
+      income: "0.00",
+      parts: "0.00",
+      expenses: "0.00",
+      fixedExpenses: "0.00",
+      cash: "0.00",
+      profit: "0.00",
+      vat: "0.00",
+      irpf: "0.00",
+      repairs: 0,
+      pending: "0.00",
+    };
+    const months = [
+      { ...empty, month: "2026-01" },
+      { ...empty, month: "2026-02" },
+      { ...empty, month: "2026-03" },
+      { ...empty, month: "2026-04", income: "2000.00", parts: "500.00", profit: "1500.00", repairs: 30 },
+      { ...empty, month: "2026-05", expenses: "590.00", profit: "-590.00" },
+    ];
+    fetchMock.mockImplementation(async (url: string) =>
+      url.includes("/summary")
+        ? new Response(JSON.stringify({ from: "2026-01", to: "2026-05", months, totals: TOTALS }))
+        : new Response("[]"),
+    );
+    render(<FinancePage />);
+    await act(async () => {});
+    const table = screen.getByRole("table", { name: "Resultado por mes" });
+    const rows = within(table).getAllByRole("row");
+    // Header, «ene–mar», abr, may and the total.
+    expect(rows).toHaveLength(5);
+    expect(rows[1].textContent).toBe("ene–mar 2026 · sin actividad");
+    // A cost stays black; a loss is the only red figure, with the typographic minus.
+    const [cost, loss] = within(rows[3]).getAllByText(/590,00/);
+    expect(cost.className).not.toMatch(/loss/);
+    expect(loss.textContent?.replace(/\s/g, " ")).toBe("−590,00 €");
+    expect(loss.className).toMatch(/loss/);
+    expect(within(rows[4]).getByRole("rowheader", { name: "Total" })).toBeTruthy();
+    expect(rows[4].textContent).toContain("2.000,00");
+  });
+
   it("adds a recurring cost", async () => {
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
       if (init?.method === "POST") return new Response("{}", { status: 201 });
