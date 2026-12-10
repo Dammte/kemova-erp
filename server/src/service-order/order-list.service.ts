@@ -151,8 +151,8 @@ export class OrderListService {
     const tab = query.tab ?? 'open';
     if (tab === 'open') qb.andWhere('o.status IN (:...open)', { open: OPEN });
     else if (tab !== 'all') qb.andWhere('o.status = :tab', { tab });
-    const view = query.view ?? (query.debt ? 'debt' : undefined);
-    if (view) qb.andWhere(VIEW_SQL[view]);
+    const picked = query.view ?? (query.debt ? ['debt' as const] : []);
+    for (const view of new Set(picked)) qb.andWhere(VIEW_SQL[view]);
 
     const terms = likeTerms(query.q ?? '');
     if (terms) {

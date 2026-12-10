@@ -435,28 +435,6 @@ button.chip:focus-visible {
 }
 
 /* «Matriz · Lista»: the two views of Tarifas, under the title. */
-.views {
-  display: flex;
-  gap: var(--k-space-2);
-}
-.view {
-  padding: var(--k-space-1) var(--k-space-3);
-  border: var(--k-border-w) solid var(--k-border-strong);
-  border-radius: var(--k-radius-full);
-  background: var(--k-surface);
-  color: var(--k-text);
-  font: var(--k-text-sm);
-  text-decoration: none;
-}
-.view[aria-current="page"] {
-  border-color: var(--k-accent);
-  background: var(--k-accent-subtle);
-  font-weight: 600;
-}
-.view:focus-visible {
-  outline: none;
-  box-shadow: var(--k-focus-ring);
-}
 /* «Precio sugerido y margen»: the owner's pricing rule, folded away. */
 .rule {
   margin-bottom: var(--k-space-4);
