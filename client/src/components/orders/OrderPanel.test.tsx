@@ -4,6 +4,7 @@ import OrderPanel from "./OrderPanel";
 import { canQuote, shopDays, whatsappHref, type OrderDetail, type OrderNote, type OrderPayment } from "./orderDetail";
 import { sortNotes } from "./OrderNotes";
 import { lastMethod } from "./CancelForm";
+import { accessoryList } from "./DeliverForm";
 
 const ORDER: OrderDetail = {
   id: "o1",
@@ -453,11 +454,14 @@ describe("OrderPanel next step", () => {
   it("charges what is owed and delivers in one step", async () => {
     await open(FINISHED);
     fireEvent.click(screen.getByRole("button", { name: "Entregar…" }));
-    expect(screen.getAllByText("Pantalla OLED nueva")).toHaveLength(2);
-    screen.getByText(/devolver: Funda · estado de entrada: Rayas en el marco/);
-    expect(deliverButton(/^Cobrar 90,00\s€ y entregar$/).hasAttribute("disabled")).toBe(true);
-    screen.getByText("Falta: elige la forma de pago.");
+    const card = screen.getByRole("form", { name: "Entregar MP-0142" });
+    within(card).getByText(/Cobrado 59,00\s€ de 149,00\s€/);
+    screen.getByText("Estado de entrada: Rayas en el marco");
+    // The button says what is missing, in order.
+    expect(deliverButton(/^Elige la forma de pago$/).getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(screen.getByLabelText("Efectivo"));
+    expect(deliverButton(/^Marca los accesorios devueltos$/).getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(screen.getByLabelText("Funda"));
     fireEvent.click(deliverButton(/^Cobrar 90,00\s€ y entregar$/));
     await act(async () => {});
     expect(posts()).toEqual([
@@ -471,28 +475,47 @@ describe("OrderPanel next step", () => {
   });
 
   it("hands over with money owed, the reason optional", async () => {
-    await open(FINISHED);
+    await open({ ...FINISHED, accessories: null });
     fireEvent.click(screen.getByRole("button", { name: "Entregar…" }));
     fireEvent.click(screen.getByLabelText("Entregar con saldo pendiente"));
-    expect(deliverButton(/^Entregar con saldo pendiente$/).hasAttribute("disabled")).toBe(false);
-    fireEvent.change(screen.getByLabelText(/^Motivo/), { target: { value: " Pagará mañana " } });
-    fireEvent.click(deliverButton(/^Entregar con saldo pendiente$/));
+    screen.getByText(/Quedará «Debe 90,00\s€» en la orden y en el Panel/);
+    expect(deliverButton(/^Entregar con 90,00\s€ pendientes$/).getAttribute("aria-disabled")).toBeNull();
+    fireEvent.click(screen.getByLabelText("Cliente de confianza"));
+    fireEvent.change(screen.getByLabelText("Otro motivo"), { target: { value: " Pagará mañana " } });
+    expect((screen.getByLabelText("Cliente de confianza") as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(deliverButton(/^Entregar con 90,00\s€ pendientes$/));
     await act(async () => {});
     expect(posts()).toEqual([]);
     expect(patches()).toEqual([["/api/service-orders/o1", { status: "entregado", owedReason: "Pagará mañana" }]]);
   });
 
-  it("delivers a paid order in one click", async () => {
-    await open({ ...FINISHED, balance: "0.00", amountPaid: "149.00" });
+  it("lists the accessories one by one to tick them when handing back", () => {
+    expect(accessoryList("Funda, cargador y caja · SIM; tarjeta SD")).toEqual(["Funda", "cargador", "caja", "SIM", "tarjeta SD"]);
+    expect(accessoryList(null)).toEqual([]);
+  });
+
+  it("sends a usual reason picked from the chips", async () => {
+    await open({ ...FINISHED, accessories: null });
+    fireEvent.click(screen.getByRole("button", { name: "Entregar…" }));
+    fireEvent.click(screen.getByLabelText("Entregar con saldo pendiente"));
+    fireEvent.click(screen.getByLabelText("Lo paga la tienda"));
+    fireEvent.click(deliverButton(/pendientes$/));
+    await act(async () => {});
+    expect(patches()).toEqual([["/api/service-orders/o1", { status: "entregado", owedReason: "Lo paga la tienda" }]]);
+  });
+
+  it("delivers a paid order with nothing to hand back in one click", async () => {
+    await open({ ...FINISHED, balance: "0.00", amountPaid: "149.00", accessories: null });
     fireEvent.click(screen.getByRole("button", { name: "Entregar…" }));
     screen.getByText("Pagado del todo.");
+    expect(screen.queryByText("Devolver al cliente")).toBeNull();
     fireEvent.click(deliverButton(/^Entregar$/));
     await act(async () => {});
     expect(patches()).toEqual([["/api/service-orders/o1", { status: "entregado" }]]);
   });
 
   it("does not charge twice when the delivery is retried", async () => {
-    await open(FINISHED);
+    await open({ ...FINISHED, accessories: null });
     fireEvent.click(screen.getByRole("button", { name: "Entregar…" }));
     fireEvent.click(screen.getByLabelText("Tarjeta"));
     fetchMock.mockImplementationOnce(async () => {
@@ -509,9 +532,9 @@ describe("OrderPanel next step", () => {
   });
 
   it("delivers an order still in progress straight away, finishing it too", async () => {
-    await open({ balance: "0.00", amountPaid: "149.00" });
+    await open({ balance: "0.00", amountPaid: "149.00", accessories: null });
     fireEvent.click(screen.getByRole("button", { name: "Entregar…" }));
-    screen.getByText("La orden queda también como finalizada.");
+    screen.getByText("También queda como finalizada");
     fireEvent.click(deliverButton(/^Entregar$/));
     await act(async () => {});
     expect(patches()).toEqual([["/api/service-orders/o1", { status: "entregado" }]]);
@@ -528,7 +551,7 @@ describe("OrderPanel next step", () => {
     });
     expect(patches()[0][1]).toMatchObject({ status: "finalizado", workDone: null });
     // The delivery form follows, with its payment.
-    screen.getByRole("form", { name: "Entregar" });
+    screen.getByRole("form", { name: "Entregar MP-0142" });
   });
 
   it("shows why the server refused the change", async () => {

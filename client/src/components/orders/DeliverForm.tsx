@@ -1,18 +1,25 @@
 "use client";
 
-import { useState, type FormEvent, type KeyboardEvent } from "react";
-import { Button } from "@/components/ui";
+import { useState } from "react";
+import { ActionCard, ActionSection, SegmentedControl, SelectChips, SelectTiles } from "@/components/ui";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import { formatEur } from "@/lib/format";
-import { METHODS, type Method } from "./ChargeForm";
-import { formatDateTime, type OrderDetail } from "./orderDetail";
+import { METHOD_TILES, type Method } from "./ChargeForm";
+import type { OrderDetail } from "./orderDetail";
 import styles from "./OrderPanel.module.css";
 
-/** Services shown before folding the rest into "+N". */
-const SHOWN_LINES = 3;
+/** Design R5 5.3: the usual reasons for handing over with money owed. */
+const OWED_REASONS = ["Paga al recoger otra", "Cliente de confianza", "Lo paga la tienda"] as const;
+
+/** «Funda, cargador y caja» → ["Funda", "cargador", "caja"]: what the client left, one by one. */
+export const accessoryList = (text: string | null | undefined): string[] =>
+  (text ?? "")
+    .split(/[,;·\n]|\s+y\s+/)
+    .map((a) => a.trim())
+    .filter(Boolean);
 
 /**
- * Design 2.2: hands the device back with the money settled, in one step.
+ * Design R5 5.3 «Entregar»: the action card with the money block of «Cobrar».
  * Daniel, 2026-12-06 «entrega rápida»: no «Cliente conforme» tick, the reason
  * for handing over with money owed is optional, and an order still in
  * progress is delivered (and finished) straight away.
@@ -27,51 +34,61 @@ export function DeliverForm({
   onCancel: () => void;
 }) {
   const owed = Number(order.balance ?? 0);
+  const paid = Number(order.amountPaid ?? 0);
+  const total = Number(order.totalPrice ?? 0) || owed + paid;
+  const accessories = accessoryList(order.accessories);
   // Same id on every retry: a charge that reached the server is not repeated.
   const [paymentId] = useState(() => crypto.randomUUID());
   const [mode, setMode] = useState<"charge" | "owe">("charge");
   const [method, setMethod] = useState<Method | null>(null);
+  const [preset, setPreset] = useState<string | null>(null);
   const [reason, setReason] = useState("");
+  const [returned, setReturned] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
   const charging = owed > 0 && mode === "charge";
-  const missing = [
-    charging && method === null && "elige la forma de pago",
-  ].filter(Boolean);
+  const owedReason = (preset ?? reason).trim();
+  // Design R5 A·07: the button says what is missing.
+  const missing =
+    charging && method === null
+      ? "Elige la forma de pago"
+      : returned.length < accessories.length
+        ? "Marca los accesorios devueltos"
+        : null;
   const label = charging
     ? `Cobrar ${formatEur(owed)} y entregar`
     : owed > 0
-      ? "Entregar con saldo pendiente"
+      ? `Entregar con ${formatEur(owed)} pendientes`
       : "Entregar";
 
-  const submit = async (e?: FormEvent) => {
-    e?.preventDefault();
-    if (missing.length || saving) return;
+  const submit = async () => {
     setSaving(true);
     setProblem(null);
-    const post = (url: string, method: string, body: object) =>
+    const send = (url: string, verb: string, body: object) =>
       apiFetch(url, {
-        method,
+        method: verb,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
     try {
       if (charging) {
-        const res = await post(`${API_URL}/service-orders/${order.id}/payments`, "POST", {
+        const res = await send(`${API_URL}/service-orders/${order.id}/payments`, "POST", {
           id: paymentId,
           kind: "charge",
           amount: owed,
           method,
         });
         if (!res.ok) {
-          setProblem(await errorMessage(res, "No se ha registrado el cobro."));
+          setProblem(
+            await errorMessage(res, "No se ha registrado el cobro. No devuelvas el equipo todavía: reintenta."),
+          );
           return;
         }
       }
-      const res = await post(`${API_URL}/service-orders/${order.id}`, "PATCH", {
+      const res = await send(`${API_URL}/service-orders/${order.id}`, "PATCH", {
         status: "entregado",
-        ...(owed > 0 && mode === "owe" && reason.trim() ? { owedReason: reason.trim() } : {}),
+        ...(owed > 0 && mode === "owe" && owedReason ? { owedReason } : {}),
       });
       if (!res.ok) {
         setProblem(await errorMessage(res, "No se ha podido entregar la orden."));
@@ -89,116 +106,101 @@ export function DeliverForm({
     }
   };
 
-  const onKey = (e: KeyboardEvent) => {
-    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
-      e.preventDefault();
-      void submit();
-    } else if (e.key === "Escape") {
-      e.stopPropagation();
-      onCancel();
-    }
-  };
-
-  const extra = order.lines.length - SHOWN_LINES;
-  const returns = [
-    order.accessories && `devolver: ${order.accessories}`,
-    order.physicalCondition && `estado de entrada: ${order.physicalCondition}`,
-  ].filter(Boolean);
+  const client = `${order.client.firstName} ${order.client.lastName ?? ""}`.trim();
+  const device = [order.device?.brand, order.device?.model].filter(Boolean).join(" ");
+  const [first, ...rest] = order.lines;
+  const service = first && (rest.length ? `${first.description} +${rest.length}` : first.description);
+  const share = total > 0 ? Math.min(100, Math.round((paid / total) * 100)) : 0;
 
   return (
-    <form className={styles.finish} onSubmit={submit} onKeyDown={onKey} aria-label="Entregar">
-      {order.workDone && (
-        <>
-          <p className={styles.label}>Trabajo realizado</p>
-          <p>{order.workDone}</p>
-        </>
-      )}
-      {order.lines.length > 0 && (
-        <ul className={styles.lines}>
-          {order.lines.slice(0, SHOWN_LINES).map((l) => (
-            <li key={l.id}>
-              <span>{l.description}</span>
-              <span className={styles.amount}>{formatEur(Number(l.unitPrice) * l.quantity)}</span>
-            </li>
-          ))}
-          {extra > 0 && (
-            <li className={styles.muted}>
-              + {extra} {extra === 1 ? "servicio" : "servicios"}
-            </li>
-          )}
-        </ul>
-      )}
-      <p className={styles.muted}>
-        {[order.finishedAt && `Finalizada el ${formatDateTime(order.finishedAt)}`, ...returns]
-          .filter(Boolean)
-          .join(" · ")}
-      </p>
-
+    <ActionCard
+      title={`Entregar ${order.code}`}
+      summary={[client, device, service].filter(Boolean).join(" · ")}
+      effect={order.status !== "finalizado" ? "También queda como finalizada" : undefined}
+      submitLabel={label}
+      missing={missing}
+      saving={saving}
+      problem={problem}
+      onSubmit={() => void submit()}
+      onBack={onCancel}
+    >
       {owed > 0 ? (
-        <fieldset className={styles.group}>
-          <legend className={styles.label}>Pendiente {formatEur(owed)}</legend>
-          <div className={styles.chips}>
-            <label className={styles.chip}>
-              <input type="radio" name="deliver-mode" checked={mode === "charge"} onChange={() => setMode("charge")} />
-              Cobrar ahora {formatEur(owed)}
-            </label>
-            <label className={styles.chip}>
-              <input type="radio" name="deliver-mode" checked={mode === "owe"} onChange={() => setMode("owe")} />
-              Entregar con saldo pendiente
-            </label>
+        <ActionSection>
+          <div className={styles.owedBlock}>
+            <p className={styles.owedLine}>
+              <span>
+                Pendiente <strong>{formatEur(owed)}</strong>
+              </span>
+              <span className={styles.muted}>
+                Cobrado {formatEur(paid)} de {formatEur(total)}
+              </span>
+            </p>
+            <span className={styles.owedBar} aria-hidden>
+              <span style={{ width: `${share}%` }} />
+            </span>
           </div>
+          <SegmentedControl
+            label="Cobro"
+            value={mode}
+            onChange={setMode}
+            options={[
+              { value: "charge", label: `Cobrar ahora ${formatEur(owed)}` },
+              { value: "owe", label: "Entregar con saldo pendiente" },
+            ]}
+          />
           {mode === "charge" ? (
-            <div className={styles.chips} role="radiogroup" aria-label="Forma de pago">
-              {METHODS.map(([m, text]) => (
-                <label key={m} className={styles.chip}>
-                  <input type="radio" name="deliver-method" checked={method === m} onChange={() => setMethod(m)} />
-                  {text}
-                </label>
-              ))}
-            </div>
+            <SelectTiles
+              label="Forma de pago"
+              name={`deliver-method-${order.id}`}
+              className={styles.deliverTiles}
+              options={METHOD_TILES}
+              value={method}
+              onChange={setMethod}
+            />
           ) : (
             <>
-              <label className={styles.label} htmlFor={`owe-${order.id}`}>
-                Motivo <span className={styles.muted}>· opcional, queda en el historial con tu nombre</span>
-              </label>
+              <SelectChips
+                label="Motivo"
+                labelNote="· opcional"
+                options={OWED_REASONS.map((r) => ({ value: r, label: r }))}
+                values={preset ? [preset] : []}
+                onToggle={(r) => {
+                  setPreset((p) => (p === r ? null : r));
+                  setReason("");
+                }}
+              />
               <input
-                id={`owe-${order.id}`}
                 className={styles.input}
+                aria-label="Otro motivo"
                 value={reason}
                 maxLength={300}
-                placeholder="Pagará por transferencia mañana"
-                onChange={(e) => setReason(e.target.value)}
+                placeholder="Otro motivo · queda en el historial con tu nombre"
+                onChange={(e) => {
+                  setReason(e.target.value);
+                  setPreset(null);
+                }}
               />
+              <p className={styles.muted}>Quedará «Debe {formatEur(owed)}» en la orden y en el Panel.</p>
             </>
           )}
-        </fieldset>
+        </ActionSection>
       ) : (
         <p className={styles.strong}>Pagado del todo.</p>
       )}
 
-      {order.status !== "finalizado" && (
-        <p className={styles.muted}>La orden queda también como finalizada.</p>
+      {accessories.length > 0 && (
+        <ActionSection>
+          <SelectChips
+            label="Devolver al cliente"
+            labelNote="· marca lo que devuelves"
+            options={accessories.map((a) => ({ value: a, label: a }))}
+            values={returned}
+            onToggle={(a) => setReturned((r) => (r.includes(a) ? r.filter((x) => x !== a) : [...r, a]))}
+          />
+        </ActionSection>
       )}
 
-      {problem && (
-        <p className={styles.error} role="alert">
-          {problem}
-        </p>
-      )}
-      <p className={styles.actions}>
-        <Button
-          type="submit"
-          variant="primary"
-          loading={saving}
-          loadingText="Registrando…"
-          disabledReason={missing.length ? `Falta: ${missing.join(", ")}.` : undefined}
-        >
-          {label}
-        </Button>
-        <Button variant="ghost" onClick={onCancel}>
-          Volver
-        </Button>
-      </p>
-    </form>
+      {order.physicalCondition && <p className={styles.muted}>Estado de entrada: {order.physicalCondition}</p>}
+    </ActionCard>
   );
 }
