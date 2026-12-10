@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
-import { Button, PageTabs } from "@/components/ui";
+import { Button, PageTabs, Select } from "@/components/ui";
 import { SupplierCostsButton } from "./SupplierCostsButton";
 import { API_URL, apiFetch } from "@/lib/api";
 import { formatEur } from "@/lib/format";
@@ -255,30 +255,36 @@ function PartsList() {
             </button>
           </div>
           <div className={styles.menus}>
-            <select aria-label="Categoría" value={category ?? ""} onChange={(e) => go({ categoria: e.target.value || null })}>
-              <option value="">Categoría</option>
-              {categories.map(([c, n]) => (
-                <option key={c} value={c}>
-                  {c} ({n})
-                </option>
-              ))}
-            </select>
-            <select aria-label="Marca" value={brand ?? ""} onChange={(e) => go({ marca: e.target.value || null })}>
-              <option value="">Marca</option>
-              {data?.brands.map((b) => (
-                <option key={b} value={b}>
-                  {b}
-                </option>
-              ))}
-            </select>
-            <select aria-label="Proveedor" value={provider ?? ""} onChange={(e) => go({ proveedor: e.target.value || null })}>
-              <option value="">Proveedor</option>
-              {data?.providers.map((p) => (
-                <option key={p} value={p}>
-                  {p}
-                </option>
-              ))}
-            </select>
+            <Select
+              label="Categoría"
+              hideLabel
+              className={styles.menu}
+              options={[
+                { value: "", label: "Todas las categorías" },
+                ...categories.map(([c, n]) => ({ value: c, label: `${c} (${n})` })),
+              ]}
+              value={category ?? ""}
+              onChange={(v) => go({ categoria: v || null })}
+            />
+            <Select
+              label="Marca"
+              hideLabel
+              className={styles.menu}
+              options={[{ value: "", label: "Todas las marcas" }, ...(data?.brands ?? []).map((b) => ({ value: b, label: b }))]}
+              value={brand ?? ""}
+              onChange={(v) => go({ marca: v || null })}
+            />
+            <Select
+              label="Proveedor"
+              hideLabel
+              className={styles.menu}
+              options={[
+                { value: "", label: "Todos los proveedores" },
+                ...(data?.providers ?? []).map((p) => ({ value: p, label: p })),
+              ]}
+              value={provider ?? ""}
+              onChange={(v) => go({ proveedor: v || null })}
+            />
           </div>
         </div>
 

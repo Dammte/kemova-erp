@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type KeyboardEvent } from "react";
-import { Button, TextField } from "@/components/ui";
+import { Button, Select, TextField } from "@/components/ui";
 import { API_URL, apiFetch } from "@/lib/api";
 import { formatEur } from "@/lib/format";
 import type { SupplierData } from "@/components/suppliers/suppliers";
@@ -119,16 +119,13 @@ export function SupplierLookup({
         <>
           <div className={styles.lookupRow}>
             {suppliers.length > 1 && (
-              <label className={styles.lookupSupplier}>
-                <span className={styles.muted}>Proveedor</span>
-                <select className={styles.select} value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
-                  {suppliers.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <Select
+                label="Proveedor"
+                className={styles.lookupSupplier}
+                options={suppliers.map((s) => ({ value: s.id, label: s.name }))}
+                value={supplierId}
+                onChange={setSupplierId}
+              />
             )}
             <TextField
               label={suppliers.length > 1 ? `${refLabel} del proveedor` : `${refLabel} en ${supplierName}`}

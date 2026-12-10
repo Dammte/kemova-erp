@@ -115,7 +115,9 @@ describe("InventoryPage", () => {
     screen.getByText(/^312 repuestos · 5 bajo mínimo · 3 agotados · valor de coste 6\.?214,30\s€$/);
     const views = within(screen.getByRole("group", { name: "Vista rápida" }));
     expect(views.getAllByRole("button").map((b) => b.textContent)).toEqual(["Todos 9", "Stock bajo 5", "Agotados 2"]);
+    fireEvent.click(screen.getByRole("combobox", { name: "Categoría" }));
     screen.getByRole("option", { name: "Baterías (3)" });
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Categoría" }), { key: "Escape" });
     within(screen.getByRole("row", { name: /Batería iPhone 13/ })).getByText("69 %");
     screen.getByText("2 repuestos");
   });
@@ -127,7 +129,8 @@ describe("InventoryPage", () => {
     expect(replace).toHaveBeenLastCalledWith("/inventario?bajo=1", { scroll: false });
     fireEvent.click(screen.getByRole("button", { name: "Agotados 2" }));
     expect(replace).toHaveBeenLastCalledWith("/inventario?agotados=1", { scroll: false });
-    fireEvent.change(screen.getByRole("combobox", { name: "Marca" }), { target: { value: "Apple" } });
+    fireEvent.click(screen.getByRole("combobox", { name: "Marca" }));
+    fireEvent.click(screen.getByRole("option", { name: "Apple" }));
     // The address is not re-read here, so each change starts from the first one.
     expect(replace).toHaveBeenLastCalledWith("/inventario?marca=Apple", { scroll: false });
 
@@ -138,7 +141,7 @@ describe("InventoryPage", () => {
     expect(fetchMock.mock.calls.at(-1)?.[0]).toBe(
       "/api/inventory/list?category=Bater%C3%ADas&low=true&provider=MovilParts",
     );
-    expect((screen.getByRole("combobox", { name: "Categoría" }) as HTMLSelectElement).value).toBe("Baterías");
+    expect(screen.getByRole("combobox", { name: "Categoría" }).textContent).toContain("Baterías");
     expect(screen.getByRole("button", { name: "Stock bajo 5" }).getAttribute("aria-pressed")).toBe("true");
 
     cleanup();
