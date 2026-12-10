@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Trash2, X } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
-import { Button } from "@/components/ui";
+import { Button, Select } from "@/components/ui";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import { formatEur } from "@/lib/format";
 import { formatDay } from "@/components/stores/stores";
@@ -149,17 +149,14 @@ function Returns() {
 
         <div className={styles.syncRow}>
           {active.length > 1 && (
-            <label className={styles.select}>
-              <span>Proveedor</span>
-              <select value={newFor} onChange={(e) => setNewFor(e.target.value)}>
-                <option value="">Elige…</option>
-                {active.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <Select
+              label="Proveedor"
+              className={styles.pick}
+              options={active.map((s) => ({ value: s.id, label: s.name }))}
+              value={newFor || null}
+              onChange={setNewFor}
+              searchPlaceholder="Buscar proveedor"
+            />
           )}
           <Button
             size="sm"
@@ -201,21 +198,15 @@ function Returns() {
 
         <div className={styles.filters}>
           {suppliers && suppliers.length > 1 && (
-            <label className={styles.select}>
-              <span>Ver</span>
-              <select
-                aria-label="Filtrar por proveedor"
-                value={supplierId}
-                onChange={(e) => go({ proveedor: e.target.value || null, devolucion: null })}
-              >
-                <option value="">Todos</option>
-                {suppliers.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <Select
+              label="Filtrar por proveedor"
+              hideLabel
+              className={styles.pick}
+              options={[{ value: "", label: "Todos los proveedores" }, ...suppliers.map((s) => ({ value: s.id, label: s.name }))]}
+              value={supplierId}
+              onChange={(v) => go({ proveedor: v || null, devolucion: null })}
+              searchPlaceholder="Buscar proveedor"
+            />
           )}
           <div className={styles.chips} role="group" aria-label="Estado">
             <button type="button" aria-pressed={!status} onClick={() => go({ estado: null, devolucion: null })}>
@@ -506,16 +497,13 @@ function DraftLine({
             }}
           />
         </label>
-        <label className={styles.select}>
-          <span>Motivo</span>
-          <select value={line.reason} onChange={(e) => onChange({ reason: e.target.value as ReturnLine["reason"] })}>
-            {REASONS.map((r) => (
-              <option key={r} value={r}>
-                {REASON_LABEL[r]}
-              </option>
-            ))}
-          </select>
-        </label>
+        <Select
+          label="Motivo"
+          className={styles.pick}
+          options={REASONS.map((r) => ({ value: r, label: REASON_LABEL[r] }))}
+          value={line.reason}
+          onChange={(reason) => onChange({ reason })}
+        />
         <label className={styles.select}>
           <span>Coste ud. sin IVA</span>
           <input

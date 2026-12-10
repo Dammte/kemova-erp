@@ -64,6 +64,9 @@
   background: var(--k-surface);
   color: inherit;
 }
+.pick {
+  min-width: 200px;
+}
 .chips {
   display: flex;
   flex-wrap: wrap;

@@ -149,7 +149,8 @@ describe("SupplierReturnsPage", () => {
     await act(async () => {
       fireEvent.click(within(card).getByRole("button", { name: /Batería iPhone 13 · BAT-IP13 · stock 1/ }));
     });
-    fireEvent.change(within(card).getByLabelText("Motivo"), { target: { value: "defective" } });
+    fireEvent.click(within(card).getByRole("combobox", { name: "Motivo" }));
+    fireEvent.click(within(card).getByRole("option", { name: "Defectuosa" }));
     fireEvent.change(within(card).getByLabelText("Cantidad"), { target: { value: "1" } });
     fireEvent.blur(within(card).getByLabelText("Cantidad"));
     await act(async () => {});
