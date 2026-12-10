@@ -30,3 +30,5 @@ export { KpiGrid, KpiTile } from "./Kpi";
 export type { KpiTone } from "./Kpi";
 export { BalanceList, DocChip } from "./Documents";
 export type { Balance, DocTone } from "./Documents";
+export { Steps } from "./Steps";
+export type { Step } from "./Steps";

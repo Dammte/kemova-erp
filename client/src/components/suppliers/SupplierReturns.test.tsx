@@ -126,10 +126,34 @@ describe("SupplierReturnsPage", () => {
     const owed = screen.getByRole("region", { name: "Saldos por proveedor" });
     expect(owed.textContent).toMatch(/RPhone60,00\s€pendiente de abonar · 1 devolución/);
     within(owed).getByText(/1 sin abono hace más de 30 días · Perdido: 7,50\s€/);
-    screen.getByText("DV-0001");
+    const table = screen.getByRole("table", { name: "Devoluciones" });
+    within(table).getByRole("button", { name: "DV-0001" });
+    within(table).getByText("Borrador");
     // Tapping the supplier filters the list by it.
     fireEvent.click(within(owed).getByRole("button", { name: /RPhone/ }));
     expect(replace).toHaveBeenLastCalledWith("/proveedores/devoluciones?proveedor=p1", { scroll: false });
+  });
+
+  it("adds up the table and offers to clear an empty filter", async () => {
+    list = {
+      ...list,
+      items: [
+        { ...detail({ status: "credited", creditAmount: "83.50", difference: "7.50" }), id: "r1" },
+        { ...detail({ code: "DV-0002", status: "sent", expected: "20.00", units: 1 }), id: "r2" },
+      ],
+    };
+    await show();
+    const table = screen.getByRole("table", { name: "Devoluciones" });
+    expect(within(table).getAllByText(/faltan 7,50/)).toHaveLength(2);
+    const total = within(table).getByRole("rowheader", { name: "Total" }).parentElement!;
+    expect(total.textContent).toMatch(/3111,00\s€83,50\s€faltan 7,50\s€/);
+    cleanup();
+
+    params = new URLSearchParams("estado=credited");
+    list = { ...list, items: [] };
+    await show();
+    fireEvent.click(screen.getByRole("button", { name: "Quitar filtros" }));
+    expect(replace).toHaveBeenLastCalledWith("/proveedores/devoluciones", { scroll: false });
   });
 
   it("opens the supplier's draft with «Nueva devolución» (one supplier: no need to choose)", async () => {
@@ -151,8 +175,8 @@ describe("SupplierReturnsPage", () => {
     await act(async () => {
       fireEvent.click(within(card).getByRole("button", { name: /Batería iPhone 13 · BAT-IP13 · stock 1/ }));
     });
-    fireEvent.click(within(card).getByRole("combobox", { name: "Motivo" }));
-    fireEvent.click(within(card).getByRole("option", { name: "Defectuosa" }));
+    const reason = within(card).getByRole("group", { name: "Motivo" });
+    fireEvent.click(within(reason).getByRole("radio", { name: "Defectuosa" }));
     fireEvent.change(within(card).getByLabelText("Cantidad"), { target: { value: "1" } });
     fireEvent.blur(within(card).getByLabelText("Cantidad"));
     await act(async () => {});
@@ -168,7 +192,7 @@ describe("SupplierReturnsPage", () => {
     params = new URLSearchParams("devolucion=r1");
     await show();
     const card = screen.getByRole("complementary", { name: "Devolución DV-0001" });
-    expect(within(card).getByRole("button", { name: "Cerrar y enviar…" })).toHaveProperty("disabled", true);
+    expect(within(card).getByRole("button", { name: "Cerrar y enviar DV-0001" })).toHaveProperty("disabled", true);
     within(card).getByText(/hay 3, devuelves 5/, { selector: "p" });
     cleanup();
 
@@ -176,7 +200,9 @@ describe("SupplierReturnsPage", () => {
     await show();
     const ready = screen.getByRole("complementary", { name: "Devolución DV-0001" });
     fireEvent.change(within(ready).getByLabelText(/Nº de seguimiento/), { target: { value: "RMA-77" } });
-    fireEvent.click(within(ready).getByRole("button", { name: "Cerrar y enviar…" }));
+    within(ready).getByRole("listitem", { current: "step", name: undefined });
+    expect(within(ready).getByRole("listitem", { current: "step" }).textContent).toContain("Borrador");
+    fireEvent.click(within(ready).getByRole("button", { name: "Cerrar y enviar DV-0001" }));
     within(ready).getByText(/Salen 2 unidades del inventario/);
     current = detail({ status: "sent", sentAt: "2026-12-06T11:00:00Z", trackingRef: "RMA-77" });
     await act(async () => {
@@ -185,7 +211,8 @@ describe("SupplierReturnsPage", () => {
     expect(calls("POST")).toEqual([["/api/supplier-returns/r1/send", { trackingRef: "RMA-77" }]]);
     // Sent: the lines are a table and the credit note can be recorded.
     within(ready).getByRole("table");
-    within(ready).getByRole("button", { name: "Registrar abono" });
+    expect(within(ready).getByRole("listitem", { current: "step" }).textContent).toContain("Enviada");
+    within(ready).getByRole("button", { name: /^Registrar abono de 91,00/ });
   });
 
   it("records the credit note and shows what is missing", async () => {
@@ -196,6 +223,7 @@ describe("SupplierReturnsPage", () => {
     // It offers the expected value; the supplier paid less.
     expect(within(card).getByLabelText("Importe sin IVA")).toHaveProperty("value", "91,00");
     fireEvent.change(within(card).getByLabelText("Importe sin IVA"), { target: { value: "83,5" } });
+    fireEvent.blur(within(card).getByLabelText("Importe sin IVA"));
     fireEvent.change(within(card).getByLabelText("Nº de abono"), { target: { value: "AB-12" } });
     current = detail({
       status: "credited",
@@ -206,7 +234,7 @@ describe("SupplierReturnsPage", () => {
       difference: "7.50",
     });
     await act(async () => {
-      fireEvent.click(within(card).getByRole("button", { name: "Registrar abono" }));
+      fireEvent.click(within(card).getByRole("button", { name: /^Registrar abono de 83,50/ }));
     });
     expect(calls("POST")).toEqual([["/api/supplier-returns/r1/credit", { amount: 83.5, ref: "AB-12", date: null }]]);
     within(card).getByText(/Faltan 7,50\s€ por abonar/);
