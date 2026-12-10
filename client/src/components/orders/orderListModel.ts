@@ -63,6 +63,17 @@ export interface OrderListPage {
   stores?: { id: string; name: string }[];
 }
 
+/**
+ * How the list is ordered (Daniel, 2026-12-10): newest first by default, to
+ * see what comes in each day. The address uses the Spanish name (?ordenar=).
+ */
+export type OrderSort = "newest" | "oldest" | "priority";
+export const SORTS: { sort: OrderSort; param: string; label: string }[] = [
+  { sort: "newest", param: "recientes", label: "Más recientes" },
+  { sort: "oldest", param: "antiguas", label: "Más antiguas" },
+  { sort: "priority", param: "urgencia", label: "Por urgencia" },
+];
+
 export interface ListQuery {
   tab: OrderTab;
   q: string;
@@ -70,6 +81,7 @@ export interface ListQuery {
   view: OrderView[];
   /** Only this store's orders (?tienda=). */
   store: string | null;
+  sort: OrderSort;
   page: number;
 }
 
@@ -144,18 +156,20 @@ export function readQuery(params: URLSearchParams): ListQuery {
     // ?debt=true is the older link to «Con saldo».
     view: views.length ? [...new Set(views)] : params.get("debt") === "true" ? ["debt"] : [],
     store: params.get("tienda") || null,
+    sort: SORTS.find((s) => s.param === params.get("ordenar"))?.sort ?? "newest",
     page: Number.isInteger(page) && page > 1 ? page : 1,
   };
 }
 
 /** Query string for both the address bar and the API; defaults are left out. */
-export function queryString({ tab, q, view, store, page }: ListQuery, api = false): string {
+export function queryString({ tab, q, view, store, sort, page }: ListQuery, api = false): string {
   const params = new URLSearchParams();
   if (tab !== "open") params.set("tab", tab);
   if (q.trim()) params.set("q", q.trim());
   // The address speaks Spanish; the API keeps its own names.
   if (view.length) params.set(api ? "view" : "vista", view.join(","));
   if (store) params.set(api ? "store" : "tienda", store);
+  if (sort !== "newest") params.set(api ? "sort" : "ordenar", api ? sort : SORTS.find((s) => s.sort === sort)!.param);
   if (page > 1) params.set("page", String(page));
   return params.toString();
 }
