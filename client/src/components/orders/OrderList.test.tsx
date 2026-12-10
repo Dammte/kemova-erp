@@ -226,6 +226,15 @@ describe("OrderList", () => {
     expect(replace).toHaveBeenCalledWith("/ordenes?tab=entregado&vista=debt", { scroll: false });
   });
 
+  it("«Ordenar» puts the newest first and keeps the choice in the address", async () => {
+    await show();
+    const sort = screen.getByRole("combobox", { name: "Ordenar" });
+    expect(sort.textContent).toContain("Más recientes");
+    fireEvent.click(sort);
+    fireEvent.click(screen.getByRole("option", { name: "Por urgencia" }));
+    expect(replace).toHaveBeenLastCalledWith("/ordenes?ordenar=urgencia", { scroll: false });
+  });
+
   it("quick views show their counts and combine (design R5 A·04)", async () => {
     respond({ ...PAGE, views: { urgent: 1, to_notify: 2, uncollected: 0, debt: 1 } });
     await show();
@@ -477,6 +486,7 @@ describe("list query", () => {
       q: "",
       view: [],
       store: null,
+      sort: "newest",
       page: 1,
     });
     const q = readQuery(new URLSearchParams("tab=cancelado&q=ana&vista=uncollected&page=4"));
@@ -492,6 +502,12 @@ describe("list query", () => {
     // The «Tienda» filter: Spanish in the address, the API's own name.
     const s = readQuery(new URLSearchParams("tienda=s2"));
     expect([queryString(s), queryString(s, true)]).toEqual(["tienda=s2", "store=s2"]);
+    // «Ordenar» (Daniel, 2026-12-10): newest first unless the address says otherwise.
+    const old = readQuery(new URLSearchParams("ordenar=antiguas"));
+    expect(old.sort).toBe("oldest");
+    expect([queryString(old), queryString(old, true)]).toEqual(["ordenar=antiguas", "sort=oldest"]);
+    expect(readQuery(new URLSearchParams("ordenar=nope")).sort).toBe("newest");
+    expect(queryString(readQuery(new URLSearchParams("ordenar=recientes")))).toBe("");
   });
 
   it("marks days in the shop from 7 and from 30", () => {
