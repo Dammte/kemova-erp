@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
-import { Button } from "@/components/ui";
+import { Button, PageHeader } from "@/components/ui";
 import { API_URL, apiFetch } from "@/lib/api";
 import { StoreForm, type StoreUser } from "./StoreForm";
 import { commissionLabel, orderCount, type StoreData } from "./stores";
@@ -89,12 +89,14 @@ function Stores() {
   return (
     <div className={styles.page}>
       <section className={styles.listPane} aria-label="Tiendas">
-        <div className={styles.top}>
-          <h1 className={styles.title}>Tiendas</h1>
-          <Button size="sm" onClick={() => select("nueva")}>
-            + Nueva tienda
-          </Button>
-        </div>
+        <PageHeader
+          title="Tiendas"
+          primary={
+            <Button variant="primary" onClick={() => select("nueva")}>
+              + Nueva tienda
+            </Button>
+          }
+        />
         {stores === null ? (
           <p className={styles.muted}>Cargando tiendas…</p>
         ) : (
