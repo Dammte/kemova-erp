@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
-import { Button, Page, PageHeader, TextField } from "@/components/ui";
+import { typeIcon } from "@/components/intake/DevicePicker";
+import { Button, Page, PageHeader, Select, SelectCards, SelectTiles, TextField } from "@/components/ui";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import {
   DEVICE_TYPES,
@@ -16,6 +17,9 @@ import {
   type DeviceType,
 } from "./catalog";
 import styles from "./Catalog.module.css";
+
+const TYPE_OPTIONS = DEVICE_TYPES.map(([value, label]) => ({ value, label }));
+const TYPE_TILES = DEVICE_TYPES.map(([value, label]) => ({ value, label, icon: typeIcon(value, 24) }));
 
 /** Design R2 3.8: partners only, like the menu entry. */
 export function CatalogPage() {
@@ -265,25 +269,17 @@ function Catalog() {
                     )}
                   </td>
                   <td>
-                    <select
-                      className={styles.select}
-                      aria-label={`Tipo de ${row.name}`}
-                      value={row.deviceType ?? ""}
-                      onChange={(e) =>
-                        void patch(
-                          row,
-                          { deviceType: e.target.value as DeviceType },
-                          "No se ha podido cambiar el tipo.",
-                        )
+                    <Select
+                      label={`Tipo de ${row.name}`}
+                      hideLabel
+                      placeholder="Sin tipo"
+                      className={styles.typePick}
+                      options={TYPE_OPTIONS}
+                      value={row.deviceType ?? null}
+                      onChange={(deviceType) =>
+                        void patch(row, { deviceType }, "No se ha podido cambiar el tipo.")
                       }
-                    >
-                      {!row.deviceType && <option value="">Sin tipo</option>}
-                      {DEVICE_TYPES.map(([t, label]) => (
-                        <option key={t} value={t}>
-                          {label}
-                        </option>
-                      ))}
-                    </select>
+                    />
                   </td>
                   <td className={styles.num} data-label="Equipos">
                     {row.devices}
@@ -419,24 +415,16 @@ function MergePanel({
         Unir {namesList(group)}
         {group[0].brand && ` (${group[0].brand.name})`}
       </h2>
-      <fieldset className={styles.choices}>
-        <legend>¿Cuál se conserva?</legend>
-        {group.map((r) => (
-          <label key={r.id} className={styles.choice}>
-            <input
-              type="radio"
-              name="keep"
-              checked={r.id === keepId}
-              onChange={() => setKeepId(r.id)}
-            />
-            <span>
-              <strong>{r.name}</strong> · {r.devices}{" "}
-              {r.devices === 1 ? "equipo" : "equipos"} · {r.rates}{" "}
-              {r.rates === 1 ? "tarifa" : "tarifas"}
-            </span>
-          </label>
-        ))}
-      </fieldset>
+      <SelectCards
+        label="¿Cuál se conserva?"
+        options={group.map((r) => ({
+          value: r.id,
+          label: r.name,
+          sub: `${r.devices} ${r.devices === 1 ? "equipo" : "equipos"} · ${r.rates} ${r.rates === 1 ? "tarifa" : "tarifas"}`,
+        }))}
+        value={keepId}
+        onChange={setKeepId}
+      />
       <p>{mergeSummary(keep, group)}</p>
       <div className={styles.formActions}>
         <Button
@@ -511,35 +499,23 @@ function NewModelForm({
     >
       <h2 className={styles.subtitle}>Nuevo modelo</h2>
       <div className={styles.newFields}>
-        <label className={styles.field}>
-          <span>Marca</span>
-          <select
-            className={styles.select}
-            value={brandId}
-            autoFocus
-            onChange={(e) => setBrandId(e.target.value)}
-          >
-            <option value="">{brands ? "Elige la marca" : "Cargando marcas…"}</option>
-            {(brands ?? []).map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        <Select
+          label="Marca"
+          placeholder={brands ? "Elige la marca" : "Cargando marcas…"}
+          options={(brands ?? []).map((b) => ({ value: b.id, label: b.name }))}
+          value={brandId || null}
+          onChange={setBrandId}
+        />
         <TextField label="Modelo" value={name} maxLength={50} onChange={(e) => setName(e.target.value)} />
-        <label className={styles.field}>
-          <span>Tipo · opcional</span>
-          <select className={styles.select} value={type} onChange={(e) => setType(e.target.value as DeviceType | "")}>
-            <option value="">Sin tipo</option>
-            {DEVICE_TYPES.map(([t, label]) => (
-              <option key={t} value={t}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
       </div>
+      <SelectTiles
+        label="Tipo"
+        labelNote="opcional"
+        columns={4}
+        options={TYPE_TILES}
+        value={type || null}
+        onChange={setType}
+      />
       <div className={styles.formActions}>
         <Button type="submit" variant="primary" loading={saving} disabledReason={missing}>
           Crear modelo

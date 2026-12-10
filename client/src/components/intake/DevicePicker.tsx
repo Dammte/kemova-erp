@@ -23,7 +23,7 @@ const TYPE_ICON: Record<string, (size: number) => ReactNode> = {
   computador: (size) => <Laptop size={size} aria-hidden />,
   otro: (size) => <CircleEllipsis size={size} aria-hidden />,
 };
-const typeIcon = (type: string, size: number) => (TYPE_ICON[type] ?? TYPE_ICON.otro)(size);
+export const typeIcon = (type: string, size: number) => (TYPE_ICON[type] ?? TYPE_ICON.otro)(size);
 
 const TYPE_OPTIONS = DEVICE_TYPES.map(([value, label]) => ({ value, label, icon: typeIcon(value, 24) }));
 const UNLOCK_ICON = { none: LockOpen, code: Hash, pattern: Grid3x3 };
