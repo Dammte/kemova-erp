@@ -67,8 +67,10 @@ const EXPORT: NavItem = { label: "Exportar datos", href: "/copia-seguridad", ico
 export function navFor(role: Role, shipments = false): NavSections {
   const ship = shipments ? [SHIPMENTS] : [];
   if (role === "SUPER_ADMIN") {
+    // «Localizar reparación» is the stores' counter tool; the owner finds an
+    // order from Órdenes (Daniel, 2026-12-10). The page itself stays open.
     return {
-      main: [PANEL, ORDERS, LOCATE, ...ship, QUOTES, RATES, CLIENTS, INVENTORY, SUPPLIERS, MONEY, BILLING, FINANCE],
+      main: [PANEL, ORDERS, ...ship, QUOTES, RATES, CLIENTS, INVENTORY, SUPPLIERS, MONEY, BILLING, FINANCE],
       settings: [CATALOG, TEMPLATES, USERS, STORE, TRASH, BACKUP],
     };
   }
