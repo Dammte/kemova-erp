@@ -15,5 +15,6 @@ export { ActionCard, ActionSection } from "./ActionCard";
 export { Select } from "./Select";
 export type { SelectOption } from "./Select";
 export { Checkbox, Switch } from "./Toggle";
+export { DatePicker, TimeField, dayText, isoDay, parseDayText, parseTimeText } from "./DateTime";
 export { PageTabs } from "./PageTabs";
 export type { PageTab } from "./PageTabs";
