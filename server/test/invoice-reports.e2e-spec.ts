@@ -36,20 +36,28 @@ describe('Facturación: a partner store month reviewed before Odoo', () => {
   const get = (cookie: string, url: string) =>
     t.http().get(url).set('Cookie', cookie);
 
-  /** An order of the store, paid and delivered last month. */
-  const delivered = async (paid: number) => {
+  /**
+   * An order of the store finished last month: paid and delivered, or
+   * (`status` finalizado) still waiting at the store, unpaid.
+   */
+  const finished = async (
+    price: number,
+    status: 'entregado' | 'finalizado' = 'entregado',
+  ) => {
     const id = (
       await send('post', vc, '/api/service-orders', {
         clientId,
-        totalPrice: paid,
-        amountPaid: paid,
+        totalPrice: price,
+        amountPaid: status === 'entregado' ? price : 0,
       })
     ).body.id as string;
-    await send('patch', vc, `/api/service-orders/${id}`, {
-      status: 'entregado',
-    });
+    await send('patch', sa, `/api/service-orders/${id}`, { status });
     await t.db.query(
-      `UPDATE service_orders SET "deliveredAt" = ($2 || '-15 12:00')::timestamp AT TIME ZONE 'Europe/Madrid' WHERE id = $1`,
+      `UPDATE service_orders
+          SET "finishedAt" = ($2 || '-15 12:00')::timestamp AT TIME ZONE 'Europe/Madrid',
+              "deliveredAt" = CASE WHEN "deliveredAt" IS NULL THEN NULL
+                                   ELSE ($2 || '-16 12:00')::timestamp AT TIME ZONE 'Europe/Madrid' END
+        WHERE id = $1`,
       [id, month],
     );
     return id;
@@ -87,8 +95,13 @@ describe('Facturación: a partner store month reviewed before Odoo', () => {
   afterAll(() => t.close());
 
   it('reviews the month, leaves an order out, freezes it and records the Odoo number', async () => {
-    const screen = await delivered(119);
-    const warrantyLike = await delivered(30);
+    const screen = await finished(119);
+    const warrantyLike = await finished(30);
+    // Daniel, 2026-12-10: invoiced once finished, on its price, even if the
+    // store has not delivered it nor charged for it yet.
+    const waiting = await finished(59, 'finalizado');
+    // Not repaired and free of charge: nothing to invoice.
+    await finished(0, 'finalizado');
 
     const before = await get(sa, `/api/invoice-reports?month=${month}`);
     expect(before.status).toBe(200);
@@ -98,8 +111,17 @@ describe('Facturación: a partner store month reviewed before Odoo', () => {
       // The Odoo sheet finds the customer by the store's NIF.
       store: { id: vcId, name: 'Villarcayo', taxId: 'B09123456' },
       status: null,
-      orders: 2,
-      toKenova: '109.00',
+      orders: 3,
+      toKenova: '148.00',
+    });
+    expect(
+      before.body[0].lines.find(
+        (l: { orderId: string }) => l.orderId === waiting,
+      ),
+    ).toMatchObject({
+      price: '59.00',
+      commissionAmount: '20.00',
+      toKenova: '39.00',
     });
 
     const opened = await send('post', sa, '/api/invoice-reports', {
@@ -131,24 +153,34 @@ describe('Facturación: a partner store month reviewed before Odoo', () => {
       { reason: 'Garantía de otra orden' },
     );
     expect(out.status).toBe(200);
-    expect(out.body).toMatchObject({ orders: 1, toKenova: '99.00' });
+    expect(out.body).toMatchObject({ orders: 2, toKenova: '138.00' });
     expect(
       out.body.lines.find(
         (l: { orderId: string }) => l.orderId === warrantyLike,
       ).excluded,
     ).toEqual({ reason: 'Garantía de otra orden' });
 
+    // Finanzas counts what is invoiced: the order left out does not count.
+    const finance = await get(
+      sa,
+      `/api/finance/summary?from=${month}&to=${month}`,
+    );
+    expect(finance.body.months[0]).toMatchObject({
+      partnerIncome: '138.00',
+      commissions: '40.00',
+    });
+
     const ready = await send('post', sa, `/api/invoice-reports/${id}/ready`);
     expect(ready.status).toBe(201);
-    expect(ready.body).toMatchObject({ status: 'ready', orders: 1 });
+    expect(ready.body).toMatchObject({ status: 'ready', orders: 2 });
 
     // Frozen: a later change to the order does not touch what was reviewed.
     await t.db.query(
-      `UPDATE service_orders SET "amountPaid" = 200 WHERE id = $1`,
+      `UPDATE service_orders SET "totalPrice" = 200 WHERE id = $1`,
       [screen],
     );
     const still = await get(sa, `/api/invoice-reports?month=${month}`);
-    expect(still.body[0]).toMatchObject({ toKenova: '99.00', orders: 1 });
+    expect(still.body[0]).toMatchObject({ toKenova: '138.00', orders: 2 });
     expect(
       (
         await send(
@@ -179,8 +211,8 @@ describe('Facturación: a partner store month reviewed before Odoo', () => {
       expect.objectContaining({
         month,
         status: 'registered',
-        orders: 1,
-        toKenova: '99.00',
+        orders: 2,
+        toKenova: '138.00',
       }),
     ]);
   });

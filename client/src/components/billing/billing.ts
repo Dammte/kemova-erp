@@ -30,11 +30,13 @@ export const LEAVE_OUT_REASONS = [
 export interface ReportLine {
   orderId: string;
   orderCode: string;
-  deliveredAt: string;
+  /** The day the workshop finished it (Daniel, 2026-12-10). */
+  finishedAt: string;
   device: string | null;
-  amountPaid: string;
+  /** The order's price, with VAT. */
+  price: string;
   commissionAmount: string;
-  /** What the customer paid minus the store's commission. */
+  /** The price minus the store's commission. */
   toKenova: string;
   excluded: { reason: string } | null;
 }
@@ -113,7 +115,7 @@ export function invoiceTotals(r: InvoiceReport): {
  * its base and VAT (rounded per line, as Odoo does), and the total.
  */
 export function reportCsv(r: InvoiceReport): string {
-  const head = "orden;fecha;equipo;cobrado;comision;base;iva;total";
+  const head = "orden;fecha;equipo;precio;comision;base;iva;total";
   let base = 0;
   let vat = 0;
   const rows = r.lines
@@ -125,9 +127,9 @@ export function reportCsv(r: InvoiceReport): string {
       vat += total - b;
       return [
         cell(l.orderCode),
-        l.deliveredAt.slice(0, 10),
+        l.finishedAt.slice(0, 10),
         cell(l.device ?? ""),
-        comma(Math.round(Number(l.amountPaid) * 100)),
+        comma(Math.round(Number(l.price) * 100)),
         comma(Math.round(Number(l.commissionAmount) * 100)),
         comma(b),
         comma(total - b),
@@ -154,8 +156,9 @@ const dot = (v: string) => (Math.round(Number(v) * 100) / 100).toFixed(2);
 /**
  * The report in the format of the Odoo importer on the PC
  * (importar_ordenes.py): comma separated, decimal point, one row per
- * invoiced order with what the customer paid and the store's commission;
- * Odoo invoices the difference, VAT included. null while the store has no
+ * invoiced order with its price and the store's commission; Odoo invoices
+ * the difference, VAT included. The importer still calls the price column
+ * «cobrado». null while the store has no
  * NIF, because Odoo finds the customer by it.
  */
 export function odooCsv(r: InvoiceReport): string | null {
@@ -170,10 +173,10 @@ export function odooCsv(r: InvoiceReport): string | null {
         quoted(nif),
         r.month,
         quoted(l.orderCode),
-        l.deliveredAt.slice(0, 10),
+        l.finishedAt.slice(0, 10),
         quoted(l.device ?? ""),
         quoted(l.device ? `Reparación ${l.device}` : "Reparación"),
-        dot(l.amountPaid),
+        dot(l.price),
         dot(l.commissionAmount),
       ].join(","),
     );

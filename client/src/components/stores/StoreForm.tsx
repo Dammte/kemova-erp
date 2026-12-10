@@ -219,7 +219,7 @@ export function StoreForm({ store, accounts, stores = [], onSaved, onCancel }: P
         {!isMain && (
           <fieldset className={styles.section}>
             <legend>Comisión de la tienda</legend>
-            <p className={styles.muted}>Se guarda en cada orden al entregarla; las ya entregadas no cambian.</p>
+            <p className={styles.muted}>Se guarda en cada orden al finalizarla; las ya finalizadas no cambian.</p>
             <SegmentedControl
               label="Tipo de comisión"
               options={COMMISSION_OPTIONS}

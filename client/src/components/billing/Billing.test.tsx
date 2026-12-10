@@ -29,9 +29,9 @@ const line = (
 ) => ({
   orderId,
   orderCode: code,
-  deliveredAt: "2026-11-15T11:00:00.000Z",
+  finishedAt: "2026-11-15T11:00:00.000Z",
   device: "Galaxy A54",
-  amountPaid: paid,
+  price: paid,
   commissionAmount: commission,
   toKenova: (Number(paid) - Number(commission)).toFixed(2),
   excluded,
@@ -73,7 +73,7 @@ describe("billing helpers", () => {
     });
     const rows = csv.replace("﻿", "").trim().split("\r\n");
     expect(rows).toEqual([
-      "orden;fecha;equipo;cobrado;comision;base;iva;total",
+      "orden;fecha;equipo;precio;comision;base;iva;total",
       "MD-0001;2026-11-15;Galaxy A54;119,00;20,00;81,82;17,18;99,00",
       "Total;;;;;81,82;17,18;99,00",
     ]);

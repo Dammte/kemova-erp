@@ -10,7 +10,7 @@ import {
 
 /** How a partner store earns from each device it takes in. */
 export enum CommissionType {
-  /** A percentage of what the customer paid. */
+  /** A percentage of the order's price. */
   PERCENT = 'percent',
   /** A fixed amount per device. */
   FIXED = 'fixed',

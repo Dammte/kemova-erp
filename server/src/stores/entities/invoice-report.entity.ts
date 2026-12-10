@@ -22,22 +22,34 @@ export enum InvoiceReportStatus {
   REGISTERED = 'registered',
 }
 
-/** One order of a frozen report, as it stood when it was marked ready. */
+/**
+ * One order of a frozen report, as it stood when it was marked ready: the day
+ * the workshop finished it and its price (Daniel, 2026-12-10).
+ */
 export interface InvoiceReportLine {
   orderId: string;
   orderCode: string;
-  deliveredAt: string;
+  finishedAt: string;
   device: string | null;
-  amountPaid: string;
+  price: string;
   commissionAmount: string;
   /** Left out of the invoice, and why. */
   excluded?: { reason: string } | null;
 }
 
 /**
+ * A line frozen before 2026-12-10, when orders were invoiced on delivery for
+ * what was collected: read as the day and amount it was invoiced for.
+ */
+export type StoredReportLine = InvoiceReportLine & {
+  deliveredAt?: string;
+  amountPaid?: string;
+};
+
+/**
  * Facturación (Daniel, 2026-12-06): what Kemova invoices a partner store for
  * a month, checked before it goes to Odoo. While in review the lines come
- * from the month's delivered orders minus the ones left out; once ready they
+ * from the month's finished orders minus the ones left out; once ready they
  * are frozen here, so later edits to an order do not change what was sent.
  */
 @Entity('invoice_reports')
@@ -69,7 +81,7 @@ export class InvoiceReport {
 
   /** Frozen when marked ready; null while in review. */
   @Column({ type: 'jsonb', nullable: true })
-  lines: InvoiceReportLine[] | null;
+  lines: StoredReportLine[] | null;
 
   /** The Odoo invoice number(s), as Odoo gave them. */
   @Column({ type: 'varchar', length: 120, nullable: true })

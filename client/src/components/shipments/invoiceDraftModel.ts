@@ -7,9 +7,9 @@ export const VAT_PCT = 21;
 export interface DraftLine {
   orderId: string;
   orderCode: string;
-  deliveredAt: string;
+  finishedAt: string;
   concept: string;
-  /** Cents, VAT included: what the customer paid minus the store's commission. */
+  /** Cents, VAT included: the order's price minus the store's commission. */
   total: number;
   base: number;
   vat: number;
@@ -28,21 +28,21 @@ export interface InvoiceDraft {
 const cents = (v: string) => Math.round(Number(v) * 100);
 
 /**
- * «Precio menos comisión»: each delivered order is invoiced to the store at
- * what the customer paid minus the store's commission. That amount already
- * includes VAT, as the customer's price did, so the base is taken out of it.
- * VAT is rounded per line, as Odoo does by default. Orders that leave
- * nothing (a warranty claim paid at 0) are left out.
+ * «Precio menos comisión»: each order the workshop finished is invoiced to
+ * the store at its price minus the store's commission (Daniel, 2026-12-10).
+ * That amount already includes VAT, as the customer's price did, so the base
+ * is taken out of it. VAT is rounded per line, as Odoo does by default.
+ * Orders that leave nothing are left out.
  */
 export function draftLines(data: CommissionMonth): DraftLine[] {
   return data.lines
     .map((l) => {
-      const total = cents(l.amountPaid) - cents(l.commissionAmount);
+      const total = cents(l.price) - cents(l.commissionAmount);
       const base = Math.round((total * 100) / (100 + VAT_PCT));
       return {
         orderId: l.orderId,
         orderCode: l.orderCode,
-        deliveredAt: l.deliveredAt,
+        finishedAt: l.finishedAt,
         concept: `Reparación ${l.device ?? "de equipo"} · orden ${l.orderCode}`,
         total,
         base,
@@ -97,7 +97,7 @@ export function invoiceDrafts(
   if (period === "weekly") {
     const weeks = new Map<string, { label: string; lines: DraftLine[] }>();
     for (const l of lines) {
-      const w = weekOf(madridDay(l.deliveredAt));
+      const w = weekOf(madridDay(l.finishedAt));
       const week = weeks.get(w.key) ?? { label: w.label, lines: [] };
       week.lines.push(l);
       weeks.set(w.key, week);
