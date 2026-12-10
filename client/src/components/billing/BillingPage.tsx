@@ -1,12 +1,26 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Button, MonthPicker, TextField } from "@/components/ui";
+import { useEffect, useState, type ReactNode } from "react";
+import {
+  Button,
+  DocChip,
+  MonthPicker,
+  Page,
+  PageHeader,
+  PageTabs,
+  SegmentedControl,
+  TextField,
+} from "@/components/ui";
+import num from "@/components/ui/Numeric.module.css";
 import { currentMonth } from "@/components/shipments/Commissions";
+import { VAT_PCT } from "@/components/shipments/invoiceDraftModel";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import { formatEur } from "@/lib/format";
 import {
+  LEAVE_OUT_REASONS,
   STATUS_LABEL,
+  STATUS_TONE,
+  invoiceTotals,
   monthName,
   previousMonth,
   odooCsv,
@@ -18,11 +32,13 @@ import {
 import styles from "./Billing.module.css";
 
 const URL_REPORTS = `${API_URL}/invoice-reports`;
+const PANEL = "billing-report";
 
-const day = (iso: string) =>
+const day = (iso: string | null) =>
   iso
     ? new Date(iso).toLocaleDateString("es-ES", { timeZone: "Europe/Madrid" })
     : "—";
+const cents = (c: number) => formatEur(c / 100);
 
 /** The sheet for the Odoo importer; says why when the store lacks its NIF. */
 function OdooCsvButton({ report }: { report: InvoiceReport }) {
@@ -58,9 +74,10 @@ function download(name: string, text: string) {
 }
 
 /**
- * Facturación (Daniel, 2026-12-06): each partner store's month is reviewed
- * here before it goes to Odoo. Orders that do not apply are left out with a
- * reason; «Listo para Odoo» freezes it and the Odoo number closes it.
+ * Facturación (Daniel, 2026-12-06; design R5 D·5.8): one report per partner
+ * store and month, En revisión → Listo para Odoo → Registrado. Orders that
+ * do not apply are left out with a reason; closing the review freezes it and
+ * the Odoo number closes it.
  */
 export function BillingPage() {
   // Last month by default: it is the one that gets invoiced.
@@ -68,7 +85,7 @@ export function BillingPage() {
   const [reports, setReports] = useState<InvoiceReport[] | null>(null);
   const [history, setHistory] = useState<ReportSummary[]>([]);
   const [failed, setFailed] = useState(false);
-  const [open, setOpen] = useState<string | null>(null);
+  const [storeId, setStoreId] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
@@ -101,24 +118,27 @@ export function BillingPage() {
     setReload((n) => n + 1);
   };
 
+  const current =
+    reports?.find((r) => r.store.id === storeId) ?? reports?.[0] ?? null;
+  const past = current
+    ? history.filter((h) => h.store.id === current.store.id)
+    : [];
+
   return (
-    <div className={styles.page}>
-      <header className={styles.top}>
-        <h1 className={styles.title}>Facturación</h1>
-        <MonthPicker
-          label="Mes"
-          hideLabel
-          value={month}
-          max={currentMonth()}
-          onChange={setMonth}
-        />
-      </header>
-      <p className={styles.muted}>
-        Lo que facturas a cada tienda aliada: lo cobrado menos su comisión.
-        Revísalo, quita lo que no se factura y pásalo a Odoo, que pone el número
-        y la factura legal. Quitar una orden de la factura no cambia la
-        liquidación: la tienda te sigue entregando ese dinero.
-      </p>
+    <Page>
+      <PageHeader
+        title="Facturación"
+        meta="Prepara la factura mensual de cada tienda aliada para pasarla a Odoo"
+        controls={
+          <MonthPicker
+            label="Mes"
+            hideLabel
+            value={month}
+            max={currentMonth()}
+            onChange={setMonth}
+          />
+        }
+      />
 
       {failed && (
         <p role="alert" className={styles.error}>
@@ -130,79 +150,138 @@ export function BillingPage() {
         <p className={styles.muted}>No hay tiendas aliadas.</p>
       )}
 
-      {reports?.map((r) => (
-        <Report
-          key={r.store.id}
-          report={r}
-          expanded={open === r.store.id || reports.length === 1}
-          onToggle={() => setOpen(open === r.store.id ? null : r.store.id)}
-          onChange={replace}
+      {reports && reports.length > 1 && current && (
+        <PageTabs
+          label="Tienda"
+          tabs={reports.map((r) => ({
+            id: r.store.id,
+            label: r.store.name,
+            count: r.orders,
+          }))}
+          current={current.store.id}
+          onSelect={setStoreId}
+          idPrefix="billing-store"
+          panelId={PANEL}
         />
-      ))}
-
-      {history.length > 0 && (
-        <section className={styles.card} aria-labelledby="billing-history">
-          <h2 id="billing-history" className={styles.cardTitle}>
-            Historial
-          </h2>
-          <table className={styles.table} aria-label="Informes de facturación">
-            <thead>
-              <tr>
-                <th scope="col">Mes</th>
-                <th scope="col">Tienda</th>
-                <th scope="col">Estado</th>
-                <th scope="col">Factura de Odoo</th>
-                <th scope="col" className={styles.num}>
-                  A facturar
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {history.map((h) => (
-                <tr key={h.id}>
-                  <td>
-                    <button
-                      type="button"
-                      className={styles.link}
-                      onClick={() => setMonth(h.month)}
-                    >
-                      {monthName(h.month)}
-                    </button>
-                  </td>
-                  <td>{h.store.name}</td>
-                  <td>{STATUS_LABEL[h.status]}</td>
-                  <td>{h.odooRef ?? "—"}</td>
-                  <td className={styles.num}>
-                    {h.toKenova ? formatEur(h.toKenova) : "—"}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
       )}
-    </div>
+
+      {current && (
+        <div className={styles.columns}>
+          <Report key={current.store.id} report={current} onChange={replace} />
+          <aside className={styles.side}>
+            {past.length > 0 && (
+              <section
+                className={styles.card}
+                aria-labelledby="billing-history"
+              >
+                <h2 id="billing-history" className={styles.cardTitle}>
+                  Historial · {current.store.name}
+                </h2>
+                <ul className={styles.history} aria-label="Informes anteriores">
+                  {past.map((h) => (
+                    <li key={h.id}>
+                      <button
+                        type="button"
+                        className={styles.historyRow}
+                        aria-current={h.month === month || undefined}
+                        onClick={() => setMonth(h.month)}
+                      >
+                        <span className={styles.historyMonth}>
+                          {monthName(h.month)}
+                        </span>
+                        <span className={num.num}>
+                          {h.toKenova ? formatEur(h.toKenova) : "—"}
+                        </span>
+                        <DocChip tone={STATUS_TONE[h.status]}>
+                          {STATUS_LABEL[h.status]}
+                        </DocChip>
+                        <span className={styles.muted}>{h.odooRef ?? "—"}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            <section className={styles.card} aria-labelledby="billing-how">
+              <h2 id="billing-how" className={styles.cardTitle}>
+                Cómo se calcula
+              </h2>
+              <p className={styles.muted}>
+                Línea de factura = cobrado − comisión de la tienda. Los importes
+                incluyen IVA; la base se calcula al pie. Quitar una orden de la
+                factura no cambia la liquidación: la tienda te sigue entregando
+                ese dinero.
+              </p>
+              <p className={styles.muted}>
+                La factura legal se emite en Odoo. Este informe es documento
+                interno.
+              </p>
+            </section>
+          </aside>
+        </div>
+      )}
+    </Page>
+  );
+}
+
+const STEPS = [
+  { status: "review", label: "En revisión" },
+  { status: "ready", label: "Listo para Odoo" },
+  { status: "registered", label: "Registrado" },
+] as const;
+
+/** En revisión → Listo para Odoo → Registrado, with the day each was reached. */
+function Steps({ report: r }: { report: InvoiceReport }) {
+  const at = STEPS.findIndex((s) => s.status === r.status);
+  const when = [null, r.readyAt, r.registeredAt];
+  return (
+    <ol className={styles.steps} aria-label="Pasos de la factura">
+      {STEPS.map((s, i) => {
+        const done = i < at || (i === at && s.status === "registered");
+        return (
+          <li
+            key={s.status}
+            className={styles.step}
+            data-state={done ? "done" : i === at ? "current" : "todo"}
+            aria-current={i === at ? "step" : undefined}
+          >
+            <span className={styles.stepMark} aria-hidden>
+              {done ? "✓" : i + 1}
+            </span>
+            <span>
+              {s.label}
+              {when[i] && (
+                <span className={styles.stepWhen}>{day(when[i])}</span>
+              )}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
 function Report({
   report: r,
-  expanded,
-  onToggle,
   onChange,
 }: {
   report: InvoiceReport;
-  expanded: boolean;
-  onToggle: () => void;
   onChange: (r: InvoiceReport) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [leaving, setLeaving] = useState<string | null>(null);
-  const [reason, setReason] = useState("");
+  const [reason, setReason] = useState<
+    (typeof LEAVE_OUT_REASONS)[number] | null
+  >(null);
+  const [other, setOther] = useState("");
   const [odooRef, setOdooRef] = useState("");
   const status = r.status ?? "none";
   const review = r.status === "review";
+  const included = r.lines.filter((l) => !l.excluded);
+  const excluded = r.lines.filter((l) => l.excluded);
+  const totals = invoiceTotals(r);
+  const reasonText = reason === "Otro" ? other.trim() : (reason ?? "");
 
   const call = async (url: string, init: RequestInit, fallback: string) => {
     setBusy(true);
@@ -227,262 +306,351 @@ function Report({
   };
   const base = `${URL_REPORTS}/${r.id}`;
 
+  const ask = (l: ReportLine) => {
+    setLeaving(l.orderId);
+    setReason(null);
+    setOther("");
+  };
   const leaveOut = async (line: ReportLine) => {
     const ok = await call(
       `${base}/exclusions/${line.orderId}`,
-      { method: "PUT", body: JSON.stringify({ reason }) },
+      { method: "PUT", body: JSON.stringify({ reason: reasonText }) },
       "No se ha podido quitar la orden.",
     );
-    if (ok) {
-      setLeaving(null);
-      setReason("");
-    }
+    if (ok) setLeaving(null);
   };
+  const columns = review ? 7 : 6;
 
   return (
     <section
+      id={PANEL}
       className={styles.card}
       aria-label={`Facturación de ${r.store.name}`}
     >
-      <button
-        type="button"
-        className={styles.head}
-        aria-expanded={expanded}
-        onClick={onToggle}
-      >
-        <span className={styles.cardTitle}>{r.store.name}</span>
-        <span className={styles[`chip_${status}`]}>{STATUS_LABEL[status]}</span>
-        <span className={styles.headSum}>
-          {r.orders} {r.orders === 1 ? "orden" : "órdenes"} ·{" "}
-          {formatEur(r.toKenova)}
-        </span>
-      </button>
+      <div className={styles.reportHead}>
+        <h2 className={styles.cardTitle}>
+          {r.store.name} · {monthName(r.month)}
+        </h2>
+        <DocChip tone={STATUS_TONE[status]}>{STATUS_LABEL[status]}</DocChip>
+      </div>
+      {r.status && <Steps report={r} />}
 
-      {expanded && (
-        <>
-          <dl className={styles.totals}>
-            <div>
-              <dt>Cobrado</dt>
-              <dd>{formatEur(r.collected)}</dd>
-            </div>
-            <div>
-              <dt>Comisión de la tienda</dt>
-              <dd>−{formatEur(r.commission)}</dd>
-            </div>
-            <div className={styles.strong}>
-              <dt>A facturar (IVA incluido)</dt>
-              <dd>{formatEur(r.toKenova)}</dd>
-            </div>
-          </dl>
-
-          {r.lines.length === 0 ? (
-            <p className={styles.muted}>
-              Ninguna orden entregada en {monthName(r.month)}.
-            </p>
-          ) : (
-            <div className={styles.tableWrap}>
-              <table
-                className={styles.table}
-                aria-label={`Órdenes de ${r.store.name}`}
-              >
-                <thead>
-                  <tr>
-                    <th scope="col">Orden</th>
-                    <th scope="col">Entregada</th>
-                    <th scope="col">Equipo</th>
-                    <th scope="col" className={styles.num}>
-                      A facturar
-                    </th>
-                    {review && <th scope="col">Revisión</th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {r.lines.map((l) => (
-                    <tr
-                      key={l.orderId}
-                      className={l.excluded ? styles.out : undefined}
-                    >
-                      <td>{l.orderCode}</td>
-                      <td>{day(l.deliveredAt)}</td>
-                      <td>
-                        {l.device ?? "—"}
-                        {l.excluded && (
-                          <span className={styles.reason}>
-                            No se factura: {l.excluded.reason}
-                          </span>
-                        )}
-                      </td>
-                      <td className={styles.num}>{formatEur(l.toKenova)}</td>
-                      {review && (
-                        <td>
-                          {l.excluded ? (
-                            <button
-                              type="button"
-                              className={styles.link}
-                              disabled={busy}
-                              onClick={() =>
-                                void call(
-                                  `${base}/exclusions/${l.orderId}`,
-                                  { method: "DELETE" },
-                                  "No se ha podido volver a incluir.",
-                                )
-                              }
-                            >
-                              Volver a incluir
-                            </button>
-                          ) : leaving === l.orderId ? (
-                            <span className={styles.leave}>
-                              <TextField
-                                label={`Por qué no se factura ${l.orderCode}`}
-                                value={reason}
-                                maxLength={200}
-                                onChange={(e) => setReason(e.target.value)}
-                              />
-                              <Button
-                                size="sm"
-                                loading={busy}
-                                disabledReason={
-                                  reason.trim()
-                                    ? undefined
-                                    : "Escribe el motivo."
-                                }
-                                onClick={() => void leaveOut(l)}
-                              >
-                                Quitar
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => setLeaving(null)}
-                              >
-                                Cancelar
-                              </Button>
-                            </span>
-                          ) : (
-                            <button
-                              type="button"
-                              className={styles.link}
-                              onClick={() => {
-                                setLeaving(l.orderId);
-                                setReason("");
-                              }}
-                            >
-                              Quitar de la factura
-                            </button>
-                          )}
-                        </td>
+      {r.lines.length === 0 ? (
+        <p className={styles.muted}>
+          Ninguna orden entregada en {monthName(r.month)}.
+        </p>
+      ) : (
+        <div className={styles.tableWrap}>
+          <table
+            className={num.table}
+            aria-label={`Órdenes de ${r.store.name}`}
+          >
+            <thead>
+              <tr>
+                <th scope="col">Orden</th>
+                <th scope="col">Entregada</th>
+                <th scope="col">Equipo</th>
+                <th scope="col" className={num.num}>
+                  Cobrado
+                </th>
+                <th scope="col" className={num.num}>
+                  Comisión
+                </th>
+                <th scope="col" className={num.num}>
+                  Línea factura
+                </th>
+                {review && (
+                  <th scope="col">
+                    <span className={styles.srOnly}>Quitar</span>
+                  </th>
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {included.map((l) => (
+                <LineRows
+                  key={l.orderId}
+                  line={l}
+                  review={review}
+                  asking={leaving === l.orderId}
+                  columns={columns}
+                  onAsk={() => ask(l)}
+                  form={
+                    <div className={styles.leave}>
+                      <SegmentedControl
+                        label={`¿Por qué se quita ${l.orderCode}?`}
+                        options={LEAVE_OUT_REASONS.map((x) => ({
+                          value: x,
+                          label: x,
+                        }))}
+                        value={reason}
+                        onChange={setReason}
+                      />
+                      {reason === "Otro" && (
+                        <TextField
+                          label={`Por qué no se factura ${l.orderCode}`}
+                          value={other}
+                          maxLength={200}
+                          autoFocus
+                          onChange={(e) => setOther(e.target.value)}
+                        />
                       )}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-
-          {problem && (
-            <p role="alert" className={styles.error}>
-              {problem}
-            </p>
-          )}
-
-          <div className={styles.actions}>
-            {r.status === null && (
-              <Button
-                variant="primary"
-                loading={busy}
-                onClick={() =>
-                  void call(
-                    URL_REPORTS,
-                    {
-                      method: "POST",
-                      body: JSON.stringify({
-                        storeId: r.store.id,
-                        month: r.month,
-                      }),
-                    },
-                    "No se ha podido abrir la revisión.",
-                  )
-                }
-              >
-                Empezar la revisión
-              </Button>
-            )}
-            {review && (
-              <Button
-                variant="primary"
-                loading={busy}
-                onClick={() =>
-                  void call(
-                    `${base}/ready`,
-                    { method: "POST", body: "{}" },
-                    "No se ha podido cerrar la revisión.",
-                  )
-                }
-              >
-                Listo para Odoo
-              </Button>
-            )}
-            {r.status === "ready" && (
-              <>
-                <TextField
-                  label="Número de factura de Odoo"
-                  value={odooRef}
-                  maxLength={120}
-                  onChange={(e) => setOdooRef(e.target.value)}
+                      <p className={styles.muted}>
+                        {reasonText
+                          ? "Quedará abajo, tachada, con «Volver a incluir»."
+                          : "Elige un motivo para poder quitarla."}
+                      </p>
+                      <div className={styles.leaveActions}>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setLeaving(null)}
+                        >
+                          Volver
+                        </Button>
+                        <Button
+                          size="sm"
+                          loading={busy}
+                          disabledReason={
+                            reasonText ? undefined : "Elige un motivo."
+                          }
+                          onClick={() => void leaveOut(l)}
+                        >
+                          Quitar {l.orderCode}
+                        </Button>
+                      </div>
+                    </div>
+                  }
                 />
-                <Button
-                  variant="primary"
-                  loading={busy}
-                  disabledReason={
-                    odooRef.trim()
-                      ? undefined
-                      : "Escribe el número que dio Odoo."
-                  }
-                  onClick={() =>
-                    void call(
-                      `${base}/registered`,
-                      { method: "POST", body: JSON.stringify({ odooRef }) },
-                      "No se ha podido registrar.",
-                    )
-                  }
-                >
-                  Registrar
-                </Button>
-                <Button
-                  variant="ghost"
-                  loading={busy}
-                  onClick={() =>
-                    void call(
-                      `${base}/review`,
-                      { method: "POST" },
-                      "No se ha podido volver a la revisión.",
-                    )
-                  }
-                >
-                  Volver a revisión
-                </Button>
-              </>
-            )}
-            {r.status === "registered" && (
-              <p className={styles.muted}>Factura de Odoo: {r.odooRef}</p>
-            )}
-            {r.orders > 0 && (
-              <Button
-                variant="ghost"
-                onClick={() =>
-                  download(
-                    `facturacion-${r.store.name}-${r.month}.csv`,
-                    reportCsv(r),
-                  )
-                }
-              >
-                Descargar Excel
-              </Button>
-            )}
-            {r.orders > 0 && <OdooCsvButton report={r} />}
-          </div>
-        </>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
+
+      {excluded.length > 0 && (
+        <section
+          className={styles.removed}
+          aria-labelledby={`billing-removed-${r.store.id}`}
+        >
+          <h3
+            id={`billing-removed-${r.store.id}`}
+            className={styles.removedTitle}
+          >
+            Quitadas de esta factura · {excluded.length}
+          </h3>
+          <ul className={styles.removedList}>
+            {excluded.map((l) => (
+              <li key={l.orderId}>
+                <span>
+                  {l.orderCode} · {day(l.deliveredAt)} · {l.device ?? "—"}
+                </span>
+                <span className={styles.reason}>
+                  Motivo: {l.excluded?.reason}
+                </span>
+                <s className={num.num}>{formatEur(l.toKenova)}</s>
+                {review && (
+                  <button
+                    type="button"
+                    className={styles.link}
+                    disabled={busy}
+                    onClick={() =>
+                      void call(
+                        `${base}/exclusions/${l.orderId}`,
+                        { method: "DELETE" },
+                        "No se ha podido volver a incluir.",
+                      )
+                    }
+                  >
+                    Volver a incluir
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {included.length > 0 && (
+        <dl className={styles.totals} aria-label="Pie de la factura">
+          <div>
+            <dt>Base imponible</dt>
+            <dd>{cents(totals.base)}</dd>
+          </div>
+          <div>
+            <dt>IVA {VAT_PCT} %</dt>
+            <dd>{cents(totals.vat)}</dd>
+          </div>
+          <div className={styles.strong}>
+            <dt>Total</dt>
+            <dd>{cents(totals.total)}</dd>
+          </div>
+        </dl>
+      )}
+
+      {review && (
+        <p className={styles.muted}>
+          Revisa las órdenes. Al cerrar la revisión ya no se pueden quitar ni
+          añadir.
+        </p>
+      )}
+      {r.status === "ready" && (
+        <TextField
+          label="Nº de factura en Odoo"
+          hint="Exporta el Excel, crea la factura en Odoo y apunta aquí su número."
+          value={odooRef}
+          maxLength={120}
+          onChange={(e) => setOdooRef(e.target.value)}
+        />
+      )}
+      {r.status === "registered" && (
+        <p className={styles.registered}>
+          Registrada en Odoo como <strong>{r.odooRef}</strong> el{" "}
+          {day(r.registeredAt)}
+        </p>
+      )}
+
+      {problem && (
+        <p role="alert" className={styles.error}>
+          {problem}
+        </p>
+      )}
+
+      <div className={styles.actions}>
+        {r.status === "ready" && (
+          <Button
+            variant="ghost"
+            loading={busy}
+            onClick={() =>
+              void call(
+                `${base}/review`,
+                { method: "POST" },
+                "No se ha podido volver a la revisión.",
+              )
+            }
+          >
+            Reabrir revisión
+          </Button>
+        )}
+        {r.status !== null && r.status !== "review" && r.orders > 0 && (
+          <>
+            <Button
+              variant="ghost"
+              onClick={() =>
+                download(
+                  `facturacion-${r.store.name}-${r.month}.csv`,
+                  reportCsv(r),
+                )
+              }
+            >
+              Exportar Excel
+            </Button>
+            <OdooCsvButton report={r} />
+          </>
+        )}
+        {r.status === null && (
+          <Button
+            variant="primary"
+            loading={busy}
+            onClick={() =>
+              void call(
+                URL_REPORTS,
+                {
+                  method: "POST",
+                  body: JSON.stringify({ storeId: r.store.id, month: r.month }),
+                },
+                "No se ha podido abrir la revisión.",
+              )
+            }
+          >
+            Empezar la revisión
+          </Button>
+        )}
+        {review && (
+          <Button
+            variant="primary"
+            loading={busy}
+            onClick={() =>
+              void call(
+                `${base}/ready`,
+                { method: "POST", body: "{}" },
+                "No se ha podido cerrar la revisión.",
+              )
+            }
+          >
+            Cerrar revisión
+          </Button>
+        )}
+        {r.status === "ready" && (
+          <Button
+            variant="primary"
+            loading={busy}
+            disabledReason={
+              odooRef.trim() ? undefined : "Falta el nº de la factura en Odoo."
+            }
+            onClick={() =>
+              void call(
+                `${base}/registered`,
+                { method: "POST", body: JSON.stringify({ odooRef }) },
+                "No se ha podido registrar.",
+              )
+            }
+          >
+            {odooRef.trim()
+              ? `Registrar con ${odooRef.trim()}`
+              : "Escribe el nº de Odoo"}
+          </Button>
+        )}
+      </div>
     </section>
+  );
+}
+
+/** An invoiced order and, while it is being left out, the question why. */
+function LineRows({
+  line: l,
+  review,
+  asking,
+  columns,
+  onAsk,
+  form,
+}: {
+  line: ReportLine;
+  review: boolean;
+  asking: boolean;
+  columns: number;
+  onAsk: () => void;
+  form: ReactNode;
+}) {
+  return (
+    <>
+      <tr className={asking ? styles.asking : undefined}>
+        <td>{l.orderCode}</td>
+        <td>{day(l.deliveredAt)}</td>
+        <td>{l.device ?? "—"}</td>
+        <td className={num.num}>{formatEur(l.amountPaid)}</td>
+        <td className={num.num}>{formatEur(l.commissionAmount)}</td>
+        <td className={num.num}>{formatEur(l.toKenova)}</td>
+        {review && (
+          <td>
+            {!asking && (
+              <button
+                type="button"
+                className={styles.link}
+                aria-label={`Quitar ${l.orderCode} de la factura`}
+                onClick={onAsk}
+              >
+                Quitar…
+              </button>
+            )}
+          </td>
+        )}
+      </tr>
+      {asking && (
+        <tr className={styles.asking}>
+          <td colSpan={columns}>{form}</td>
+        </tr>
+      )}
+    </>
   );
 }

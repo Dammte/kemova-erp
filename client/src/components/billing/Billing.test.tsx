@@ -154,40 +154,110 @@ describe("BillingPage", () => {
     render(<BillingPage />);
     await act(async () => {});
     const card = screen.getByRole("region", { name: "Facturación de Medina" });
-    expect(within(card).getByText("En revisión")).toBeTruthy();
-    const rows = within(card).getAllByRole("row");
+    expect(
+      within(card).getByRole("listitem", { current: "step" }).textContent,
+    ).toContain("En revisión");
     fireEvent.click(
-      within(rows[2]).getByRole("button", { name: "Quitar de la factura" }),
+      within(card).getByRole("button", {
+        name: "Quitar MD-0002 de la factura",
+      }),
     );
+    // The button says what is missing until a reason is chosen.
+    const confirm = within(card).getByRole("button", {
+      name: "Quitar MD-0002",
+    });
+    expect(confirm.hasAttribute("disabled")).toBe(true);
+    fireEvent.click(within(card).getByRole("radio", { name: "Otro" }));
     fireEvent.change(
       within(card).getByRole("textbox", {
         name: "Por qué no se factura MD-0002",
       }),
-      {
-        target: { value: "Garantía de otra orden" },
-      },
+      { target: { value: "Garantía de otra orden" } },
     );
     await act(async () => {
-      fireEvent.click(within(card).getByRole("button", { name: "Quitar" }));
+      fireEvent.click(
+        within(card).getByRole("button", { name: "Quitar MD-0002" }),
+      );
     });
+    const removed = within(card).getByRole("region", {
+      name: "Quitadas de esta factura · 1",
+    });
+    expect(removed.textContent).toContain("Motivo: Garantía de otra orden");
     expect(
-      within(card).getByText("No se factura: Garantía de otra orden"),
+      within(removed).getByRole("button", { name: "Volver a incluir" }),
     ).toBeTruthy();
-    expect(within(card).getByText(/1 orden ·/)).toBeTruthy();
+    // Only MD-0001 is invoiced: 99,00 € with VAT, 81,82 € base.
+    const totals = within(card).getByLabelText("Pie de la factura");
+    expect(totals.textContent).toContain("81,82");
+    expect(totals.textContent).toContain("17,18");
+    expect(totals.textContent).toContain("99,00");
 
     await act(async () => {
       fireEvent.click(
-        within(card).getByRole("button", { name: "Listo para Odoo" }),
+        within(card).getByRole("button", { name: "Cerrar revisión" }),
       );
     });
     const post = fetchMock.mock.calls.find(
       (c) => (c[1] as RequestInit | undefined)?.method === "POST",
     );
     expect(String(post?.[0])).toMatch(/\/invoice-reports\/rep1\/ready$/);
-    expect(within(card).getByText("Listo para Odoo")).toBeTruthy();
     expect(
-      within(card).getByRole("textbox", { name: "Número de factura de Odoo" }),
+      within(card).getByRole("listitem", { current: "step" }).textContent,
+    ).toContain("Listo para Odoo");
+    const register = within(card).getByRole("button", {
+      name: "Escribe el nº de Odoo",
+    });
+    expect(register.hasAttribute("disabled")).toBe(true);
+    fireEvent.change(
+      within(card).getByRole("textbox", { name: "Nº de factura en Odoo" }),
+      { target: { value: "FV/2026/00104" } },
+    );
+    expect(
+      within(card).getByRole("button", { name: "Registrar con FV/2026/00104" }),
     ).toBeTruthy();
+  });
+
+  it("shows one store at a time, with its history", async () => {
+    const other: InvoiceReport = {
+      ...REPORT,
+      id: "rep2",
+      store: { id: "s2", name: "Villarcayo" },
+      lines: [],
+      orders: 0,
+      toKenova: "0.00",
+    };
+    fetchMock.mockImplementation(
+      async (url: string) =>
+        new Response(
+          url.endsWith("/history")
+            ? JSON.stringify([
+                {
+                  id: "h1",
+                  store: { id: "s2", name: "Villarcayo" },
+                  month: "2026-10",
+                  status: "registered",
+                  odooRef: "FV/2026/00091",
+                  orders: 4,
+                  toKenova: "200.00",
+                },
+              ])
+            : JSON.stringify([REPORT, other]),
+        ),
+    );
+    render(<BillingPage />);
+    await act(async () => {});
+    expect(
+      screen.getByRole("region", { name: "Facturación de Medina" }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: /Historial/ })).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: /Villarcayo/ }));
+    expect(
+      screen.queryByRole("region", { name: "Facturación de Medina" }),
+    ).toBeNull();
+    expect(
+      screen.getByRole("heading", { name: "Historial · Villarcayo" }),
+    ).toBeTruthy();
+    expect(screen.getByText("FV/2026/00091")).toBeTruthy();
   });
 
   it("offers to start the review of a month nobody has opened", async () => {
@@ -207,7 +277,9 @@ describe("BillingPage", () => {
       within(card).getByRole("button", { name: "Empezar la revisión" }),
     ).toBeTruthy();
     expect(
-      within(card).queryByRole("button", { name: "Quitar de la factura" }),
+      within(card).queryByRole("button", {
+        name: "Quitar MD-0001 de la factura",
+      }),
     ).toBeNull();
   });
 });
