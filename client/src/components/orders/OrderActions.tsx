@@ -1,30 +1,50 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Banknote, Check, Trash2, MoreHorizontal, PackageCheck, PackageOpen, PackagePlus, PhoneIncoming, RotateCcw, Send } from "lucide-react";
+import {
+  Banknote,
+  Check,
+  MoreHorizontal,
+  PackageCheck,
+  PackageOpen,
+  PackagePlus,
+  PhoneIncoming,
+  Printer,
+  RotateCcw,
+  Send,
+  Trash2,
+  Undo2,
+} from "lucide-react";
 import { Button } from "@/components/ui";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
+import { formatEur } from "@/lib/format";
 import { DeliverForm } from "./DeliverForm";
 import { CancelForm } from "./CancelForm";
 import { awayReason, finishBlocked, type OrderDetail, type OrderPayment } from "./orderDetail";
 import { FinishForm } from "./FinishForm";
 import { FAULT_LABEL } from "./orderListModel";
+import { netPaid, panelBar, type PanelAction } from "./orderActionsModel";
 import { PartOrderForm, PartOrderList, usePartOrders } from "./PartOrderSection";
+import { refundable } from "./RefundForm";
 import styles from "./OrderPanel.module.css";
 
+type Step = "idle" | "finish" | "deliver" | "cancel" | "part" | "reject" | "reopen" | "delete";
+
 /**
- * Design R3 3.3: the panel's main action for the order's status, «Cobrar» as
- * the second one while money is owed, and the rest under «⋯». Other moves
- * stay in the list's status menu.
+ * Design R5 B·5.4: the order's action bar. One primary action for its
+ * status, up to two secondary ones and the rest under «Más», with «Eliminar
+ * orden…» last and in red. An action card (Finalizar, Entregar, Pedir pieza…)
+ * takes the bar's place while it is open; never a modal over the panel.
  */
 export function OrderActions({
   order,
   payments,
   onChanged,
   onCharge,
+  onRefund,
   onNotify,
-  notified = true,
   menu,
   onDeleted,
   startDelivery = false,
@@ -34,11 +54,11 @@ export function OrderActions({
   onChanged: () => void;
   /** Opens the charge form; offered while something is owed. */
   onCharge?: () => void;
-  /** Opens the notice form; a finished order not notified yet leads with it. */
+  /** Opens the refund form; offered while a charge can be given back. */
+  onRefund?: () => void;
+  /** Opens the notice form (the client has a phone). */
   onNotify?: () => void;
-  /** Whether the client was told since the order was finished. */
-  notified?: boolean;
-  /** Links that go first under «⋯» (printing, the quote). */
+  /** Printing and quote links, under «Más». */
   menu?: ReactNode;
   /** After the order went to the trash: leave it, it can no longer be read. */
   onDeleted?: () => void;
@@ -46,9 +66,7 @@ export function OrderActions({
   startDelivery?: boolean;
 }) {
   const { user } = useAuth();
-  const [step, setStep] = useState<
-    "idle" | "finish" | "deliver" | "cancel" | "part" | "reject" | "reopen" | "delete"
-  >(startDelivery ? "deliver" : "idle");
+  const [step, setStep] = useState<Step>(startDelivery ? "deliver" : "idle");
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   // Parts are ordered from the partners' stock (decision 5).
@@ -101,258 +119,380 @@ export function OrderActions({
       setSaving(false);
     }
   };
-  const confirmDelete = (
-    <div className={styles.actionRow}>
-      <p className={styles.hint}>
-        La orden {order.code} va a la Papelera: deja de verse en las listas y se puede restaurar desde allí. Si tiene
-        cobros, devuélvelos antes.
-      </p>
-      <Button variant="danger" icon={<Trash2 size={16} aria-hidden />} loading={saving} onClick={() => void remove()}>
-        Eliminar orden
-      </Button>
-      <Button variant="ghost" onClick={() => setStep("idle")}>
-        No eliminar
-      </Button>
-    </div>
-  );
-  const deleteItem = partner && (
-    <button type="button" className={`${styles.menuItem} ${styles.menuDanger}`} onClick={() => setStep("delete")}>
-      Eliminar orden…
-    </button>
-  );
 
-  const resume = (label: string, icon: ReactNode, hint: string) => (
-    <>
-      <p className={styles.hint}>{hint}</p>
-      <Button variant="primary" icon={icon} loading={saving} onClick={() => patch({ status: "en_progreso" })}>
-        {label}
-      </Button>
-    </>
-  );
-
-  let body: ReactNode;
   const { status } = order;
   const away = awayReason(order);
-  if (status === "pendiente_cliente") {
-    body = resume("Cliente respondió", <PhoneIncoming size={16} aria-hidden />, "La orden vuelve a «En progreso».");
-  } else if (status === "pendiente_piezas" && ordered?.length) {
-    const waiting = ordered.some((p) => !p.receivedAt);
-    body = (
-      <>
-        <PartOrderList rows={ordered} onReceived={partsChanged} />
-        {waiting ? (
-          <p className={styles.hint}>Al marcarla recibida se suma al stock.</p>
-        ) : (
-          resume("Volver a En progreso", <PackageCheck size={16} aria-hidden />, "Pieza recibida: la reparación puede seguir.")
-        )}
-      </>
+  const open = status === "en_progreso" || status === "pendiente_cliente" || status === "pendiente_piezas";
+  const closed = status === "entregado" || status === "cancelado";
+  const partsWaiting = Boolean(ordered?.some((p) => !p.receivedAt));
+  const partsIn = status === "pendiente_piezas" && Boolean(ordered?.length) && !partsWaiting;
+  const close = () => setStep("idle");
+
+  // The action cards: each one takes the bar's place while open.
+  let card: ReactNode = null;
+  if (step === "finish" && open) {
+    card = (
+      <FinishForm
+        framed
+        code={order.code}
+        summary={[
+          `${order.client.firstName} ${order.client.lastName ?? ""}`.trim(),
+          [order.device?.brand, order.device?.model].filter(Boolean).join(" "),
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+        money={{ total: Number(order.totalPrice ?? 0), paid: Number(order.amountPaid ?? 0) }}
+        reported={order.reportedFaults.map((f) => FAULT_LABEL[f] ?? f).join(", ") || null}
+        initialWork={order.workDone ?? ""}
+        saving={saving}
+        withParts={partner}
+        onCancel={close}
+        onSubmit={(payload) => patch(payload)}
+        onSubmitAndDeliver={
+          away
+            ? undefined
+            : async (payload) => {
+                if (await patch(payload)) setStep("deliver");
+              }
+        }
+      />
     );
-  } else if (status === "pendiente_piezas") {
-    body = resume("Pieza recibida", <PackageCheck size={16} aria-hidden />, "La orden vuelve a «En progreso».");
-  } else if (status === "en_progreso") {
-    // A partner store's device away at the workshop is finished there.
-    const blocked = finishBlocked(order.location, user?.role);
-    body = blocked ? (
-      <Button variant="primary" icon={<Check size={16} aria-hidden />} disabledReason={blocked}>
-        Finalizar…
-      </Button>
-    ) :
-      step === "finish" ? (
-        <FinishForm
-          framed
-          code={order.code}
-          summary={[`${order.client.firstName} ${order.client.lastName ?? ""}`.trim(), [order.device?.brand, order.device?.model].filter(Boolean).join(" ")]
-            .filter(Boolean)
-            .join(" · ")}
-          money={{ total: Number(order.totalPrice ?? 0), paid: Number(order.amountPaid ?? 0) }}
-          reported={order.reportedFaults.map((f) => FAULT_LABEL[f] ?? f).join(", ") || null}
-          initialWork={order.workDone ?? ""}
-          saving={saving}
-          withParts={user?.role === "SUPER_ADMIN"}
-          onCancel={() => setStep("idle")}
-          onSubmit={(payload) => patch(payload)}
-          onSubmitAndDeliver={
-            away
-              ? undefined
-              : async (payload) => {
-                  if (await patch(payload)) setStep("deliver");
-                }
-          }
-        />
-      ) : (
-        <Button variant="primary" icon={<Check size={16} aria-hidden />} onClick={() => setStep("finish")}>
-          Finalizar…
-        </Button>
-      );
-  } else if (status === "finalizado") {
-    // A partner store's device must be back at the store before telling the client or handing it over.
-    body = away ? (
-      <Button variant="primary" icon={<PackageOpen size={16} aria-hidden />} disabledReason={away}>
-        Entregar…
-      </Button>
-    ) :
-      step === "deliver" ? (
-        <DeliverForm order={order} onCancel={() => setStep("idle")} onDone={onChanged} />
-      ) : !notified && onNotify ? (
-        <>
-          <Button variant="primary" icon={<Send size={16} aria-hidden />} onClick={onNotify}>
-            Avisar al cliente
-          </Button>
-          <Button icon={<PackageOpen size={16} aria-hidden />} onClick={() => setStep("deliver")}>
-            Entregar…
-          </Button>
-        </>
-      ) : (
-        <Button variant="primary" icon={<PackageOpen size={16} aria-hidden />} onClick={() => setStep("deliver")}>
-          Entregar…
-        </Button>
-      );
-  } else {
-    // Delivered or cancelled: read only; printing is what is left to do.
-    return (
-      <section className={styles.next} aria-label="Acciones de la orden">
-        <p className={styles.readOnly}>
-          {status === "entregado" ? "Entregada" : "Cancelada"} · solo lectura
-        </p>
-        {step === "delete" ? (
-          confirmDelete
-        ) : step === "reopen" ? (
-          // Daniel, 2026-12-01: the stores reopen their own closed orders too.
-          <div className={styles.actionRow}>
-            <p className={styles.hint}>
-              {status === "entregado"
-                ? "Vuelve a «En progreso»: se borran las fechas de finalizada y entregada y su comisión."
-                : "Vuelve a «En progreso» y se borra el motivo de cancelación."}
-            </p>
-            <Button
-              variant="primary"
-              icon={<RotateCcw size={16} aria-hidden />}
-              loading={saving}
-              onClick={async () => {
-                if (await patch({ status: "en_progreso" })) setStep("idle");
-              }}
-            >
-              Reabrir orden
-            </Button>
-            <Button variant="ghost" onClick={() => setStep("idle")}>
-              No reabrir
-            </Button>
-          </div>
-        ) : (
-          <div className={styles.actionRow}>
-            {onCharge && Number(order.balance) > 0 && status !== "cancelado" && (
-              <Button variant="primary" icon={<Banknote size={16} aria-hidden />} onClick={onCharge}>
-                Cobrar
-              </Button>
-            )}
-            <MoreMenu>
-              {menu}
-              <button type="button" className={styles.menuItem} onClick={() => setStep("reopen")}>
-                Reabrir orden…
-              </button>
-              {deleteItem}
-            </MoreMenu>
-          </div>
-        )}
-        {problem && (
-          <p className={styles.error} role="alert">
-            {problem}
-          </p>
-        )}
-      </section>
-    );
-  }
-  const canOrderPart = partner && (status === "en_progreso" || status === "pendiente_piezas");
-  if (step === "delete") {
-    body = confirmDelete;
-  } else if (step === "deliver" && status !== "finalizado") {
+  } else if (step === "deliver" && !closed) {
     // Daniel, 2026-12-06 «entrega rápida»: an open order is delivered (and
     // finished) in one step, once its device is back at its store.
-    body = away ? (
+    card = away ? (
       <p className={styles.hint}>{away}</p>
     ) : (
-      <DeliverForm order={order} onCancel={() => setStep("idle")} onDone={onChanged} />
+      <DeliverForm order={order} onCancel={close} onDone={onChanged} />
     );
   } else if (step === "cancel") {
-    body = <CancelForm order={order} payments={payments} onCancel={() => setStep("idle")} onDone={onChanged} />;
+    card = <CancelForm order={order} payments={payments} onCancel={close} onDone={onChanged} />;
   } else if (step === "reject") {
-    body = (
+    card = (
       <ReasonForm
         label="Por qué no procede la garantía"
         placeholder="Golpe en la pantalla nueva"
         submit="Marcar «no procede»"
         saving={saving}
-        onCancel={() => setStep("idle")}
+        onCancel={close}
         onSubmit={async (reason) => {
-          if (await patch({ warrantyRejectedReason: reason })) setStep("idle");
+          if (await patch({ warrantyRejectedReason: reason })) close();
         }}
       />
     );
   } else if (step === "part") {
-    body = (
+    card = (
       <PartOrderForm
         orderId={order.id}
         device={order.device}
         movesStatus={status !== "pendiente_piezas"}
-        onCancel={() => setStep("idle")}
+        onCancel={close}
         onDone={() => {
-          setStep("idle");
+          close();
           partsChanged();
         }}
       />
     );
-  } else if (step === "idle") {
-    // A delivered order is not cancelled: its money goes back with a refund.
-    const owed = Number(order.balance) > 0;
-    const row = (
+  } else if (step === "reopen") {
+    // Daniel, 2026-12-01: the stores reopen their own closed orders too.
+    card = (
       <div className={styles.actionRow}>
-        {body}
-        {/* Daniel, 2026-12-01: used on many orders, so a button rather than inside «⋯». */}
-        {canOrderPart && (
-          <Button icon={<PackagePlus size={16} aria-hidden />} onClick={() => setStep("part")}>
-            {ordered?.length ? "Pedir otra pieza…" : "Pedir pieza…"}
+        <p className={styles.hint}>
+          {status === "entregado"
+            ? "Vuelve a «En progreso»: se borran las fechas de finalizada y entregada y su comisión."
+            : status === "cancelado"
+              ? "Vuelve a «En progreso» y se borra el motivo de cancelación."
+              : "Vuelve a «En progreso» para seguir con la reparación."}
+        </p>
+        <Button
+          variant="primary"
+          icon={<RotateCcw size={16} aria-hidden />}
+          loading={saving}
+          onClick={async () => {
+            if (await patch({ status: "en_progreso" })) close();
+          }}
+        >
+          Reabrir orden
+        </Button>
+        <Button variant="ghost" onClick={close}>
+          Volver
+        </Button>
+      </div>
+    );
+  } else if (step === "delete") {
+    // Design R5 B «Eliminar en línea»: says why it cannot go yet, with the way out.
+    const kept = netPaid(payments);
+    card =
+      kept > 0 ? (
+        <div className={styles.actionRow} role="group" aria-label={`Eliminar ${order.code}`}>
+          <p className={styles.hint}>
+            <strong>No se puede eliminar ahora.</strong> Tiene {formatEur(kept)} cobrados: devuélvelos antes de
+            eliminarla, o cancélala.
+          </p>
+          {onRefund && refundable(payments).length > 0 && (
+            <Button
+              icon={<Undo2 size={16} aria-hidden />}
+              onClick={() => {
+                close();
+                onRefund();
+              }}
+            >
+              Devolver cobro…
+            </Button>
+          )}
+          <Button variant="ghost" onClick={close}>
+            Volver
           </Button>
-        )}
-        {status !== "finalizado" && (
+        </div>
+      ) : (
+        <div className={styles.actionRow} role="group" aria-label={`Eliminar ${order.code}`}>
+          <p className={styles.hint}>
+            La orden {order.code} irá a la Papelera: deja de verse en las listas y se puede restaurar desde allí.
+          </p>
           <Button
+            variant="danger"
+            icon={<Trash2 size={16} aria-hidden />}
+            loading={saving}
+            onClick={() => void remove()}
+          >
+            Eliminar orden
+          </Button>
+          <Button variant="ghost" onClick={close}>
+            Volver
+          </Button>
+        </div>
+      );
+  }
+
+  const available = (a: PanelAction): boolean => {
+    switch (a) {
+      case "finish":
+        return open;
+      case "deliver":
+        return !closed;
+      case "charge":
+        return Boolean(onCharge) && Number(order.balance) > 0 && status !== "cancelado";
+      case "notify":
+        // A store's finished device must be back before the client is told to come.
+        return Boolean(onNotify) && status !== "cancelado" && !(status === "finalizado" && away);
+      case "part":
+        return partner && (status === "en_progreso" || status === "pendiente_piezas");
+      case "resume":
+        return status === "pendiente_cliente" || (status === "pendiente_piezas" && !partsWaiting);
+      case "refund":
+        return Boolean(onRefund) && refundable(payments).length > 0;
+      case "reopen":
+        return status === "finalizado" || closed;
+      case "warranty":
+        return Boolean(order.warrantyOfId) && !closed;
+      case "cancel":
+        return !closed;
+      case "print":
+        return status === "entregado";
+      case "links":
+        return Boolean(menu);
+      case "delete":
+        return partner;
+    }
+  };
+  const bar = panelBar(status, available, { partsIn });
+
+  const finishReason = finishBlocked(order.location, user?.role);
+  const resumeLabel =
+    status === "pendiente_cliente" ? "Cliente respondió" : partsIn ? "Volver a En progreso" : "Pieza recibida";
+  const button = (a: PanelAction, primary: boolean): ReactNode => {
+    const variant = primary ? "primary" : "secondary";
+    switch (a) {
+      case "finish":
+        return (
+          <Button
+            key={a}
+            variant={variant}
+            icon={<Check size={16} aria-hidden />}
+            disabledReason={finishReason ?? undefined}
+            onClick={() => setStep("finish")}
+          >
+            Finalizar…
+          </Button>
+        );
+      case "deliver":
+        return (
+          <Button
+            key={a}
+            variant={variant}
             icon={<PackageOpen size={16} aria-hidden />}
             disabledReason={away ?? undefined}
             onClick={() => setStep("deliver")}
           >
             Entregar…
           </Button>
-        )}
-        {onCharge && owed && (
-          <Button icon={<Banknote size={16} aria-hidden />} onClick={onCharge}>
+        );
+      case "charge":
+        return (
+          <Button key={a} variant={variant} icon={<Banknote size={16} aria-hidden />} onClick={onCharge}>
             Cobrar
           </Button>
-        )}
-        <MoreMenu>
-          {menu}
-          {/* Design R2 «Garantía no procede»: the claim is not covered, the work is charged as usual. */}
-          {order.warrantyOfId &&
-            (order.warrantyRejectedReason ? (
-              <button type="button" className={styles.menuItem} onClick={() => void patch({ warrantyRejectedReason: null })}>
-                La garantía sí procede
-              </button>
-            ) : (
-              <button type="button" className={styles.menuItem} onClick={() => setStep("reject")}>
-                Garantía no procede…
-              </button>
-            ))}
-          <button type="button" className={`${styles.menuItem} ${styles.menuDanger}`} onClick={() => setStep("cancel")}>
+        );
+      case "notify":
+        return (
+          <Button key={a} variant={variant} icon={<Send size={16} aria-hidden />} onClick={onNotify}>
+            Avisar al cliente
+          </Button>
+        );
+      case "part":
+        return (
+          <Button
+            key={a}
+            variant={variant}
+            icon={<PackagePlus size={16} aria-hidden />}
+            onClick={() => setStep("part")}
+          >
+            {ordered?.length ? "Pedir otra pieza…" : "Pedir pieza…"}
+          </Button>
+        );
+      case "resume":
+        return (
+          <Button
+            key={a}
+            variant={variant}
+            icon={
+              status === "pendiente_cliente" ? (
+                <PhoneIncoming size={16} aria-hidden />
+              ) : (
+                <PackageCheck size={16} aria-hidden />
+              )
+            }
+            loading={saving}
+            onClick={() => void patch({ status: "en_progreso" })}
+          >
+            {resumeLabel}
+          </Button>
+        );
+      case "refund":
+        return (
+          <Button key={a} variant={variant} icon={<Undo2 size={16} aria-hidden />} onClick={onRefund}>
+            Devolver cobro…
+          </Button>
+        );
+      case "reopen":
+        return (
+          <Button
+            key={a}
+            variant={variant}
+            icon={<RotateCcw size={16} aria-hidden />}
+            onClick={() => setStep("reopen")}
+          >
+            Reabrir orden…
+          </Button>
+        );
+      case "print":
+        return (
+          <Link
+            key={a}
+            href={`/ordenes/${order.id}/resguardo`}
+            className={primary ? styles.primaryLink : styles.secondaryLink}
+          >
+            <Printer size={16} aria-hidden />
+            Imprimir resguardo
+          </Link>
+        );
+      default:
+        return null;
+    }
+  };
+
+  const menuItem = (a: PanelAction): ReactNode => {
+    switch (a) {
+      case "links":
+        return (
+          <span key={a} className={styles.menuGroup}>
+            {menu}
+          </span>
+        );
+      case "warranty":
+        // Design R2 «Garantía no procede»: the claim is not covered, the work is charged as usual.
+        return order.warrantyRejectedReason ? (
+          <button
+            key={a}
+            type="button"
+            className={styles.menuItem}
+            onClick={() => void patch({ warrantyRejectedReason: null })}
+          >
+            La garantía sí procede
+          </button>
+        ) : (
+          <button key={a} type="button" className={styles.menuItem} onClick={() => setStep("reject")}>
+            Garantía no procede…
+          </button>
+        );
+      case "cancel":
+        return (
+          <button key={a} type="button" className={styles.menuItem} onClick={() => setStep("cancel")}>
             Cancelar orden…
           </button>
-          {deleteItem}
-        </MoreMenu>
-      </div>
-    );
-    body = row;
-  }
+        );
+      case "delete":
+        return (
+          <button
+            key={a}
+            type="button"
+            className={`${styles.menuItem} ${styles.menuDanger}`}
+            onClick={() => setStep("delete")}
+          >
+            Eliminar orden…
+          </button>
+        );
+      default: {
+        const label = MENU_LABEL[a];
+        const run: Record<string, () => void> = {
+          finish: () => setStep("finish"),
+          deliver: () => setStep("deliver"),
+          charge: () => onCharge?.(),
+          notify: () => onNotify?.(),
+          part: () => setStep("part"),
+          resume: () => void patch({ status: "en_progreso" }),
+          refund: () => onRefund?.(),
+          reopen: () => setStep("reopen"),
+        };
+        const blocked = (a === "finish" && finishReason) || (a === "deliver" && away) || null;
+        return (
+          <button
+            key={a}
+            type="button"
+            className={styles.menuItem}
+            aria-disabled={blocked ? true : undefined}
+            title={blocked ?? undefined}
+            onClick={() => {
+              if (!blocked) run[a]?.();
+            }}
+          >
+            {a === "part" && ordered?.length ? "Pedir otra pieza…" : a === "resume" ? resumeLabel : label}
+          </button>
+        );
+      }
+    }
+  };
 
   return (
-    <section className={styles.next} aria-label="Siguiente paso">
-      {body}
+    <section className={styles.next} aria-label="Acciones de la orden">
+      {closed && step === "idle" && (
+        <p className={styles.readOnly}>{status === "entregado" ? "Entregada" : "Cancelada"} · solo lectura</p>
+      )}
+      {status === "pendiente_piezas" && ordered && ordered.length > 0 && step === "idle" && (
+        <>
+          <PartOrderList rows={ordered} onReceived={partsChanged} />
+          <p className={styles.hint}>
+            {partsWaiting ? "Al marcarla recibida se suma al stock." : "Pieza recibida: la reparación puede seguir."}
+          </p>
+        </>
+      )}
+      {card ?? (
+        <div className={styles.actionRow}>
+          {bar.primary && button(bar.primary, true)}
+          {bar.secondary.map((a) => button(a, false))}
+          {bar.more.length > 0 && <MoreMenu>{bar.more.map(menuItem)}</MoreMenu>}
+        </div>
+      )}
       {problem && (
         <p className={styles.error} role="alert">
           {problem}
@@ -361,6 +501,16 @@ export function OrderActions({
     </section>
   );
 }
+
+const MENU_LABEL: Partial<Record<PanelAction, string>> = {
+  finish: "Finalizar…",
+  deliver: "Entregar…",
+  charge: "Cobrar",
+  notify: "Avisar al cliente",
+  part: "Pedir pieza…",
+  refund: "Devolver cobro…",
+  reopen: "Reabrir orden…",
+};
 
 /** A short form that only asks for a required reason. */
 function ReasonForm({
@@ -456,7 +606,9 @@ function MoreMenu({ children }: { children: ReactNode }) {
         aria-controls={id}
         icon={<MoreHorizontal size={16} aria-hidden />}
         onClick={() => setOpen((o) => !o)}
-      />
+      >
+        Más
+      </Button>
       <div id={id} className={styles.menu} hidden={!open} onClick={() => setOpen(false)}>
         {children}
       </div>

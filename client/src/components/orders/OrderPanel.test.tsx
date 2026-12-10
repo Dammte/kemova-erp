@@ -130,6 +130,17 @@ async function open(order?: Partial<OrderDetail>) {
 
 const tab = (name: string | RegExp) => fireEvent.click(screen.getByRole("tab", { name }));
 const more = () => fireEvent.click(screen.getByRole("button", { name: "Más acciones" }));
+/** The buttons and links on the action bar, in order, without what «Más» holds. */
+const bar = () =>
+  Array.from(
+    screen
+      .getByRole("region", { name: "Acciones de la orden" })
+      .querySelectorAll(":scope > div > button, :scope > div > a, :scope > div > span > button, :scope > div > div > button[aria-label='Más acciones']"),
+  ).map((b) => b.textContent);
+const charge = () => {
+  more();
+  fireEvent.click(screen.getByRole("button", { name: "Cobrar" }));
+};
 const NOTES_TAB = /^Notas y avisos/;
 
 const patches = () =>
@@ -141,8 +152,9 @@ describe("OrderPanel", () => {
   it("leads with the main action, then client, device, money, the fault and the tabs", async () => {
     await open();
     screen.getByRole("dialog", { name: "Orden MP-0142" });
-    screen.getByRole("button", { name: "Finalizar…" });
-    screen.getByRole("button", { name: "Cobrar" });
+    // Design R5 B·5.4: one primary, two secondary, the rest under «Más».
+    expect(bar()).toEqual(["Finalizar…", "Avisar al cliente", "Entregar…", "Más"]);
+    expect(screen.getByRole("button", { name: "Finalizar…" }).className).toMatch(/primary/);
     const titles = screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
     expect(titles).toEqual(["Cliente", "Equipo", "Dinero", "Avería declarada"]);
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([
@@ -215,7 +227,7 @@ describe("OrderPanel", () => {
 
   it("«Cobrar» opens the charge form in Pagos", async () => {
     await open();
-    fireEvent.click(screen.getByRole("button", { name: "Cobrar" }));
+    charge();
     expect(screen.getByRole("tab", { name: "Pagos 2" }).getAttribute("aria-selected")).toBe("true");
     screen.getByLabelText("Importe");
   });
@@ -234,10 +246,12 @@ describe("OrderPanel", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it("a finished order not yet notified leads with «Avisar al cliente», then «Entregar»", async () => {
+  it("a finished order leads with «Entregar…», then «Avisar al cliente» and «Cobrar»", async () => {
     await open({ status: "finalizado", finishedAt: "2026-10-30T10:00:00Z" });
-    screen.getByRole("button", { name: "Avisar al cliente" });
-    screen.getByRole("button", { name: "Entregar…" });
+    expect(bar()).toEqual(["Entregar…", "Avisar al cliente", "Cobrar", "Más"]);
+    more();
+    screen.getByRole("button", { name: "Reabrir orden…" });
+    screen.getByRole("button", { name: "Cancelar orden…" });
   });
 
   it("shows where a store's device is and waits for it to be back before handing it over", async () => {
@@ -270,8 +284,12 @@ describe("OrderPanel", () => {
     await open({ status: "entregado", balance: "0.00" });
     screen.getByText("Entregada · solo lectura");
     expect(screen.queryByRole("button", { name: "Cobrar" })).toBeNull();
+    // Printing the receipt is what is left: the main action.
+    expect(bar()[0]).toBe("Imprimir resguardo");
+    expect(screen.getByRole("link", { name: "Imprimir resguardo" }).getAttribute("href")).toBe("/ordenes/o1/resguardo");
+    screen.getByRole("button", { name: "Devolver cobro…" });
     more();
-    screen.getByRole("link", { name: "Imprimir resguardo" });
+    screen.getByRole("link", { name: "Imprimir etiqueta" });
     expect(screen.queryByRole("button", { name: "Cancelar orden…" })).toBeNull();
   });
 
@@ -439,6 +457,8 @@ describe("OrderPanel next step", () => {
     ["pendiente_cliente", "Cliente respondió"],
   ] as const)("takes a %s order back to work", async (status, label) => {
     await open({ status });
+    // Waiting on the client, «Avisar», «Finalizar…» and «Cobrar» come first.
+    if (status === "pendiente_cliente") more();
     fireEvent.click(screen.getByRole("button", { name: label }));
     await act(async () => {});
     expect(patches()).toEqual([["/api/service-orders/o1", { status: "en_progreso" }]]);
@@ -585,7 +605,7 @@ describe("OrderPanel charge", () => {
 
   it("charges what is pending with the chosen method", async () => {
     await open();
-    fireEvent.click(screen.getByRole("button", { name: "Cobrar" }));
+    charge();
     expect((screen.getByLabelText("Importe") as HTMLInputElement).value).toBe("90,00");
     expect(screen.getByRole("button", { name: /^Cobrar 90,00\s€$/ }).hasAttribute("disabled")).toBe(true);
     screen.getByText("Elige la forma de pago.");
@@ -600,7 +620,7 @@ describe("OrderPanel charge", () => {
 
   it("offers half the pending amount and works out the change in cash", async () => {
     await open();
-    fireEvent.click(screen.getByRole("button", { name: "Cobrar" }));
+    charge();
     fireEvent.click(screen.getByRole("button", { name: /^50 % · 45,00\s€$/ }));
     expect((screen.getByLabelText("Importe") as HTMLInputElement).value).toBe("45,00");
     fireEvent.click(screen.getByLabelText("Efectivo"));
@@ -610,7 +630,7 @@ describe("OrderPanel charge", () => {
 
   it("retries a lost charge with the same id, so it is never recorded twice", async () => {
     await open();
-    fireEvent.click(screen.getByRole("button", { name: "Cobrar" }));
+    charge();
     fireEvent.click(screen.getByLabelText("Efectivo"));
     fetchMock.mockImplementationOnce(async () => {
       throw new TypeError("Failed to fetch");
@@ -627,7 +647,7 @@ describe("OrderPanel charge", () => {
 
   it("closes the form with Esc and leaves the panel open", async () => {
     await open();
-    fireEvent.click(screen.getByRole("button", { name: "Cobrar" }));
+    charge();
     fireEvent.keyDown(screen.getByLabelText("Importe"), { key: "Escape" });
     expect(screen.queryByLabelText("Importe")).toBeNull();
     expect(onClose).not.toHaveBeenCalled();
@@ -738,11 +758,35 @@ describe("OrderPanel part orders", () => {
     await act(async () => {});
     more();
     fireEvent.click(screen.getByRole("button", { name: "Eliminar orden…" }));
-    expect(screen.getByText(/va a la Papelera/)).toBeTruthy();
+    // With money kept it says why not, and the way out, before asking the server.
+    const blocked = screen.getByRole("group", { name: "Eliminar MP-0142" });
+    within(blocked).getByText("No se puede eliminar ahora.");
+    expect(blocked.textContent).toMatch(/Tiene 59,00\s€ cobrados/);
+    expect(within(blocked).queryByRole("button", { name: "Eliminar orden" })).toBeNull();
+    fireEvent.click(within(blocked).getByRole("button", { name: "Devolver cobro…" }));
+    expect(screen.getByRole("tab", { name: "Pagos 2" }).getAttribute("aria-selected")).toBe("true");
+    cleanup();
+
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/payments")) return new Response("[]");
+      if (init?.method === "DELETE") {
+        return refuse
+          ? new Response(JSON.stringify({ message: "Está en la factura de 2026-11 de su tienda: reabre esa factura antes de eliminarla" }), {
+              status: 400,
+            })
+          : new Response(null, { status: 204 });
+      }
+      return base(url);
+    });
+    render(<OrderPanel id="o1" code="MP-0142" fullHref="/serviceOrders/o1" onClose={onClose} onChanged={onChanged} />);
+    await act(async () => {});
+    more();
+    fireEvent.click(screen.getByRole("button", { name: "Eliminar orden…" }));
+    expect(screen.getByText(/irá a la Papelera/)).toBeTruthy();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Eliminar orden" }));
     });
-    expect(screen.getByRole("alert").textContent).toMatch(/30,00 € cobrados/);
+    expect(screen.getByRole("alert").textContent).toMatch(/factura de 2026-11/);
     expect(onClose).not.toHaveBeenCalled();
 
     refuse = false;

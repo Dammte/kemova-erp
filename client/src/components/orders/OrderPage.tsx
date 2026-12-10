@@ -27,7 +27,6 @@ import {
   WorkBlock,
   EntryDate,
   historyEntries,
-  notifiedSinceFinished,
   useOrder,
   type HistoryKind,
   type LoadedOrder,
@@ -176,6 +175,14 @@ function Loaded({ order, payments, notes, notices, onChanged }: LoadedOrder & { 
                     show("orden-dinero");
                   }
             }
+            onRefund={
+              foreign
+                ? undefined
+                : () => {
+                    setMoney("refund");
+                    show("orden-dinero");
+                  }
+            }
             onNotify={
               order.client.phoneNumber
                 ? () => {
@@ -184,7 +191,6 @@ function Loaded({ order, payments, notes, notices, onChanged }: LoadedOrder & { 
                   }
                 : undefined
             }
-            notified={notifiedSinceFinished(order, notices)}
             menu={<MenuLinks order={order} />}
           />
         )}
