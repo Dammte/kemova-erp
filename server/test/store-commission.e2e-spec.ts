@@ -180,6 +180,70 @@ describe('Commission of each partner store', () => {
     });
   });
 
+  it('takes a lower commission on orders under a price (Daniel, 2026-12-10)', async () => {
+    expect((await patchStore(vcId, { commissionLowBelow: 40 })).status).toBe(
+      400,
+    );
+    const set = await patchStore(vcId, {
+      commissionLowBelow: 40,
+      commissionLowType: 'percent',
+      commissionLowValue: 25,
+    });
+    expect(set.status).toBe(200);
+    expect(set.body).toMatchObject({
+      commissionType: 'fixed',
+      commissionValue: '12.00',
+      commissionLowBelow: '40.00',
+      commissionLowType: 'percent',
+      commissionLowValue: '25.00',
+    });
+
+    const cheap = await delivered(30);
+    expect(await order(cheap)).toMatchObject({
+      commissionType: 'percent',
+      commissionValue: '25.00',
+      commissionAmount: '7.50',
+    });
+    const dear = await delivered(40);
+    expect(await order(dear)).toMatchObject({
+      commissionType: 'fixed',
+      commissionAmount: '12.00',
+    });
+    // The order screen shows the store's rule for that price.
+    const view = (await get(sa, `/api/service-orders/${cheap}/commission`))
+      .body as { store: unknown };
+    expect(view.store).toEqual({ type: 'percent', value: '25.00' });
+
+    const off = await patchStore(vcId, {
+      commissionLowBelow: null,
+      commissionLowType: null,
+      commissionLowValue: null,
+    });
+    expect(off.body).toMatchObject({ commissionLowBelow: null });
+    const after = await delivered(30);
+    expect((await order(after)).commissionAmount).toBe('12.00');
+    // Out of this month, so the monthly totals below stay as they are.
+    await t.db.query(
+      `UPDATE service_orders SET "finishedAt" = now() - interval '1 year' WHERE id = ANY($1)`,
+      [[cheap, dear, after]],
+    );
+  });
+
+  it('a lower commission needs a normal one, and the workshop takes none', async () => {
+    const main = await patchStore(mainId, {
+      commissionLowBelow: 40,
+      commissionLowType: 'fixed',
+      commissionLowValue: 5,
+    });
+    expect(main.status).toBe(400);
+    const pct = await patchStore(vcId, {
+      commissionLowBelow: 40,
+      commissionLowType: 'percent',
+      commissionLowValue: 120,
+    });
+    expect(pct.status).toBe(400);
+  });
+
   it('workshop orders never carry a commission', async () => {
     const mainClient = (
       await send('post', sa, '/api/clients', { firstName: 'Ana' })
@@ -198,14 +262,29 @@ describe('Commission of each partner store', () => {
   });
 
   it('removing the commission is recorded and a store sees only its own history', async () => {
+    await patchStore(vcId, {
+      commissionLowBelow: 40,
+      commissionLowType: 'fixed',
+      commissionLowValue: 5,
+    });
     const off = await patchStore(vcId, {
       commissionType: null,
       commissionValue: null,
     });
+    // Without a normal commission there is nothing to lower.
     expect(off.body).toMatchObject({
       commissionType: null,
       commissionValue: null,
+      commissionLowBelow: null,
+      commissionLowType: null,
+      commissionLowValue: null,
     });
+    const alone = await patchStore(vcId, {
+      commissionLowBelow: 40,
+      commissionLowType: 'fixed',
+      commissionLowValue: 5,
+    });
+    expect(alone.status).toBe(400);
     const own = await get(vc, `/api/stores/${vcId}/commission-history`);
     expect(own.status).toBe(200);
     expect(own.body.map((r: { type: string | null }) => r.type)).toEqual([

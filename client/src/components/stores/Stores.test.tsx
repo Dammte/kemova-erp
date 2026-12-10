@@ -5,6 +5,7 @@ import {
   commissionExample,
   commissionLabel,
   emptyStore,
+  lowCommissionLabel,
   storeBody,
   storeDraftFrom,
   validateStore,
@@ -138,6 +139,42 @@ describe("store logic", () => {
   });
 });
 
+describe("low commission on cheap repairs", () => {
+  it("labels it, sends the three fields together and drops it with the commission", () => {
+    expect(lowCommissionLabel({ commissionLowBelow: "40.00", commissionLowType: "percent", commissionLowValue: "25.00" })?.replace(/\s/g, " ")).toBe(
+      "por debajo de 40,00 €: 25 %",
+    );
+    expect(lowCommissionLabel({ commissionLowBelow: null, commissionLowType: null, commissionLowValue: null })).toBeNull();
+    const d = storeDraftFrom(STORES[1]);
+    const low = { ...d, commissionLowBelow: 40, commissionLowType: "fixed" as const, commissionLowValue: 5 };
+    expect(storeBody(low, d)).toEqual({ commissionLowBelow: 40, commissionLowType: "fixed", commissionLowValue: 5 });
+    expect(storeBody({ ...low, commissionLowValue: 6 }, low)).toEqual({
+      commissionLowBelow: 40,
+      commissionLowType: "fixed",
+      commissionLowValue: 6,
+    });
+    expect(storeBody({ ...low, commissionType: null }, low)).toEqual({
+      commissionType: null,
+      commissionValue: null,
+      commissionLowBelow: null,
+      commissionLowType: null,
+      commissionLowValue: null,
+    });
+  });
+
+  it("asks for the price and the value, and keeps percents under 100", () => {
+    const ok = { ...storeDraftFrom(STORES[1]), commissionLowType: "percent" as const };
+    expect(validateStore(ok, false)).toEqual({
+      commissionLowBelow: "Escribe el precio por debajo del cual se aplica.",
+      commissionLowValue: "Escribe la comisión reducida.",
+    });
+    expect(validateStore({ ...ok, commissionLowBelow: 40, commissionLowValue: 120 }, false)).toEqual({
+      commissionLowValue: "El porcentaje no puede pasar de 100.",
+    });
+    expect(validateStore({ ...ok, commissionLowBelow: 40, commissionLowValue: 25 }, false)).toEqual({});
+  });
+});
+
 describe("StoresPage", () => {
   it("lists the stores with orders, commission and who works there", async () => {
     render(<StoresPage />);
@@ -168,6 +205,23 @@ describe("StoresPage", () => {
       fireEvent.click(within(card).getByRole("button", { name: "Guardar cambios" }));
     });
     expect(sent("PATCH")).toEqual(["/api/stores/s2", { commissionType: "percent", commissionValue: 12.5 }]);
+  });
+
+  it("sets a lower commission for cheap repairs", async () => {
+    params = new URLSearchParams("tienda=s2");
+    render(<StoresPage />);
+    await act(async () => {});
+    const card = screen.getByRole("complementary", { name: "Tienda Villarcayo" });
+    fireEvent.click(within(card).getByRole("checkbox", { name: "Otra comisión para reparaciones baratas" }));
+    fireEvent.change(within(card).getByLabelText(/^Si la orden cuesta menos de/), { target: { value: "40" } });
+    fireEvent.change(within(card).getByRole("textbox", { name: /^Porcentaje reducido/ }), { target: { value: "10" } });
+    await act(async () => {
+      fireEvent.click(within(card).getByRole("button", { name: "Guardar cambios" }));
+    });
+    expect(sent("PATCH")).toEqual([
+      "/api/stores/s2",
+      { commissionLowBelow: 40, commissionLowType: "percent", commissionLowValue: 10 },
+    ]);
   });
 
   it("changes the prefix of a store with orders: old codes stay, numbering carries on", async () => {

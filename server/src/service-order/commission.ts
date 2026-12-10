@@ -37,14 +37,26 @@ export function commissionCents(
     : Math.max(0, Math.min(toCents(rule.value), price));
 }
 
-/** The order's own commission if it has one, else the store's; null if none. */
+/** A store's commission settings, as the rule needs them. */
+export interface StoreCommission {
+  isMain: boolean;
+  commissionType: CommissionType | null;
+  commissionValue: string | null;
+  /** Below this price the low rule applies (Daniel, 2026-12-10). */
+  commissionLowBelow?: string | null;
+  commissionLowType?: CommissionType | null;
+  commissionLowValue?: string | null;
+}
+
+/**
+ * The order's own commission if it has one, else the store's: its low rule
+ * when the order's price is under the threshold, its normal one otherwise.
+ * Null if none.
+ */
 export function commissionRule(
-  store: {
-    isMain: boolean;
-    commissionType: CommissionType | null;
-    commissionValue: string | null;
-  },
+  store: StoreCommission,
   order: {
+    totalPrice?: number | string | null;
     commissionOverrideType?: CommissionType | null;
     commissionOverrideValue?: string | null;
   },
@@ -57,6 +69,14 @@ export function commissionRule(
     };
   }
   if (!store.commissionType || store.commissionValue === null) return null;
+  if (
+    store.commissionLowBelow != null &&
+    store.commissionLowType &&
+    store.commissionLowValue != null &&
+    toCents(order.totalPrice) < toCents(store.commissionLowBelow)
+  ) {
+    return { type: store.commissionLowType, value: store.commissionLowValue };
+  }
   return { type: store.commissionType, value: store.commissionValue };
 }
 
@@ -65,11 +85,7 @@ export function commissionRule(
  * order. The workshop, or a store without a commission, gets none.
  */
 export function commissionFor(
-  store: {
-    isMain: boolean;
-    commissionType: CommissionType | null;
-    commissionValue: string | null;
-  },
+  store: StoreCommission,
   order: {
     totalPrice?: number | string | null;
     warrantyOfId?: string | null;

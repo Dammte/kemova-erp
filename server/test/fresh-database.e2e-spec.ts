@@ -99,6 +99,7 @@ describe('Migrations on an empty database', () => {
       'AllowNegativeStock1767900000000',
       'CommissionAtFinish1768000000000',
       'StickyNoteReview1768100000000',
+      'StoreCommissionTier1768200000000',
     ]);
   });
 

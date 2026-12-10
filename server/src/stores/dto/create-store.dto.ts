@@ -119,6 +119,26 @@ export class CreateStoreDto {
   @IsOptional()
   commissionValue?: number | null;
 
+  /**
+   * Daniel, 2026-12-10: orders priced below this many euros take the low
+   * commission. null removes it; send it with its type and value.
+   */
+  @IsNumber({ maxDecimalPlaces: 2, allowNaN: false, allowInfinity: false })
+  @Min(0.01, { message: 'El importe del tramo tiene que ser mayor que 0' })
+  @Max(100_000)
+  @IsOptional()
+  commissionLowBelow?: number | null;
+
+  @IsEnum(CommissionType)
+  @IsOptional()
+  commissionLowType?: CommissionType | null;
+
+  @IsNumber({ maxDecimalPlaces: 2, allowNaN: false, allowInfinity: false })
+  @Min(0, { message: 'La comisión no puede ser negativa' })
+  @Max(10_000)
+  @IsOptional()
+  commissionLowValue?: number | null;
+
   /** Monthly by default; per order makes a draft at each delivery. */
   @IsEnum(BillingPeriod, { message: 'Periodo de facturación no válido' })
   @IsOptional()

@@ -7,7 +7,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { Button, PageHeader } from "@/components/ui";
 import { API_URL, apiFetch } from "@/lib/api";
 import { StoreForm, type StoreUser } from "./StoreForm";
-import { commissionLabel, orderCount, type StoreData } from "./stores";
+import { commissionLabel, lowCommissionLabel, orderCount, type StoreData } from "./stores";
 import styles from "./Stores.module.css";
 
 /** Design R2 3.7: partners only, like the menu entry. */
@@ -122,6 +122,7 @@ function Stores() {
                     <span className={styles.sub}>
                       {orderCount(s)} órdenes
                       {!s.isMain && ` · ${commissionLabel(s.commissionType, s.commissionValue)}`}
+                      {!s.isMain && s.commissionType && lowCommissionLabel(s) && ` (${lowCommissionLabel(s)})`}
                       {!s.isMain &&
                         (accounts.length ? (
                           ` · ${accounts.map((a) => a.fullName).join(", ")}`

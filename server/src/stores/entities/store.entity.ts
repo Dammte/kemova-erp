@@ -48,6 +48,10 @@ export const MIN_WARRANTY_DAYS = 90;
   `("commissionType" IS NULL AND "commissionValue" IS NULL) OR ("commissionType" = 'percent' AND "commissionValue" BETWEEN 0 AND 100) OR ("commissionType" = 'fixed' AND "commissionValue" >= 0)`,
 )
 @Check(
+  'CHK_stores_commission_low',
+  `("commissionLowBelow" IS NULL AND "commissionLowType" IS NULL AND "commissionLowValue" IS NULL) OR ("commissionLowBelow" > 0 AND (("commissionLowType" = 'percent' AND "commissionLowValue" BETWEEN 0 AND 100) OR ("commissionLowType" = 'fixed' AND "commissionLowValue" >= 0)))`,
+)
+@Check(
   'CHK_stores_billing_period',
   `"billingPeriod" IN ('monthly', 'weekly', 'per_order')`,
 )
@@ -109,6 +113,19 @@ export class Store {
 
   @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true })
   commissionValue: string | null;
+
+  /**
+   * Daniel, 2026-12-10: orders priced below this many euros take the low
+   * commission below instead of the normal one. All three or none.
+   */
+  @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true })
+  commissionLowBelow: string | null;
+
+  @Column({ type: 'varchar', length: 10, nullable: true })
+  commissionLowType: CommissionType | null;
+
+  @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true })
+  commissionLowValue: string | null;
 
   /** When its invoice drafts are put together; ignored for the workshop. */
   @Column({ type: 'varchar', length: 10, default: BillingPeriod.MONTHLY })
