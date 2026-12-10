@@ -300,13 +300,6 @@ export function EntryDate({
   );
 }
 
-/** Whether the client was sent a notice after the order was finished. */
-export function notifiedSinceFinished(order: OrderDetail, notices: OrderNotice[]): boolean {
-  if (!order.finishedAt) return notices.length > 0;
-  const finished = Date.parse(order.finishedAt);
-  return notices.some((n) => Date.parse(n.sentAt) >= finished);
-}
-
 export function Message({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className={styles.message} role="alert">

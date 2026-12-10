@@ -136,6 +136,8 @@ describe("OrderPage", () => {
 
   it("«Cobrar» opens the charge form in the money block", async () => {
     await open();
+    // In progress, «Cobrar» waits under «Más» (design R5 B·5.4).
+    fireEvent.click(screen.getByRole("button", { name: "Más acciones" }));
     fireEvent.click(screen.getByRole("button", { name: "Cobrar" }));
     const aside = within(screen.getByRole("complementary", { name: "Cliente, equipo y dinero" }));
     expect((aside.getByLabelText("Importe") as HTMLInputElement).value).toBe("90,00");

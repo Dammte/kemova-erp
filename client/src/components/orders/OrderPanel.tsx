@@ -24,7 +24,6 @@ import {
   WorkBlock,
   headline,
   historyEntries,
-  notifiedSinceFinished,
   useOrder,
   type LoadedOrder,
   type MoneyStep,
@@ -208,6 +207,10 @@ function Sections({
                 setMoney("charge");
               }
         }
+        onRefund={() => {
+          setTab("pagos");
+          setMoney("refund");
+        }}
         onNotify={
           order.client.phoneNumber
             ? () => {
@@ -216,7 +219,6 @@ function Sections({
               }
             : undefined
         }
-        notified={notifiedSinceFinished(order, notices)}
         menu={<MenuLinks order={order} />}
       />
 
