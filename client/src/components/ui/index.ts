@@ -12,3 +12,4 @@ export { TagInput, splitTags } from "./TagInput";
 export { Combobox, fold, matches } from "./Combobox";
 export type { ComboboxGroup, ComboboxItem } from "./Combobox";
 export { ActionCard, ActionSection } from "./ActionCard";
+export { Checkbox, Switch } from "./Toggle";

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
-import { Button } from "@/components/ui";
+import { Button, Switch } from "@/components/ui";
 import { API_URL, apiFetch } from "@/lib/api";
 import { formatEur } from "@/lib/format";
 import { RatesTabs } from "@/components/rates/RatesTabs";
@@ -267,22 +267,16 @@ function Services() {
               </button>
             ))}
           </div>
-          <label className={styles.check}>
-            <input
-              type="checkbox"
-              checked={hideUnavailable}
-              onChange={(e) => go({ ocultar: e.target.checked ? "1" : null })}
-            />
-            Ocultar no disponibles
-          </label>
-          <label className={styles.check}>
-            <input
-              type="checkbox"
-              checked={onlyEstimated}
-              onChange={(e) => go({ orientativos: e.target.checked ? "1" : null })}
-            />
-            Solo orientativos
-          </label>
+          <Switch
+            label="Ocultar no disponibles"
+            checked={hideUnavailable}
+            onChange={(on) => go({ ocultar: on ? "1" : null })}
+          />
+          <Switch
+            label="Solo orientativos"
+            checked={onlyEstimated}
+            onChange={(on) => go({ orientativos: on ? "1" : null })}
+          />
         </div>
 
         {filtered && matching.length > 0 && (

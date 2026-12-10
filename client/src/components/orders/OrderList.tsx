@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { AlertTriangle, ChevronLeft, ChevronRight, Clock, Search } from "lucide-react";
-import { Button, STATUS_LABEL, type OrderStatus } from "@/components/ui";
+import { Button, Checkbox, STATUS_LABEL, type OrderStatus } from "@/components/ui";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import { formatEur } from "@/lib/format";
 import {
@@ -392,13 +392,9 @@ export default function OrderList() {
             <thead>
               <tr>
                 <th scope="col" className={styles.pick}>
-                  <input
-                    type="checkbox"
-                    aria-label="Seleccionar todas las de esta página"
-                    checked={allPicked}
-                    ref={(el) => {
-                      if (el) el.indeterminate = pickedRows.length > 0 && !allPicked;
-                    }}
+                  <Checkbox
+                    label="Seleccionar todas las de esta página"
+                    checked={allPicked || (pickedRows.length > 0 ? "mixed" : false)}
                     onChange={() => setPicked(allPicked ? new Set() : new Set(rows.map((r) => r.id)))}
                   />
                 </th>
@@ -558,7 +554,7 @@ function Row({
   return (
     <tr className={`${styles.row} ${open ? styles.rowOpen : ""} ${picked ? styles.rowPicked : ""}`} onClick={onOpen}>
       <td className={styles.pick} onClick={(e) => e.stopPropagation()}>
-        <input type="checkbox" aria-label={`Seleccionar ${row.code}`} checked={picked} onChange={onPick} />
+        <Checkbox label={`Seleccionar ${row.code}`} checked={picked} onChange={onPick} />
       </td>
       <td className={styles.code}>
         <Link

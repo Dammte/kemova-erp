@@ -125,7 +125,7 @@ describe("OrderList", () => {
     expect(first.getByRole("link", { name: "Abrir la ficha" }).getAttribute("href")).toBe("/ordenes/o1");
     // Opening the menu neither opens the order nor ticks its box.
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect((first.getByRole("checkbox") as HTMLInputElement).checked).toBe(false);
+    expect(first.getByRole("checkbox").getAttribute("aria-checked")).toBe("false");
     // «Cobrar» opens the same payment dialog as the total.
     fireEvent.click(first.getByRole("button", { name: "Cobrar" }));
     await screen.findByRole("dialog", { name: "Cobro de MP-0142" });
@@ -372,6 +372,9 @@ describe("OrderList", () => {
     bar.getByText("2 seleccionadas");
     fireEvent.click(screen.getByRole("checkbox", { name: "Seleccionar MP-0097" }));
     bar.getByText("1 seleccionada");
+    expect(
+      screen.getByRole("checkbox", { name: "Seleccionar todas las de esta página" }).getAttribute("aria-checked"),
+    ).toBe("mixed");
     fireEvent.click(screen.getByRole("checkbox", { name: "Seleccionar MP-0097" }));
     // Picking does not open the order.
     expect(replace).not.toHaveBeenCalled();
@@ -396,8 +399,8 @@ describe("OrderList", () => {
       "1 orden pasa a Pendiente de piezas. MP-0097 no: Está finalizada: solo puede volver a «En progreso».",
     );
     // What did not move stays picked.
-    expect((screen.getByRole("checkbox", { name: "Seleccionar MP-0097" }) as HTMLInputElement).checked).toBe(true);
-    expect((screen.getByRole("checkbox", { name: "Seleccionar MP-0142" }) as HTMLInputElement).checked).toBe(false);
+    expect(screen.getByRole("checkbox", { name: "Seleccionar MP-0097" }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("checkbox", { name: "Seleccionar MP-0142" }).getAttribute("aria-checked")).toBe("false");
   });
 
   it("writes what a batch did", () => {
