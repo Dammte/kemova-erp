@@ -143,7 +143,9 @@ describe("UsersPage", () => {
     fireEvent.change(within(card).getByLabelText(/^Email/), { target: { value: "Villarcayo@Kemova.es" } });
     fireEvent.click(within(card).getByRole("button", { name: "Crear usuario" }));
     within(card).getByText("Elige la tienda de esta cuenta.");
-    fireEvent.change(within(card).getByRole("combobox", { name: /^Tienda/ }), { target: { value: "s2" } });
+    expect(within(card).getByRole("radio", { name: /^Tienda/ })).toHaveProperty("checked", true);
+    fireEvent.click(within(card).getByRole("combobox", { name: /^Tienda/ }));
+    fireEvent.click(screen.getByRole("option", { name: "Villarcayo" }));
     await act(async () => {
       fireEvent.click(within(card).getByRole("button", { name: "Crear usuario" }));
     });
