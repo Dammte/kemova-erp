@@ -131,7 +131,7 @@ describe("QuotesPage", () => {
     render(<QuotesPage />);
     await act(async () => {});
 
-    expect(screen.getByRole("button", { name: /Enviado\s*1/ })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: /Enviado\s*1/ })).toBeTruthy();
     const list = screen.getByRole("region", { name: "Lista de presupuestos" });
     expect(within(list).getByText("Aitor Etxeberria")).toBeTruthy();
 

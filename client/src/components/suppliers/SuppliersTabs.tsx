@@ -1,5 +1,4 @@
-import Link from "next/link";
-import styles from "./Suppliers.module.css";
+import { PageTabs } from "@/components/ui";
 
 /**
  * Design R3 3.6: one «Proveedores» section. «Pedidos» first (daily use: what
@@ -24,18 +23,16 @@ export function SuppliersTabs({
   /** Returns sent and not credited yet, when known. */
   returns?: number;
 }) {
-  const tab = (key: typeof current, href: string, label: string, count?: number) => (
-    <Link href={href} className={styles.tab} aria-current={current === key ? "page" : undefined}>
-      {label}
-      {count !== undefined && count > 0 && <span className={styles.tabCount}>{count}</span>}
-    </Link>
-  );
   return (
-    <nav className={styles.tabs} aria-label="Proveedores">
-      {tab("pedidos", "/proveedores/pedidos", "Pedidos", pending)}
-      {tab("por-comprar", "/proveedores/por-comprar", "Por comprar", toBuy)}
-      {tab("devoluciones", "/proveedores/devoluciones", "Devoluciones", returns)}
-      {tab("directorio", "/proveedores", "Proveedores", suppliers)}
-    </nav>
+    <PageTabs
+      label="Proveedores"
+      current={current}
+      tabs={[
+        { id: "pedidos", label: "Pedidos", href: "/proveedores/pedidos", count: pending },
+        { id: "por-comprar", label: "Por comprar", href: "/proveedores/por-comprar", count: toBuy },
+        { id: "devoluciones", label: "Devoluciones", href: "/proveedores/devoluciones", count: returns },
+        { id: "directorio", label: "Proveedores", href: "/proveedores", count: suppliers },
+      ]}
+    />
   );
 }

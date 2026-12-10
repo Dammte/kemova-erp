@@ -15,3 +15,5 @@ export { ActionCard, ActionSection } from "./ActionCard";
 export { Select } from "./Select";
 export type { SelectOption } from "./Select";
 export { Checkbox, Switch } from "./Toggle";
+export { PageTabs } from "./PageTabs";
+export type { PageTab } from "./PageTabs";

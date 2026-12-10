@@ -41,25 +41,6 @@
   box-shadow: var(--k-focus-ring);
 }
 
-.tabs {
-  display: flex;
-  gap: var(--k-space-2);
-}
-.tab {
-  padding: var(--k-space-1) var(--k-space-3);
-  border: var(--k-border-w) solid var(--k-border-strong);
-  border-radius: var(--k-radius-full);
-  background: var(--k-surface);
-  color: var(--k-text);
-  font: var(--k-text-sm);
-  cursor: pointer;
-}
-.tab[aria-selected="true"] {
-  border-color: var(--k-accent);
-  background: var(--k-accent-subtle);
-  font-weight: 600;
-}
-.tab:focus-visible,
 .rowName:focus-visible,
 .close:focus-visible,
 .linkButton:focus-visible {

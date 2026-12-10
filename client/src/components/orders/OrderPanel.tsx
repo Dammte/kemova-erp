@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Maximize2, Printer, Tag, X } from "lucide-react";
-import { Button, StatusChip } from "@/components/ui";
+import { Button, PageTabs, StatusChip } from "@/components/ui";
 import { PRIORITY_LABEL } from "./orderListModel";
 import { OrderActions } from "./OrderActions";
 import {
@@ -192,15 +192,6 @@ function Sections({
   const tabsId = useId();
   const counts: Partial<Record<Tab, number>> = { pagos: payments.length, notas: notes.length + notices.length };
 
-  const onTabKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
-    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-    if (!step) return;
-    const at = TABS.findIndex((t) => t.id === tab);
-    const next = TABS[(at + step + TABS.length) % TABS.length].id;
-    setTab(next);
-    document.getElementById(`${tabsId}-${next}`)?.focus();
-  };
-
   return (
     <>
       <OrderActions
@@ -241,24 +232,14 @@ function Sections({
       <AppointmentBlock order={order} onChanged={onChanged} />
       <FlaggedNotes notes={notes} />
 
-      <div className={styles.tabs} role="tablist" aria-label="Detalle de la orden" onKeyDown={onTabKey}>
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            id={`${tabsId}-${t.id}`}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.id}
-            aria-controls={`${tabsId}-panel`}
-            tabIndex={tab === t.id ? 0 : -1}
-            className={styles.tab}
-            onClick={() => setTab(t.id)}
-          >
-            {t.label}
-            {counts[t.id] ? <span className={styles.tabCount}>{counts[t.id]}</span> : null}
-          </button>
-        ))}
-      </div>
+      <PageTabs
+        label="Detalle de la orden"
+        idPrefix={tabsId}
+        panelId={`${tabsId}-panel`}
+        tabs={TABS.map((t) => ({ id: t.id, label: t.label, count: counts[t.id] || undefined }))}
+        current={tab}
+        onSelect={setTab}
+      />
 
       <div id={`${tabsId}-panel`} role="tabpanel" aria-labelledby={`${tabsId}-${tab}`} className={styles.tabPanel}>
         {tab === "trabajo" && <WorkBlock order={order} />}

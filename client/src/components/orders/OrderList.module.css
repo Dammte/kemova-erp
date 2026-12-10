@@ -15,53 +15,6 @@
 }
 
 /* Tabs scroll sideways when they do not fit. */
-.tabs {
-  display: flex;
-  gap: var(--k-space-1);
-  overflow-x: auto;
-  border-bottom: var(--k-border-w) solid var(--k-border);
-}
-
-.tab {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--k-space-2);
-  flex-shrink: 0;
-  height: var(--k-control-h);
-  padding: 0 var(--k-space-3);
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: none;
-  color: var(--k-text-muted);
-  font: 500 14px/20px var(--k-font-sans);
-  cursor: pointer;
-}
-.tab:hover {
-  color: var(--k-text);
-}
-.tab[aria-current="page"] {
-  color: var(--k-accent);
-  border-bottom-color: var(--k-accent);
-}
-.tab:focus-visible {
-  outline: none;
-  box-shadow: var(--k-focus-ring);
-}
-
-.count {
-  min-width: 20px;
-  padding: 0 var(--k-space-1);
-  border-radius: var(--k-radius-full);
-  background: var(--k-subtle);
-  color: var(--k-text-muted);
-  font: var(--k-text-xs);
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-.tab[aria-current="page"] .count {
-  background: var(--k-accent-subtle);
-  color: var(--k-accent);
-}
 
 .filters {
   display: flex;
