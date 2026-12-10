@@ -65,7 +65,8 @@ describe("TodayPage", () => {
   it("shows the day's figures and the lists to deal with", async () => {
     render(<TodayPage />);
     await act(async () => {});
-    screen.getByText("Jueves, 29/10/2026");
+    screen.getByText("Jueves, 29/10/2026 · Todas las tiendas");
+    expect(screen.getByRole("link", { name: "Nueva orden" }).getAttribute("href")).toBe("/ordenes/nueva");
     const stats = screen.getByRole("region", { name: "Cifras de hoy" });
     expect(within(stats).getByText("Recibidas hoy").nextSibling?.textContent).toBe("6");
     within(stats).getByText("2 más que el jueves pasado");
@@ -81,14 +82,23 @@ describe("TodayPage", () => {
     expect(link("Pendiente de cobro")).toBe("/ordenes?vista=debt");
     expect(screen.queryByRole("region", { name: /Abiertas por estado/ })).toBeNull();
 
-    screen.getByText("Nada pendiente. Todas las órdenes finalizadas tienen aviso.");
-    screen.getByText("MP-0129 · Rubén Castro · Galaxy A54");
-    screen.getByText(/^44 días · debe 59,00\s€ · 2 avisos enviados$/);
-    expect(screen.getByRole("link", { name: "Llamar" }).getAttribute("href")).toBe("tel:611222333");
-    screen.getByText("Stock 0 · mín. 2");
+    // Empty cards are left out (design R5 5.6).
+    expect(screen.queryByRole("region", { name: /Para avisar/ })).toBeNull();
+    const parts = screen.getByRole("region", { name: /Esperando pieza/ });
+    within(parts).getByText("9 días esperando");
+    within(parts).getByText("Rubén Castro · Galaxy A54");
+    expect(within(parts).getByRole("link", { name: "MP-0129" }).getAttribute("href")).toBe("/ordenes?orden=o9");
+    const uncollected = screen.getByRole("region", { name: /Sin recoger/ });
+    within(uncollected).getByText(/^Raúl Ortiz · iPhone 11 · debe 59,00\s€$/);
+    within(uncollected).getByText("2 avisos enviados");
+    expect(within(uncollected).getByRole("link", { name: "Llamar" }).getAttribute("href")).toBe("tel:611222333");
+    const stock = screen.getByRole("region", { name: /Stock bajo/ });
+    within(stock).getByText("Agotado");
+    within(stock).getByText("Pantalla iPhone 13 · mínimo 2");
+    within(stock).getByText("solo tú");
   });
 
-  it("puts the day's appointments first, and a missed one in red (Daniel, 2026-12-06)", async () => {
+  it("puts the day's appointments first, in two or three lines (Daniel, 2026-12-06; design R5 5.6)", async () => {
     const at = (d: number, h: number, m = 0) => new Date(2026, 9, 29 + d, h, m).toISOString();
     fetchMock.mockImplementation(async (url: string) => {
       if (url.startsWith("/api/today"))
@@ -97,7 +107,7 @@ describe("TodayPage", () => {
           appointments: {
             total: 3,
             rows: [
-              { id: "a1", code: "MP-0140", clientName: "Irene Gil", phone: null, model: "iPhone 13", status: "pendiente_cliente", at: at(-2, 10), note: null, dayOffset: -2 },
+              { id: "a1", code: "MP-0140", clientName: "Irene Gil", phone: "611 222 333", model: "iPhone 13", status: "pendiente_cliente", at: at(-2, 10), note: null, dayOffset: -2 },
               { id: "a2", code: "MP-0141", clientName: "Luis Sanz", phone: null, model: null, status: "pendiente_cliente", at: at(0, 17, 30), note: "Viene con la factura", dayOffset: 0 },
               { id: "a3", code: "MP-0142", clientName: "Ana Ruiz", phone: null, model: null, status: "en_progreso", at: at(1, 0), note: null, dayOffset: 1 },
             ],
@@ -108,12 +118,16 @@ describe("TodayPage", () => {
     render(<TodayPage />);
     await act(async () => {});
     const card = screen.getByRole("region", { name: /Citas de hoy y mañana/ });
-    within(card).getByText("Hace 2 días · no ha venido · MP-0140 · Irene Gil · iPhone 13");
-    within(card).getByText("Hoy · 17:30 · MP-0141 · Luis Sanz");
-    within(card).getByText("Viene con la factura");
-    within(card).getByText("Mañana · todo el día · MP-0142 · Ana Ruiz");
-    within(card).getByText("Orden en marcha");
-    expect(within(card).getAllByRole("link", { name: "Ver orden" })[1].getAttribute("href")).toBe("/ordenes?orden=a2");
+    const rows = within(card).getAllByRole("listitem");
+    expect(rows.map((r) => r.textContent)).toEqual([
+      "Hace 2 días · no ha venido · MP-0140AvisarIrene Gil · iPhone 13",
+      "Hoy · 17:30 · MP-0141Ver ordenLuis SanzViene con la factura",
+      "Mañana · todo el día · MP-0142Ver ordenAna Ruiz",
+    ]);
+    // A missed appointment is chased on WhatsApp.
+    expect(within(rows[0]).getByRole("link", { name: "Avisar" }).getAttribute("href")).toBe("https://wa.me/34611222333");
+    expect(within(rows[1]).getByRole("link", { name: "MP-0141" }).getAttribute("href")).toBe("/ordenes?orden=a2");
+    expect(within(card).getAllByRole("link", { name: "Ver orden" })[0].getAttribute("href")).toBe("/ordenes?orden=a2");
   });
 
   it("shows no appointments card when there are none", async () => {
@@ -192,13 +206,13 @@ describe("TodayPage", () => {
     render(<TodayPage />);
     await act(async () => {});
     const card = screen.getByRole("region", { name: /Presupuestos por caducar/ });
-    within(card).getByText("PMP-0012 · Aitor Etxeberria");
+    within(card).getByText("Aitor Etxeberria", { selector: "p" });
     within(card).getByText("Caduca mañana");
     within(card).getByText("Caduca en 4 días");
     expect(within(card).getAllByRole("link", { name: "Ver presupuesto" })[0].getAttribute("href")).toBe(
       "/presupuestos?presupuesto=q1",
     );
-    expect(within(card).getByRole("link", { name: "Ver todo" }).getAttribute("href")).toBe("/presupuestos");
+    expect(within(card).getByRole("link", { name: "Ver presupuestos" }).getAttribute("href")).toBe("/presupuestos");
   });
 
   it("lists the shipments to receive and, for the partners, the supplier orders", async () => {
@@ -216,11 +230,11 @@ describe("TodayPage", () => {
     render(<TodayPage />);
     await act(async () => {});
     const shipments = screen.getByRole("region", { name: /Por recibir de tiendas/ });
-    within(shipments).getByText("ENV-0014 · Villarcayo · 4 equipos");
+    within(shipments).getByText("Villarcayo · 4 equipos");
     within(shipments).getByText("Salió el 28/10");
     expect(within(shipments).getByRole("link", { name: "Recibir" }).getAttribute("href")).toBe("/envios?envio=e14");
     const orders = screen.getByRole("region", { name: /Pedidos al proveedor por recibir/ });
-    within(orders).getByText(/^KQWERTY · RPhone B2B · 3 líneas · 293,60\s€$/);
+    within(orders).getByText(/^RPhone B2B · 3 líneas · 293,60\s€$/);
     within(orders).getByText("Enviado");
     expect(within(orders).getByRole("link", { name: "Revisar y recibir" }).getAttribute("href")).toBe(
       "/proveedores/pedidos?pedido=p1",
@@ -238,5 +252,19 @@ describe("TodayPage", () => {
     await act(async () => {});
     expect(screen.queryByRole("region", { name: /Por recibir/ })).toBeNull();
     expect(screen.queryByRole("region", { name: /Pedidos al proveedor/ })).toBeNull();
+  });
+
+  it("says all is done when every list is empty", async () => {
+    role = "STORE_ADMIN";
+    const none = { total: 0, rows: [] };
+    fetchMock.mockImplementation(async (url: string) =>
+      url.startsWith("/api/today")
+        ? json({ ...SUMMARY, lateParts: none, uncollected: none, lowStock: null, supplierOrders: null })
+        : json([]),
+    );
+    render(<TodayPage />);
+    await act(async () => {});
+    screen.getByText("Todo al día. No hay nada pendiente para hoy.");
+    expect(screen.queryByRole("region", { name: /Esperando pieza/ })).toBeNull();
   });
 });
