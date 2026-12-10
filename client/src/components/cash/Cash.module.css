@@ -100,27 +100,6 @@
   background: var(--k-subtle);
 }
 
-.tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: var(--k-space-3);
-}
-.tile {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: var(--k-space-3) var(--k-space-4);
-  border: var(--k-border-w) solid var(--k-border);
-  border-radius: var(--k-radius-lg);
-  background: var(--k-surface);
-}
-.total {
-  border-color: var(--k-accent);
-}
-.amount {
-  font: 600 24px/32px var(--k-font-sans);
-  font-variant-numeric: tabular-nums;
-}
 
 .columns {
   display: grid;
@@ -358,8 +337,7 @@
   .columns {
     grid-template-columns: minmax(0, 1fr);
   }
-  .card,
-  .tile {
+  .card {
     break-inside: avoid;
   }
   .table a,
