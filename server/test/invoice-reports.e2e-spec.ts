@@ -110,13 +110,19 @@ describe('Facturación: a partner store month reviewed before Odoo', () => {
     expect(opened.body.status).toBe('review');
     const id = opened.body.id as string;
 
+    // The reason is optional (Daniel, 2026-12-10).
     const noReason = await send(
       'put',
       sa,
       `/api/invoice-reports/${id}/exclusions/${warrantyLike}`,
-      { reason: ' ' },
+      {},
     );
-    expect(noReason.status).toBe(400);
+    expect(noReason.status).toBe(200);
+    expect(
+      noReason.body.lines.find(
+        (l: { orderId: string }) => l.orderId === warrantyLike,
+      ).excluded,
+    ).toEqual({ reason: '' });
 
     const out = await send(
       'put',
