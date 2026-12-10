@@ -186,8 +186,7 @@
 .close:hover {
   background: var(--k-subtle);
 }
-.close:focus-visible,
-.select:focus-visible {
+.close:focus-visible {
   outline: none;
   box-shadow: var(--k-focus-ring);
 }
@@ -195,50 +194,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--k-space-3);
-}
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--k-space-1);
-}
-.fieldLabel {
-  padding: 0;
-  font: var(--k-text-sm);
-  font-weight: 500;
-}
-.select {
-  height: var(--k-control-h);
-  padding: 0 var(--k-space-2);
-  border: var(--k-border-w) solid var(--k-border-strong);
-  border-radius: var(--k-radius-md);
-  background: var(--k-surface);
-  color: var(--k-text);
-  font: var(--k-text-base);
-}
-.roles {
-  display: flex;
-  flex-direction: column;
-  gap: var(--k-space-2);
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.role {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--k-space-2);
-  padding: var(--k-space-2) var(--k-space-3);
-  border: var(--k-border-w) solid var(--k-border);
-  border-radius: var(--k-radius-md);
-  font: var(--k-text-sm);
-  cursor: pointer;
-}
-.role:has(input:checked) {
-  border-color: var(--k-accent);
-  background: var(--k-accent-subtle);
-}
-.role input {
-  margin-top: 3px;
 }
 .formActions {
   display: flex;

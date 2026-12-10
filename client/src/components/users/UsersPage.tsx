@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { X } from "lucide-react";
 import { useAuth, type Role } from "@/components/auth/AuthProvider";
-import { Button, PageHeader, TextField } from "@/components/ui";
+import { Button, PageHeader, Select, SelectTiles, TextField } from "@/components/ui";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import {
   ROLE_LABEL,
@@ -390,36 +390,23 @@ function NewUser({
             set("username", e.target.value);
           }}
         />
-        <fieldset className={styles.roles}>
-          <legend className={styles.fieldLabel}>Rol</legend>
-          {roles.map(([r, label, help]) => (
-            <label key={r} className={styles.role}>
-              <input type="radio" name="role" checked={draft.role === r} onChange={() => set("role", r)} />
-              <span>
-                <strong>{label}</strong>
-                <span className={styles.sub}>{help}</span>
-              </span>
-            </label>
-          ))}
-        </fieldset>
+        <SelectTiles
+          label="Rol"
+          columns={2}
+          options={roles.map(([value, label, help]) => ({ value, label, sub: help }))}
+          value={draft.role}
+          onChange={(r) => set("role", r)}
+        />
         {draft.role === "STORE_ADMIN" && (
-          <label className={styles.field}>
-            <span className={styles.fieldLabel}>Tienda</span>
-            <select
-              className={styles.select}
-              value={draft.storeId}
-              aria-invalid={errors.storeId ? true : undefined}
-              onChange={(e) => set("storeId", e.target.value)}
-            >
-              <option value="">Elige la tienda</option>
-              {stores.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-            {errors.storeId && <span className={styles.error}>{errors.storeId}</span>}
-          </label>
+          <Select
+            label="Tienda"
+            placeholder="Elige la tienda"
+            options={stores.map((s) => ({ value: s.id, label: s.name }))}
+            value={draft.storeId || null}
+            invalid={!!errors.storeId}
+            help={errors.storeId && <span className={styles.error}>{errors.storeId}</span>}
+            onChange={(id) => set("storeId", id)}
+          />
         )}
         <p className={styles.muted}>Se genera una contraseña temporal que verás una sola vez.</p>
         {problem && (
