@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
-import { Button } from "@/components/ui";
+import { Button, PageTabs } from "@/components/ui";
 import { API_URL, apiFetch } from "@/lib/api";
 import { Commissions } from "./Commissions";
 import { NewShipment } from "./NewShipment";
@@ -39,22 +39,20 @@ export function ShipmentsPage() {
   const commissions = params.get("vista") === "comisiones";
   return (
     <div className={styles.screen}>
-      <nav className={styles.tabs} aria-label="Secciones de envíos">
-        <Link
-          href="/envios"
-          className={styles.tab}
-          aria-current={commissions ? undefined : "page"}
-        >
-          Envíos
-        </Link>
-        <Link
-          href="/envios?vista=comisiones"
-          className={styles.tab}
-          aria-current={commissions ? "page" : undefined}
-        >
-          Comisiones
-        </Link>
-      </nav>
+      <div className={styles.tabs}>
+        <PageTabs
+          label="Secciones de envíos"
+          tabs={[
+            { id: "envios", label: "Envíos", href: "/envios" },
+            {
+              id: "comisiones",
+              label: "Comisiones",
+              href: "/envios?vista=comisiones",
+            },
+          ]}
+          current={commissions ? "comisiones" : "envios"}
+        />
+      </div>
       {commissions ? <Commissions /> : <ShipmentList />}
     </div>
   );
