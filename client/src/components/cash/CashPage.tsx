@@ -3,9 +3,21 @@
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
-import { Button, KpiGrid, KpiTile, MoneyInput, Switch, TextField } from "@/components/ui";
+import {
+  Button,
+  DatePicker,
+  KpiGrid,
+  KpiTile,
+  MoneyInput,
+  Page,
+  PageHeader,
+  Select,
+  Switch,
+  TextField,
+  ViewSwitch,
+} from "@/components/ui";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
-import { formatEur } from "@/lib/format";
+import { formatEur, formatSignedEur } from "@/lib/format";
 import {
   FILTER_LABEL,
   KIND_LABEL,
@@ -102,46 +114,41 @@ export function CashPage() {
   const open = data?.status === "open";
 
   return (
-    <div className={styles.page}>
-      <header className={styles.top}>
-        <div>
-          <h1 className={styles.title}>Movimientos de dinero</h1>
-          {data && (
-            <p className={styles.muted}>
-              {data.store.name} · horario de caja {data.store.opensAt}–{data.store.closesAt}
-            </p>
-          )}
-        </div>
-        {isPartner && stores.length > 1 && (
-          <label className={`${styles.store} ${styles.noPrint}`}>
-            Tienda
-            <select
-              value={storeId}
-              onChange={(e) => {
-                setStoreId(e.target.value);
-                setDate(null);
-              }}
-            >
-              <option value="">Principal</option>
-              {stores.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-      </header>
+    <Page className={styles.page}>
+      <PageHeader
+        title="Dinero"
+        meta={data && `${data.store.name} · horario de caja ${data.store.opensAt}–${data.store.closesAt}`}
+        controls={
+          (today || (isPartner && stores.length > 1)) && (
+            <div className={`${styles.controls} ${styles.noPrint}`}>
+              {isPartner && stores.length > 1 && (
+                <Select
+                  label="Tienda"
+                  hideLabel
+                  value={storeId}
+                  options={[{ value: "", label: "Principal" }, ...stores.map((s) => ({ value: s.id, label: s.name }))]}
+                  onChange={(id) => {
+                    setStoreId(id);
+                    setDate(null);
+                  }}
+                />
+              )}
+              {today && (
+                <ViewSwitch
+                  label="Vista"
+                  options={[
+                    { id: "day", label: "Día" },
+                    { id: "week", label: "Semana" },
+                  ]}
+                  current={view}
+                  onChange={setView}
+                />
+              )}
+            </div>
+          )
+        }
+      />
 
-      {today && (
-        <div className={`${styles.view} ${styles.noPrint}`} role="group" aria-label="Vista">
-          {(["day", "week"] as const).map((v) => (
-            <button key={v} type="button" className={styles.day} aria-pressed={view === v} onClick={() => setView(v)}>
-              {v === "day" ? "Día" : "Semana"}
-            </button>
-          ))}
-        </div>
-      )}
       {today && view === "week" && (
         <CashWeekView
           storeId={storeId}
@@ -166,15 +173,14 @@ export function CashPage() {
               {dayChip(d, today)}
             </button>
           ))}
-          <label className={styles.other}>
-            Otra fecha
-            <input
-              type="date"
+          <div className={styles.other}>
+            <DatePicker
+              label="Otra fecha"
               max={today}
               value={date && !days.includes(date) ? date : ""}
-              onChange={(e) => e.target.value && setDate(e.target.value)}
+              onChange={(d) => d && setDate(d)}
             />
-          </label>
+          </div>
         </nav>
       )}
 
@@ -284,8 +290,7 @@ export function CashPage() {
                         <td>{METHOD_LABEL[m.method]}</td>
                         <td>{m.userName ?? "—"}</td>
                         <td className={`${styles.num} ${Number(m.amount) < 0 ? styles.negative : ""}`}>
-                          {m.kind === "in" ? "+" : ""}
-                          {formatEur(m.amount)}
+                          {m.kind === "in" ? formatSignedEur(m.amount) : formatEur(m.amount)}
                           {isPartner && !open && (
                             <button
                               type="button"
@@ -345,7 +350,7 @@ export function CashPage() {
           </div>
         </>
       )}
-    </div>
+    </Page>
   );
 }
 
