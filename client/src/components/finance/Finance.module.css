@@ -16,19 +16,11 @@
   margin: 0;
   font: var(--k-text-xl);
 }
-.range {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--k-space-2);
-  font: var(--k-text-sm);
-}
-.range label,
 .select {
   display: grid;
   gap: var(--k-space-1);
   font: var(--k-text-sm);
 }
-.range input,
 .select input,
 .select select {
   min-height: 40px;
