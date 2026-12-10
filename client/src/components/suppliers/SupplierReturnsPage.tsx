@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Trash2, X } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
-import { Button, Select } from "@/components/ui";
+import { BalanceList, Button, DocChip, Select } from "@/components/ui";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import { formatEur } from "@/lib/format";
 import { formatDay } from "@/components/stores/stores";
@@ -15,6 +15,8 @@ import {
   REASON_LABEL,
   RETURN_STATUSES,
   STATUS_LABEL,
+  STATUS_TONE,
+  balanceWarning,
   differenceText,
   shortLines,
   unitsAndValue,
@@ -183,17 +185,19 @@ function Returns() {
         )}
 
         {balances.length > 0 && (
-          <ul className={styles.list} aria-label="Lo que deben los proveedores">
-            {balances.map((b) => (
-              <li key={b.supplierId} className={styles.sub}>
-                <strong>{b.supplier}</strong>
-                {b.pendingReturns > 0 &&
-                  ` · pendiente de abonar ${formatEur(b.pending)} (${b.pendingReturns} ${b.pendingReturns === 1 ? "devolución" : "devoluciones"})`}
-                {b.overdueReturns > 0 && <span className={styles.warn}> {b.overdueReturns} sin abono hace más de 30 días</span>}
-                {Number(b.lost) > 0 && <span className={styles.warn}> Perdido: {formatEur(b.lost)}</span>}
-              </li>
-            ))}
-          </ul>
+          <BalanceList
+            title="Saldos por proveedor"
+            meta="sin abonar"
+            items={balances.map((b) => ({
+              id: b.supplierId,
+              name: b.supplier,
+              amount: formatEur(b.pending),
+              sub: `pendiente de abonar · ${b.pendingReturns} ${b.pendingReturns === 1 ? "devolución" : "devoluciones"}`,
+              warn: balanceWarning(b),
+            }))}
+            selected={supplierId || null}
+            onPick={(id) => go({ proveedor: id, devolucion: null })}
+          />
         )}
 
         <div className={styles.filters}>
@@ -281,9 +285,8 @@ function Returns() {
 }
 
 function StatusBadge({ status, overdue }: { status: ReturnStatus; overdue?: boolean }) {
-  if (overdue) return <span className={styles.warn}>Sin abono +30 días</span>;
-  const tone = status === "sent" ? styles.warn : status === "credited" ? styles.ok : styles.off;
-  return <span className={tone}>{STATUS_LABEL[status]}</span>;
+  if (overdue) return <DocChip tone="late">Sin abono +30 días</DocChip>;
+  return <DocChip tone={STATUS_TONE[status]}>{STATUS_LABEL[status]}</DocChip>;
 }
 
 interface CardProps {

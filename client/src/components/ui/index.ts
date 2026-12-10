@@ -28,3 +28,5 @@ export { allZero, groupQuiet } from "./numeric";
 export type { NumericRun } from "./numeric";
 export { KpiGrid, KpiTile } from "./Kpi";
 export type { KpiTone } from "./Kpi";
+export { BalanceList, DocChip } from "./Documents";
+export type { Balance, DocTone } from "./Documents";
