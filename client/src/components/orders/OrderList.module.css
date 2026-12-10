@@ -57,26 +57,6 @@
   font: var(--k-text-xs);
 }
 
-.toggle {
-  height: var(--k-control-h);
-  padding: 0 var(--k-space-3);
-  border: var(--k-border-w) solid var(--k-border-strong);
-  border-radius: var(--k-radius-full);
-  background: var(--k-surface);
-  color: var(--k-text);
-  font: 500 14px/20px var(--k-font-sans);
-  cursor: pointer;
-}
-.toggle[aria-pressed="true"] {
-  border-color: var(--k-accent);
-  background: var(--k-accent-subtle);
-  color: var(--k-accent);
-}
-.toggle:focus-visible {
-  outline: none;
-  box-shadow: var(--k-focus-ring);
-}
-
 /* Not clipped, so the status menu of the last rows can open below them. */
 .tableWrap {
   border: var(--k-border-w) solid var(--k-border);
@@ -544,20 +524,7 @@
   }
 }
 
-/* Design R3 3.1: quick views, totals, entry day and last notice. */
-.views {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--k-space-2);
-}
-.viewCount {
-  margin-left: var(--k-space-2);
-  font-variant-numeric: tabular-nums;
-  color: var(--k-text-muted);
-}
-.toggle[aria-pressed="true"] .viewCount {
-  color: var(--k-accent);
-}
+/* Design R3 3.1: totals, entry day and last notice. */
 .code > .priority {
   display: block;
   font: var(--k-text-xs);

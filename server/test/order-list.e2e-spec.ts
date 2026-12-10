@@ -196,6 +196,12 @@ describe('Order list', () => {
     ]);
     expect((await list('?view=uncollected')).body.rows).toEqual([]);
     expect((await list('?view=nope')).status).toBe(400);
+    // Quick views combine: urgent AND owing money; urgent AND to notify is none.
+    expect(codes((await list('?view=urgent,debt')).body)).toEqual([
+      urgent.code,
+    ]);
+    expect((await list('?view=urgent,to_notify')).body.rows).toEqual([]);
+    expect((await list('?view=urgent,nope')).status).toBe(400);
 
     // A store device still at the workshop is not ready for its client yet.
     const move = (where: string | null) =>

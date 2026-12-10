@@ -43,9 +43,20 @@ export class ListOrdersDto {
   @MaxLength(100)
   q?: string;
 
+  /**
+   * Design R5 A·04: quick views combine. «urgent,debt» is the orders that
+   * are urgent and owe money.
+   */
   @IsOptional()
-  @IsIn(ORDER_VIEWS)
-  view?: OrderView;
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string'
+      ? value.split(',').filter(Boolean)
+      : Array.isArray(value)
+        ? value
+        : value,
+  )
+  @IsIn(ORDER_VIEWS, { each: true })
+  view?: OrderView[];
 
   /** Only orders with money still owed (older links; same as view=debt). */
   @IsOptional()
