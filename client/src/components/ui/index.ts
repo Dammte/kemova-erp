@@ -18,3 +18,5 @@ export { Checkbox, Switch } from "./Toggle";
 export { DatePicker, TimeField, dayText, isoDay, parseDayText, parseTimeText } from "./DateTime";
 export { MonthPicker, PeriodPicker, addMonths, isoMonth, monthLabel, monthsRange, periodPresets } from "./Period";
 export type { Period } from "./Period";
+export { Page, PageHeader } from "./Page";
+export type { PageAction, PageWidth } from "./Page";

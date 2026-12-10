@@ -22,17 +22,6 @@
   gap: var(--k-space-3);
   min-width: 0;
 }
-.top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--k-space-3);
-}
-.title {
-  margin: 0;
-  font: var(--k-text-xl);
-}
 .error {
   color: var(--k-danger);
   font: var(--k-text-sm);

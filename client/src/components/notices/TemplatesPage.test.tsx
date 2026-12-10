@@ -54,7 +54,7 @@ describe("TemplatesPage", () => {
     render(<TemplatesPage />);
     await act(async () => {});
     expect(fetchMock.mock.calls.map((c) => c[0])).toContain("/api/message-templates?storeId=mp");
-    expect(screen.getByRole("combobox")).toHaveProperty("value", "mp");
+    expect(screen.getByRole("combobox", { name: "Tienda" }).textContent).toContain("Kemova Medina de Pomar");
     expect(screen.getByLabelText("Vista previa").textContent).toBe(
       "Hola Lucía, tu iPhone 13 está listo. Quedan 90,00 €.\nKemova Medina de Pomar",
     );

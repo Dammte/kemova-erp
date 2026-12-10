@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
-import { Button, TextField } from "@/components/ui";
+import { Button, Page, PageHeader, TextField } from "@/components/ui";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import {
   DEVICE_TYPES,
@@ -22,7 +22,7 @@ export function CatalogPage() {
   const { user } = useAuth();
   if (user && user.role !== "SUPER_ADMIN") {
     return (
-      <div className={styles.page}>
+      <Page>
         <div className={styles.empty}>
           <p>
             <strong>Sin permiso.</strong> El catálogo de marcas y modelos lo
@@ -32,7 +32,7 @@ export function CatalogPage() {
             Volver al Panel
           </Link>
         </div>
-      </div>
+      </Page>
     );
   }
   return <Catalog />;
@@ -105,8 +105,8 @@ function Catalog() {
 
   if (failed && !rows) {
     return (
-      <div className={styles.page}>
-        <h1 className={styles.title}>Marcas y modelos</h1>
+      <Page label="Marcas y modelos">
+        <PageHeader title="Marcas y modelos" />
         <p className={styles.error} role="alert">
           No se ha podido cargar el catálogo.{" "}
           <button
@@ -117,7 +117,7 @@ function Catalog() {
             Reintentar
           </button>
         </p>
-      </div>
+      </Page>
     );
   }
 
@@ -131,23 +131,25 @@ function Catalog() {
   };
 
   return (
-    <section className={styles.page} aria-label="Marcas y modelos">
-      <div className={styles.top}>
-        <h1 className={styles.title}>Marcas y modelos</h1>
-        <input
-          type="search"
-          className={styles.search}
-          placeholder="Buscar marca o modelo…"
-          aria-label="Buscar marca o modelo"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-        {!creating && (
-          <Button variant="primary" onClick={() => setCreating(true)}>
-            Nuevo modelo
-          </Button>
-        )}
-      </div>
+    <Page label="Marcas y modelos">
+      <PageHeader
+        title="Marcas y modelos"
+        primary={
+          !creating && (
+            <Button variant="primary" onClick={() => setCreating(true)}>
+              Nuevo modelo
+            </Button>
+          )
+        }
+      />
+      <input
+        type="search"
+        className={styles.search}
+        placeholder="Buscar marca o modelo…"
+        aria-label="Buscar marca o modelo"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+      />
 
       {creating && (
         <NewModelForm
@@ -345,7 +347,7 @@ function Catalog() {
         modelo desactivado no se ofrece en el alta ni en las tarifas, pero sus
         equipos y tarifas se conservan.
       </p>
-    </section>
+    </Page>
   );
 }
 

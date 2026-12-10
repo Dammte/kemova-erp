@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
-import { Button } from "@/components/ui";
+import { Button, Page as PageLayout, PageHeader } from "@/components/ui";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import {
   KIND_LABEL,
@@ -24,7 +24,7 @@ export function TrashPage() {
   const { user } = useAuth();
   if (user && user.role !== "SUPER_ADMIN") {
     return (
-      <div className={styles.page}>
+      <PageLayout>
         <div className={styles.empty}>
           <p>
             <strong>Sin permiso.</strong> La papelera la gestiona el administrador.
@@ -33,7 +33,7 @@ export function TrashPage() {
             Volver al Panel
           </Link>
         </div>
-      </div>
+      </PageLayout>
     );
   }
   return <Trash />;
@@ -105,9 +105,9 @@ function Trash() {
   const filtered = kind !== null || q.trim() !== "";
 
   return (
-    <section className={styles.page} aria-label="Papelera">
-      <div className={styles.top}>
-        <h1 className={styles.title}>Papelera</h1>
+    <PageLayout label="Papelera">
+      <PageHeader title="Papelera" />
+      <div className={styles.toolbar}>
         <input
           type="search"
           className={styles.search}
@@ -116,22 +116,22 @@ function Trash() {
           value={typed}
           onChange={(e) => setTyped(e.target.value)}
         />
-      </div>
-      <div className={styles.filters} role="group" aria-label="Tipo">
-        {[[null, "Todo"] as const, ...KINDS].map(([k, label]) => (
-          <button
-            key={label}
-            type="button"
-            className={styles.filter}
-            aria-pressed={kind === k}
-            onClick={() => {
-              setKind(k);
-              setPage(1);
-            }}
-          >
-            {label}
-          </button>
-        ))}
+        <div className={styles.filters} role="group" aria-label="Tipo">
+          {[[null, "Todo"] as const, ...KINDS].map(([k, label]) => (
+            <button
+              key={label}
+              type="button"
+              className={styles.filter}
+              aria-pressed={kind === k}
+              onClick={() => {
+                setKind(k);
+                setPage(1);
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {restored && (
@@ -223,6 +223,6 @@ function Trash() {
         Nada se borra del todo: al restaurar, una orden vuelve con su número, su
         historial y sus cobros.
       </p>
-    </section>
+    </PageLayout>
   );
 }
