@@ -16,6 +16,16 @@ export const QUICK_STATUSES: OrderStatus[] = [
   "pendiente_piezas",
 ];
 
+/**
+ * What a partner store sets on the spot (Daniel, 2026-12-10): back to work.
+ * It also cancels, and delivers once the workshop has finished the order;
+ * the other statuses are the workshop's.
+ */
+export const STORE_QUICK_STATUSES: OrderStatus[] = ["en_progreso"];
+
+/** Why a partner store cannot deliver an order yet. */
+export const NOT_FINISHED_YET = "Se entrega cuando el taller la ha finalizado";
+
 interface Props {
   code: string;
   status: OrderStatus;
@@ -30,10 +40,22 @@ interface Props {
   onDeliver?: () => void;
   /** Why it cannot be delivered yet (its device is away), if so. */
   deliverBlocked?: string | null;
+  /** A partner store: only «En progreso», cancelling and delivering a finished order. */
+  storeOnly?: boolean;
 }
 
 /** Design 1.4: the status chip of a row is a menu to move the order on. */
-export function StatusMenu({ code, status, onChange, onFinish, onOpen, finishBlocked, onDeliver, deliverBlocked }: Props) {
+export function StatusMenu({
+  code,
+  status,
+  onChange,
+  onFinish,
+  onOpen,
+  finishBlocked,
+  onDeliver,
+  deliverBlocked,
+  storeOnly = false,
+}: Props) {
   const [open, setOpen] = useState(false);
   const menuId = useId();
   const wrap = useRef<HTMLDivElement>(null);
@@ -65,7 +87,8 @@ export function StatusMenu({ code, status, onChange, onFinish, onOpen, finishBlo
     go();
   };
   // A finished order can only go back to work or be delivered.
-  const quick: OrderStatus[] = finished ? ["en_progreso"] : QUICK_STATUSES;
+  const quick: OrderStatus[] = finished || storeOnly ? STORE_QUICK_STATUSES : QUICK_STATUSES;
+  const notDeliverable = deliverBlocked ?? (storeOnly && !finished ? NOT_FINISHED_YET : null);
 
   return (
     // Clicks here must not open the row.
@@ -104,10 +127,10 @@ export function StatusMenu({ code, status, onChange, onFinish, onOpen, finishBlo
           ))}
           {/* Daniel, 2026-12-06: «Entregado» beside the other statuses, also before finishing. */}
           {onDeliver &&
-            (deliverBlocked ? (
+            (notDeliverable ? (
               <p className={`${styles.item} ${styles.static}`}>
                 <Label status="entregado" />
-                <span className={styles.hint}>{deliverBlocked}</span>
+                <span className={styles.hint}>{notDeliverable}</span>
               </p>
             ) : (
               <button type="button" className={styles.item} aria-label="Entregado…" onClick={then(onDeliver)}>
@@ -122,7 +145,7 @@ export function StatusMenu({ code, status, onChange, onFinish, onOpen, finishBlo
             )
           ) : (
             <>
-              {finishBlocked ? (
+              {storeOnly ? null : finishBlocked ? (
                 <p className={`${styles.item} ${styles.static}`}>
                   Finalizar…<span className={styles.hint}>{finishBlocked}</span>
                 </p>

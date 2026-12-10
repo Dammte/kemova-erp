@@ -150,10 +150,11 @@ const patches = () =>
 
 describe("OrderPanel", () => {
   it("leads with the main action, then client, device, money, the fault and the tabs", async () => {
+    role = "SUPER_ADMIN";
     await open();
     screen.getByRole("dialog", { name: "Orden MP-0142" });
     // Design R5 B·5.4: one primary, two secondary, the rest under «Más».
-    expect(bar()).toEqual(["Finalizar…", "Avisar al cliente", "Entregar…", "Más"]);
+    expect(bar()).toEqual(["Finalizar…", "Pedir pieza…", "Avisar al cliente", "Más"]);
     expect(screen.getByRole("button", { name: "Finalizar…" }).className).toMatch(/primary/);
     const titles = screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
     expect(titles).toEqual(["Cliente", "Equipo", "Dinero", "Avería declarada"]);
@@ -167,6 +168,12 @@ describe("OrderPanel", () => {
     screen.getByText("Pantalla");
     screen.getByText("Estado: Rayas en el marco · Entrega: Funda");
     screen.getByText("Alta");
+    cleanup();
+
+    // Daniel, 2026-12-10: a partner store waits for the workshop to finish it.
+    role = "STORE_ADMIN";
+    await open();
+    expect(bar()).toEqual(["Avisar al cliente", "Cobrar", "Más"]);
     screen.getByText("Móvil · Apple iPhone 13");
     expect(screen.getByText("IMEI …521337").getAttribute("title")).toBe("356789104521337");
     screen.getByText("Lucía Fernández");
@@ -269,10 +276,10 @@ describe("OrderPanel", () => {
     expect(screen.getByRole("button", { name: "Entregar…" }).hasAttribute("disabled")).toBe(false);
   });
 
-  it("a store does not finish an order while its device is at the workshop; the workshop does", async () => {
+  it("a partner store neither finishes nor delivers before the workshop finishes; the workshop does (Daniel, 2026-12-10)", async () => {
     await open({ status: "en_progreso", location: "at_workshop" });
-    expect(screen.getByRole("button", { name: "Finalizar…" }).hasAttribute("disabled")).toBe(true);
-    screen.getByText("El equipo no está en la tienda (En el taller): la finaliza el taller");
+    expect(screen.queryByRole("button", { name: "Finalizar…" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Entregar…" })).toBeNull();
     cleanup();
 
     role = "SUPER_ADMIN";
@@ -399,6 +406,7 @@ describe("OrderPanel", () => {
 
 describe("OrderPanel next step", () => {
   it("finishes the order with the work done, the tests and the result", async () => {
+    role = "SUPER_ADMIN";
     await open();
     fireEvent.click(screen.getByRole("button", { name: "Finalizar…" }));
     // Design R5 B·5.1: the result first; the button says what is missing.
@@ -435,6 +443,7 @@ describe("OrderPanel next step", () => {
   });
 
   it("sends a repaired order without a reason", async () => {
+    role = "SUPER_ADMIN";
     await open();
     fireEvent.click(screen.getByRole("button", { name: "Finalizar…" }));
     fireEvent.click(screen.getByLabelText("Reparado"));
@@ -553,7 +562,9 @@ describe("OrderPanel next step", () => {
   });
 
   it("delivers an order still in progress straight away, finishing it too", async () => {
+    role = "SUPER_ADMIN";
     await open({ balance: "0.00", amountPaid: "149.00", accessories: null });
+    more();
     fireEvent.click(screen.getByRole("button", { name: "Entregar…" }));
     screen.getByText("También queda como finalizada");
     fireEvent.click(deliverButton(/^Entregar$/));
@@ -562,6 +573,7 @@ describe("OrderPanel next step", () => {
   });
 
   it("finishes and goes on to the delivery in one step", async () => {
+    role = "SUPER_ADMIN";
     await open();
     fireEvent.click(screen.getByRole("button", { name: "Finalizar…" }));
     // Only offered once nothing is missing.
@@ -664,6 +676,8 @@ describe("OrderPanel charge", () => {
 
 describe("OrderPanel parts used", () => {
   const startFinish = async () => {
+    // The workshop finishes (Daniel, 2026-12-10).
+    role = "SUPER_ADMIN";
     await open();
     fireEvent.click(screen.getByRole("button", { name: "Finalizar…" }));
     await act(async () => {});
@@ -681,12 +695,6 @@ describe("OrderPanel parts used", () => {
     within(card).getByText("· 1 de 6");
     fireEvent.click(within(card).getByRole("button", { name: "Marcar todas" }));
     within(card).getByText("· 6 de 6");
-  });
-
-  it("a store finishes without seeing stock", async () => {
-    await startFinish();
-    expect(screen.queryByText(/Piezas usadas/)).toBeNull();
-    expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/inventory"))).toBe(false);
   });
 
   it("a partner adds the parts used and they leave stock with the finish", async () => {

@@ -144,7 +144,8 @@ describe('Panel «Hoy» (GET /api/today)', () => {
 
   it('flags parts waited for over 7 days, from when the order went into that status', async () => {
     const id = await intake(vc);
-    await send('patch', vc, `/api/service-orders/${id}`, {
+    // Waiting for parts is the workshop's status (Daniel, 2026-12-10).
+    await send('patch', sa, `/api/service-orders/${id}`, {
       status: 'pendiente_piezas',
     });
     expect((await today(vc)).lateParts.total).toBe(0);
