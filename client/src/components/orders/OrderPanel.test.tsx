@@ -178,16 +178,17 @@ describe("OrderPanel", () => {
     within(box).getByText("Trae la factura");
 
     fireEvent.click(within(box).getByRole("button", { name: "Cambiar" }));
-    expect(within(box).getByLabelText("Día")).toHaveProperty("value", "2026-12-12");
-    fireEvent.change(within(box).getByLabelText(/^Hora/), { target: { value: "" } });
-    fireEvent.change(within(box).getByLabelText("Día"), { target: { value: "2026-12-13" } });
+    expect(within(box).getByLabelText("Día")).toHaveProperty("value", "12/12/2026");
+    // «Todo el día» empties the hour; the day is typed as dd/mm/aaaa.
+    fireEvent.click(within(box).getByRole("button", { name: "Todo el día" }));
+    fireEvent.change(within(box).getByLabelText("Día"), { target: { value: "13/12/2099" } });
     await act(async () => {
       fireEvent.click(within(box).getByRole("button", { name: "Guardar cita" }));
     });
     expect(patches()).toEqual([
       [
         "/api/service-orders/o1",
-        { appointmentAt: new Date(2026, 11, 13).toISOString(), appointmentNote: "Trae la factura" },
+        { appointmentAt: new Date(2099, 11, 13).toISOString(), appointmentNote: "Trae la factura" },
       ],
     ]);
   });
@@ -771,7 +772,7 @@ describe("OrderPanel part orders", () => {
     fireEvent.change(screen.getByLabelText("Pieza que falta"), { target: { value: "a54" } });
     fireEvent.click(screen.getByRole("button", { name: "Batería Galaxy A54 · stock 0" }));
     expect((screen.getByLabelText("Proveedor") as HTMLInputElement).value).toBe("RecambiosNorte");
-    fireEvent.change(screen.getByLabelText("Llegada prevista"), { target: { value: "2099-11-03" } });
+    fireEvent.change(screen.getByLabelText("Llegada prevista"), { target: { value: "03/11/2099" } });
     await act(async () => {
       fireEvent.click(create());
     });

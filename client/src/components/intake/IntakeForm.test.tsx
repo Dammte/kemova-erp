@@ -168,14 +168,14 @@ describe("IntakeForm", () => {
     // An hour without the day would be lost: it asks for the day.
     fireEvent.change(screen.getByLabelText(/^Hora/), { target: { value: "17:30" } });
     expect(create().getAttribute("aria-disabled") === "true" || create().hasAttribute("disabled")).toBe(true);
-    fireEvent.change(screen.getByLabelText("Día"), { target: { value: "2026-12-12" } });
+    fireEvent.change(screen.getByLabelText("Día"), { target: { value: "12/12/2099" } });
     fireEvent.change(screen.getByLabelText("Nota de la cita"), { target: { value: "Deja el móvil por la tarde" } });
     await act(async () => {
       fireEvent.click(create());
     });
     expect(posted()?.body.order).toMatchObject({
       status: "pendiente_cliente",
-      appointmentAt: new Date(2026, 11, 12, 17, 30).toISOString(),
+      appointmentAt: new Date(2099, 11, 12, 17, 30).toISOString(),
       appointmentNote: "Deja el móvil por la tarde",
     });
   });

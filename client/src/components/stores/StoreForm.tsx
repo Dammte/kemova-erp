@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { X } from "lucide-react";
-import { Button, MoneyInput, TextField } from "@/components/ui";
+import { Button, MoneyInput, TextField, TimeField } from "@/components/ui";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import {
   commissionExample,
@@ -182,8 +182,8 @@ export function StoreForm({ store, accounts, stores = [], onSaved, onCancel }: P
         <fieldset className={styles.section}>
           <legend>Caja</legend>
           <div className={styles.trio}>
-            <TextField label="Abre" type="time" value={d.cashOpensAt} error={errors.cashOpensAt} onChange={(e) => set("cashOpensAt", e.target.value)} />
-            <TextField label="Cierra" type="time" value={d.cashClosesAt} error={errors.cashClosesAt} onChange={(e) => set("cashClosesAt", e.target.value)} />
+            <TimeField label="Abre" value={d.cashOpensAt} error={errors.cashOpensAt} onChange={(v) => set("cashOpensAt", v)} />
+            <TimeField label="Cierra" value={d.cashClosesAt} error={errors.cashClosesAt} onChange={(v) => set("cashClosesAt", v)} />
             <MoneyInput label="Fondo inicial" value={d.cashFloat} error={errors.cashFloat} onChange={(v) => set("cashFloat", v)} />
           </div>
           <p className={styles.muted}>
