@@ -355,44 +355,31 @@
     white-space: nowrap;
   }
 }
-/* «Exportar / Importar tarifas» and the preview of an import. */
-.import {
-  display: flex;
-  flex-direction: column;
-  gap: var(--k-space-2);
-}
-.importRow {
+/* «Exportar CSV» / «Importar CSV…» above the list (design R5 E·5.11). */
+.csvRow {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--k-space-2);
   margin: 0;
 }
-.importPreview {
-  display: flex;
-  flex-direction: column;
-  gap: var(--k-space-2);
-  padding: var(--k-space-3);
+.csvLink {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-1);
+  min-height: 32px;
+  padding: 0 var(--k-space-3);
   border: var(--k-border-w) solid var(--k-border-strong);
-  border-radius: var(--k-radius-lg);
+  border-radius: var(--k-radius-md);
+  color: var(--k-text);
   font: var(--k-text-sm);
+  font-weight: 500;
+  text-decoration: none;
 }
-.problems {
-  margin: 0;
-  padding-left: var(--k-space-4);
+.csvLink:hover {
+  background: var(--k-subtle);
 }
-.tableWrap {
-  overflow-x: auto;
-}
-.changes {
-  width: 100%;
-  border-collapse: collapse;
-  font: var(--k-text-sm);
-}
-.changes th,
-.changes td {
-  padding: var(--k-space-1) var(--k-space-2);
-  border-bottom: var(--k-border-w) solid var(--k-border);
-  text-align: left;
-  white-space: nowrap;
+.csvLink:focus-visible {
+  outline: none;
+  box-shadow: var(--k-focus-ring);
 }
