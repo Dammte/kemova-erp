@@ -204,6 +204,13 @@ export interface Matrix {
  * other words («a54») pick the models. Columns go from the most common repair
  * to the least, and the rates for no model go last as «General».
  */
+/** Daniel, 2026-12-10: the repairs asked for most lead, screen then battery. */
+const MAIN_REPAIRS = ["pantalla", "bateria"];
+const mainRank = (repair: string) => {
+  const i = MAIN_REPAIRS.findIndex((w) => fold(repair).includes(w));
+  return i < 0 ? MAIN_REPAIRS.length : i;
+};
+
 export function buildMatrix(rows: RateRow[], filter: string): Matrix {
   const groups = groupRates(rows);
   const allRepairs = [...new Set(groups.map((g) => g.repair))];
@@ -224,7 +231,9 @@ export function buildMatrix(rows: RateRow[], filter: string): Matrix {
   const found = [...byModel.values()];
   const uses = new Map<string, number>();
   for (const r of found) for (const repair of Object.keys(r.cells)) uses.set(repair, (uses.get(repair) ?? 0) + 1);
-  const repairs = [...uses.keys()].sort((a, b) => uses.get(b)! - uses.get(a)! || a.localeCompare(b, "es"));
+  const repairs = [...uses.keys()].sort(
+    (a, b) => mainRank(a) - mainRank(b) || uses.get(b)! - uses.get(a)! || a.localeCompare(b, "es"),
+  );
   // The server sends models by brand and name; the general rates go last.
   const general = found.filter((r) => !r.model);
   return { repairs, rows: [...found.filter((r) => r.model), ...general] };
