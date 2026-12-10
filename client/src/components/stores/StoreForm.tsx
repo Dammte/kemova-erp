@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { X } from "lucide-react";
-import { Button, MoneyInput, SegmentedControl, TextField, TimeField } from "@/components/ui";
+import { Button, Checkbox, MoneyInput, SegmentedControl, TextField, TimeField } from "@/components/ui";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import {
   commissionExample,
@@ -74,6 +74,15 @@ export function StoreForm({ store, accounts, stores = [], onSaved, onCancel }: P
     setCommissionText(text);
     const n = Number(text.replace(",", ".").trim());
     set("commissionValue", text.trim() === "" || Number.isNaN(n) ? null : n);
+  };
+  // The same for the low commission's percentage.
+  const [lowText, setLowText] = useState(
+    d.commissionLowValue === null ? "" : String(d.commissionLowValue).replace(".", ","),
+  );
+  const typeLow = (text: string) => {
+    setLowText(text);
+    const n = Number(text.replace(",", ".").trim());
+    set("commissionLowValue", text.trim() === "" || Number.isNaN(n) ? null : n);
   };
 
   useEffect(() => {
@@ -249,6 +258,57 @@ export function StoreForm({ store, accounts, stores = [], onSaved, onCancel }: P
                 hint={example ?? undefined}
                 onChange={(v) => set("commissionValue", v)}
               />
+            )}
+            {d.commissionType && (
+              <Checkbox
+                label="Otra comisión para reparaciones baratas"
+                checked={d.commissionLowType !== null}
+                onChange={() => {
+                  set("commissionLowType", d.commissionLowType === null ? "percent" : null);
+                  set("commissionLowBelow", null);
+                  typeLow("");
+                }}
+              />
+            )}
+            {d.commissionType && d.commissionLowType && (
+              <div className={styles.lowTier}>
+                <MoneyInput
+                  label="Si la orden cuesta menos de"
+                  value={d.commissionLowBelow}
+                  error={errors.commissionLowBelow}
+                  onChange={(v) => set("commissionLowBelow", v)}
+                />
+                <SegmentedControl
+                  label="Tipo de comisión reducida"
+                  options={COMMISSION_OPTIONS.filter((o) => o.value !== "none")}
+                  value={d.commissionLowType}
+                  onChange={(v) => {
+                    if (v === "none" || v === d.commissionLowType) return;
+                    set("commissionLowType", v);
+                    typeLow("");
+                  }}
+                />
+                {d.commissionLowType === "percent" ? (
+                  <TextField
+                    label="Porcentaje reducido"
+                    inputMode="decimal"
+                    suffix="%"
+                    value={lowText}
+                    error={errors.commissionLowValue}
+                    onChange={(e) => typeLow(e.target.value)}
+                  />
+                ) : (
+                  <MoneyInput
+                    label="Importe reducido por equipo"
+                    value={d.commissionLowValue}
+                    error={errors.commissionLowValue}
+                    onChange={(v) => set("commissionLowValue", v)}
+                  />
+                )}
+                <p className={styles.muted}>
+                  Desde ese precio se aplica la comisión normal. La comisión propia de una orden sigue mandando.
+                </p>
+              </div>
             )}
             {history.length > 0 && (
               <div>

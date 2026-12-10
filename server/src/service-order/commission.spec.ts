@@ -64,6 +64,57 @@ describe('commissionFor', () => {
   });
 });
 
+describe('a lower commission on cheap repairs (Daniel, 2026-12-10)', () => {
+  const tiered = {
+    ...store(CommissionType.PERCENT, '30.00'),
+    commissionLowBelow: '40.00',
+    commissionLowType: CommissionType.PERCENT,
+    commissionLowValue: '25.00',
+  };
+
+  it('takes the low rule under the threshold and the normal one from it up', () => {
+    expect(commissionFor(tiered, { totalPrice: '39.99' })).toEqual({
+      commissionType: 'percent',
+      commissionValue: '25.00',
+      commissionAmount: '10.00',
+    });
+    expect(commissionFor(tiered, { totalPrice: '40.00' })).toEqual({
+      commissionType: 'percent',
+      commissionValue: '30.00',
+      commissionAmount: '12.00',
+    });
+  });
+
+  it("can be a fixed amount, and the order's own commission still wins", () => {
+    const fixed = {
+      ...tiered,
+      commissionLowType: CommissionType.FIXED,
+      commissionLowValue: '5.00',
+    };
+    expect(commissionFor(fixed, { totalPrice: 20 }).commissionAmount).toBe(
+      '5.00',
+    );
+    expect(
+      commissionFor(fixed, {
+        totalPrice: 20,
+        commissionOverrideType: CommissionType.FIXED,
+        commissionOverrideValue: '8.00',
+      }).commissionAmount,
+    ).toBe('8.00');
+  });
+
+  it('needs the store to have a normal commission', () => {
+    expect(
+      commissionFor(
+        { ...tiered, commissionType: null, commissionValue: null },
+        {
+          totalPrice: 20,
+        },
+      ),
+    ).toEqual(NO_COMMISSION);
+  });
+});
+
 describe("an order's own commission", () => {
   it('wins over the store one, even for a store without commission', () => {
     const own = {

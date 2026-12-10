@@ -1244,10 +1244,8 @@ export class ServiceOrderService {
     const frozen = !!order.finishedAt && !!order.commissionType;
     return {
       partner: !store.isMain,
-      store:
-        store.isMain || !store.commissionType
-          ? null
-          : { type: store.commissionType, value: store.commissionValue! },
+      // The store's rule for this order's price: its low one under the threshold.
+      store: commissionRule(store, { totalPrice: order.totalPrice }),
       override: order.commissionOverrideType
         ? {
             type: order.commissionOverrideType,

@@ -28,6 +28,10 @@ export interface StoreData {
   warrantyDays: number;
   commissionType: CommissionType | null;
   commissionValue: string | null;
+  /** Daniel, 2026-12-10: orders under this price take the low commission. */
+  commissionLowBelow?: string | null;
+  commissionLowType?: CommissionType | null;
+  commissionLowValue?: string | null;
   billingPeriod?: BillingPeriod;
   isMain: boolean;
   nextOrderNumber: number;
@@ -68,6 +72,14 @@ export function commissionLabel(type: CommissionType | null, value: string | num
     : `${formatEur(n)}/equipo`;
 }
 
+/** «Por debajo de 40,00 €: 25 %», or null without a low commission. */
+export function lowCommissionLabel(
+  s: Pick<StoreData, "commissionLowBelow" | "commissionLowType" | "commissionLowValue">,
+): string | null {
+  if (!s.commissionLowType || s.commissionLowBelow == null || s.commissionLowValue == null) return null;
+  return `por debajo de ${formatEur(Number(s.commissionLowBelow))}: ${commissionLabel(s.commissionLowType, s.commissionLowValue)}`;
+}
+
 /** The example under the commission: what a 129,00 € repair leaves to the store. */
 export function commissionExample(type: CommissionType | null, value: number | null): string | null {
   if (!type || value === null) return null;
@@ -91,6 +103,10 @@ export interface StoreDraft {
   warrantyDays: string;
   commissionType: CommissionType | null;
   commissionValue: number | null;
+  /** The low commission on cheap repairs: all three, or none (type null). */
+  commissionLowBelow: number | null;
+  commissionLowType: CommissionType | null;
+  commissionLowValue: number | null;
   billingPeriod: BillingPeriod;
 }
 
@@ -109,6 +125,9 @@ export const emptyStore = (): StoreDraft => ({
   warrantyDays: String(MIN_WARRANTY_DAYS),
   commissionType: "percent",
   commissionValue: null,
+  commissionLowBelow: null,
+  commissionLowType: null,
+  commissionLowValue: null,
   billingPeriod: "monthly",
 });
 
@@ -127,6 +146,9 @@ export const storeDraftFrom = (s: StoreData): StoreDraft => ({
   warrantyDays: String(s.warrantyDays),
   commissionType: s.commissionType,
   commissionValue: s.commissionValue === null ? null : Number(s.commissionValue),
+  commissionLowBelow: s.commissionLowBelow == null ? null : Number(s.commissionLowBelow),
+  commissionLowType: s.commissionLowType ?? null,
+  commissionLowValue: s.commissionLowValue == null ? null : Number(s.commissionLowValue),
   billingPeriod: s.billingPeriod ?? "monthly",
 });
 
@@ -155,6 +177,12 @@ export function validateStore(d: StoreDraft, isMain: boolean): StoreErrors {
     if (d.commissionValue === null) e.commissionValue = "Escribe el valor de la comisión.";
     else if (d.commissionType === "percent" && d.commissionValue > 100)
       e.commissionValue = "El porcentaje no puede pasar de 100.";
+    if (d.commissionLowType) {
+      if (!d.commissionLowBelow) e.commissionLowBelow = "Escribe el precio por debajo del cual se aplica.";
+      if (d.commissionLowValue === null) e.commissionLowValue = "Escribe la comisión reducida.";
+      else if (d.commissionLowType === "percent" && d.commissionLowValue > 100)
+        e.commissionLowValue = "El porcentaje no puede pasar de 100.";
+    }
   }
   return e;
 }
@@ -181,6 +209,11 @@ export function storeBody(d: StoreDraft, original?: StoreDraft, isMain = false):
   if (!isMain) {
     all.commissionType = d.commissionType;
     all.commissionValue = d.commissionType ? d.commissionValue : null;
+    // The low commission needs a normal one to fall back on.
+    const low = d.commissionType ? d.commissionLowType : null;
+    all.commissionLowBelow = low ? d.commissionLowBelow : null;
+    all.commissionLowType = low;
+    all.commissionLowValue = low ? d.commissionLowValue : null;
     all.billingPeriod = d.billingPeriod;
   }
   if (!original) return all;
@@ -194,6 +227,10 @@ export function storeBody(d: StoreDraft, original?: StoreDraft, isMain = false):
   if (!isMain && (all.commissionType !== before.commissionType || all.commissionValue !== before.commissionValue)) {
     body.commissionType = all.commissionType;
     body.commissionValue = all.commissionValue;
+  }
+  const lowKeys = ["commissionLowBelow", "commissionLowType", "commissionLowValue"];
+  if (!isMain && lowKeys.some((k) => all[k] !== before[k])) {
+    for (const k of lowKeys) body[k] = all[k];
   }
   return body;
 }

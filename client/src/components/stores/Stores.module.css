@@ -295,3 +295,11 @@
 .grantLevel {
   width: 160px;
 }
+/* Comisión reducida para reparaciones baratas. */
+.lowTier {
+  display: grid;
+  gap: var(--k-space-3);
+  padding: var(--k-space-3);
+  border: var(--k-border-w) solid var(--k-border);
+  border-radius: var(--k-radius-md);
+}

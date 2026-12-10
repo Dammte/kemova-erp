@@ -158,6 +158,56 @@ export class StoresService {
     return { type, value: value.toFixed(2) };
   }
 
+  /**
+   * The low-price commission a request leaves the store with, or undefined
+   * when it does not touch it. Threshold, type and value go together, and
+   * only on a store that has a normal commission to fall back on.
+   */
+  private static nextLowCommission(
+    dto: CreateStoreDto | UpdateStoreDto,
+    isMain: boolean,
+    hasCommission: boolean,
+  ):
+    | {
+        below: string | null;
+        type: CommissionType | null;
+        value: string | null;
+      }
+    | undefined {
+    const {
+      commissionLowBelow: below,
+      commissionLowType: type,
+      commissionLowValue: value,
+    } = dto;
+    if (below === undefined && type === undefined && value === undefined) {
+      return undefined;
+    }
+    if (
+      (below ?? null) === null &&
+      (type ?? null) === null &&
+      (value ?? null) === null
+    ) {
+      return { below: null, type: null, value: null };
+    }
+    if (below == null || !type || value == null) {
+      throw new BadRequestException(
+        'Indica el importe, el tipo y el valor de la comisión reducida',
+      );
+    }
+    if (isMain) {
+      throw new BadRequestException('La tienda principal no lleva comisión');
+    }
+    if (!hasCommission) {
+      throw new BadRequestException(
+        'Pon primero la comisión normal de la tienda',
+      );
+    }
+    if (type === CommissionType.PERCENT && value > 100) {
+      throw new BadRequestException('El porcentaje no puede pasar de 100');
+    }
+    return { below: below.toFixed(2), type, value: value.toFixed(2) };
+  }
+
   /** Commission history of a store, newest first. */
   async commissionHistory(
     id: string,
@@ -454,12 +504,16 @@ export class StoresService {
       dto.cashClosesAt ?? '20:00:00',
     );
     const commission = StoresService.nextCommission(dto, false);
+    const low = StoresService.nextLowCommission(dto, false, !!commission?.type);
     const saved = await this.stores.save(
       this.stores.create({
         ...dto,
         cashFloat: dto.cashFloat?.toFixed(2),
         commissionType: commission?.type ?? null,
         commissionValue: commission?.value ?? null,
+        commissionLowBelow: low?.below ?? null,
+        commissionLowType: low?.type ?? null,
+        commissionLowValue: low?.value ?? null,
         isMain: false,
         isActive: true,
       }),
@@ -508,12 +562,19 @@ export class StoresService {
       commission !== undefined &&
       (commission.type !== store.commissionType ||
         commission.value !== store.commissionValue);
+    const nextType = commission ? commission.type : store.commissionType;
+    let low = StoresService.nextLowCommission(dto, store.isMain, !!nextType);
+    // Without a normal commission there is nothing to reduce.
+    if (!nextType) low = { below: null, type: null, value: null };
     const deactivating = dto.isActive === false && store.isActive;
     Object.assign(store, {
       ...dto,
       cashFloat: dto.cashFloat?.toFixed(2) ?? store.cashFloat,
-      commissionType: commission ? commission.type : store.commissionType,
+      commissionType: nextType,
       commissionValue: commission ? commission.value : store.commissionValue,
+      commissionLowBelow: low ? low.below : store.commissionLowBelow,
+      commissionLowType: low ? low.type : store.commissionLowType,
+      commissionLowValue: low ? low.value : store.commissionLowValue,
     });
     const saved = await this.stores.save(store);
     if (commissionChanged) {
