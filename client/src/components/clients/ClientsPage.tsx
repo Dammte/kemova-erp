@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
-import { Button } from "@/components/ui";
+import { Button, PageTabs } from "@/components/ui";
 import { API_URL, apiFetch } from "@/lib/api";
 import { formatEur } from "@/lib/format";
 import { ClientCard } from "./ClientCard";
@@ -83,20 +83,15 @@ export function ClientsPage() {
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
         />
-        <div className={styles.tabs} role="tablist">
-          {[false, true].map((a) => (
-            <button
-              key={String(a)}
-              type="button"
-              role="tab"
-              aria-selected={archived === a}
-              className={styles.tab}
-              onClick={() => go({ archivados: a ? "1" : null, pagina: null })}
-            >
-              {a ? "Archivados" : "Activos"}
-            </button>
-          ))}
-        </div>
+        <PageTabs
+          label="Clientes"
+          tabs={[
+            { id: "activos", label: "Activos" },
+            { id: "archivados", label: "Archivados" },
+          ]}
+          current={archived ? "archivados" : "activos"}
+          onSelect={(t) => go({ archivados: t === "archivados" ? "1" : null, pagina: null })}
+        />
 
         {failed && (
           <div role="alert" className={styles.error}>

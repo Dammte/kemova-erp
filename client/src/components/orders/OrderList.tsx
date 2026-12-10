@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { AlertTriangle, ChevronLeft, ChevronRight, Clock, Search } from "lucide-react";
-import { Button, Checkbox, QuickFilters, STATUS_LABEL, type OrderStatus } from "@/components/ui";
+import { Button, Checkbox, PageTabs, QuickFilters, STATUS_LABEL, type OrderStatus } from "@/components/ui";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import { formatEur } from "@/lib/format";
 import {
@@ -289,20 +289,13 @@ export default function OrderList() {
     <div className={styles.page}>
       <h1 className={styles.title}>Órdenes</h1>
 
-      <nav className={styles.tabs} aria-label="Estado de las órdenes">
-        {TABS.map(({ tab, label }) => (
-          <button
-            key={tab}
-            type="button"
-            className={styles.tab}
-            aria-current={query.tab === tab ? "page" : undefined}
-            onClick={() => go({ tab })}
-          >
-            {label}
-            <span className={styles.count}>{data?.counts[tab] ?? "–"}</span>
-          </button>
-        ))}
-      </nav>
+      <PageTabs
+        label="Estado de las órdenes"
+        showZero
+        tabs={TABS.map(({ tab, label }) => ({ id: tab, label, count: data?.counts[tab] ?? null }))}
+        current={query.tab}
+        onSelect={(tab) => go({ tab })}
+      />
 
       <div className={styles.filters}>
         <label className={styles.search}>

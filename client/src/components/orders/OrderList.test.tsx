@@ -97,10 +97,10 @@ describe("OrderList", () => {
   it("opens on the open orders and shows each tab's count", async () => {
     await show();
     expect(requested()).toBe("/api/service-orders/list");
-    const tab = screen.getByRole("button", { name: /Abiertas/ });
-    expect(tab.getAttribute("aria-current")).toBe("page");
+    const tab = screen.getByRole("tab", { name: /Abiertas/ });
+    expect(tab.getAttribute("aria-selected")).toBe("true");
     expect(tab.textContent).toBe("Abiertas2");
-    expect(screen.getByRole("button", { name: /Todas/ }).textContent).toBe("Todas3");
+    expect(screen.getByRole("tab", { name: /Todas/ }).textContent).toBe("Todas3");
   });
 
   it("the total and balance open the payment dialog over the list, not the order", async () => {
@@ -222,7 +222,7 @@ describe("OrderList", () => {
     search = "tab=finalizado&vista=debt&page=2";
     await show();
     expect(requested()).toBe("/api/service-orders/list?tab=finalizado&view=debt&page=2");
-    fireEvent.click(screen.getByRole("button", { name: /Entregadas/ }));
+    fireEvent.click(screen.getByRole("tab", { name: /Entregadas/ }));
     expect(replace).toHaveBeenCalledWith("/ordenes?tab=entregado&vista=debt", { scroll: false });
   });
 
