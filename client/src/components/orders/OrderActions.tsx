@@ -194,25 +194,30 @@ export function OrderActions({
       />
     );
   } else if (step === "reopen") {
-    // Daniel, 2026-12-01: the stores reopen their cancelled orders too.
+    // Daniel, 2026-12-12: a partner store undoes a delivery (back to
+    // «Finalizado»); only the workshop reopens a delivered order for real.
+    const undoing = !partner && Boolean(order.location) && status === "entregado";
+    const target = undoing ? "finalizado" : "en_progreso";
     card = (
       <div className={styles.actionRow}>
         <p className={styles.hint}>
-          {status === "entregado"
-            ? "Vuelve a «En progreso»: se borran las fechas de finalizada y entregada y su comisión."
-            : status === "cancelado"
-              ? "Vuelve a «En progreso» y se borra el motivo de cancelación."
-              : "Vuelve a «En progreso» para seguir con la reparación."}
+          {undoing
+            ? "Vuelve a «Finalizado»: se borra la fecha de entrega. La finalización y la factura no cambian."
+            : status === "entregado"
+              ? "Vuelve a «En progreso»: se borran las fechas de finalizada y entregada y su comisión."
+              : status === "cancelado"
+                ? "Vuelve a «En progreso» y se borra el motivo de cancelación."
+                : "Vuelve a «En progreso» para seguir con la reparación."}
         </p>
         <Button
           variant="primary"
           icon={<RotateCcw size={16} aria-hidden />}
           loading={saving}
           onClick={async () => {
-            if (await patch({ status: "en_progreso" })) close();
+            if (await patch({ status: target })) close();
           }}
         >
-          Reabrir orden
+          {undoing ? "Deshacer entrega" : "Reabrir orden"}
         </Button>
         <Button variant="ghost" onClick={close}>
           Volver
@@ -286,7 +291,10 @@ export function OrderActions({
       case "reopen":
         // Daniel, 2026-12-12: a partner store does not reopen what was finished
         // or delivered (server storeStatusProblem); a cancelled one it does.
-        return (status === "finalizado" || closed) && (partner || !order.location || status === "cancelado");
+        return (
+          (status === "finalizado" || closed) &&
+          (partner || !order.location || status === "cancelado" || status === "entregado")
+        );
       case "warranty":
         return Boolean(order.warrantyOfId) && !closed;
       case "cancel":
@@ -388,7 +396,7 @@ export function OrderActions({
             icon={<RotateCcw size={16} aria-hidden />}
             onClick={() => setStep("reopen")}
           >
-            Reabrir orden…
+            {!partner && order.location && status === "entregado" ? "Deshacer entrega…" : "Reabrir orden…"}
           </Button>
         );
       case "print":
