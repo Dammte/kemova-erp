@@ -63,12 +63,29 @@ const STORE_STATUSES: ServiceStatus[] = [
 export function storeStatusProblem(
   from: ServiceStatus,
   to: ServiceStatus,
+  location?: OrderLocation | null,
 ): string | null {
   if (from === to) return null;
   if (!STORE_STATUSES.includes(to))
     return 'Ese estado lo pone el taller: la tienda pasa sus órdenes a En progreso, Cancelado o Entregado';
   if (to === ServiceStatus.ENTREGADO && from !== ServiceStatus.FINALIZADO)
     return 'Se entrega cuando el taller la ha finalizado';
+  // Daniel, 2026-12-12: what the workshop finished or the store delivered is
+  // not undone by the store (it would drop the order from the invoice): a
+  // customer who comes back is a warranty order; the workshop reopens.
+  if (
+    to === ServiceStatus.EN_PROGRESO &&
+    (from === ServiceStatus.FINALIZADO || from === ServiceStatus.ENTREGADO)
+  )
+    return 'Una orden finalizada o entregada la reabre el taller: si el cliente vuelve, abre una orden de garantía';
+  // Daniel, 2026-12-12: a store cancels only what it still holds and the
+  // workshop has not finished; otherwise the workshop decides what is billed.
+  if (to === ServiceStatus.CANCELADO) {
+    if (from === ServiceStatus.FINALIZADO || from === ServiceStatus.ENTREGADO)
+      return 'Una orden finalizada o entregada la cancela el taller';
+    if (location && AWAY.includes(location))
+      return `El equipo no está en la tienda (${LOCATION_LABEL[location]}): la cancela el taller`;
+  }
   return null;
 }
 

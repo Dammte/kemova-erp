@@ -107,7 +107,9 @@ export class ShipmentsService {
         (o) =>
           o.storeId !== ownerStoreId ||
           o.location !== from ||
-          o.status === ServiceStatus.CANCELADO ||
+          // A cancelled order still at the workshop goes back to its store.
+          (o.status === ServiceStatus.CANCELADO &&
+            from !== OrderLocation.AT_WORKSHOP) ||
           o.status === ServiceStatus.ENTREGADO,
       );
       if (wrong.length > 0) {
@@ -218,7 +220,10 @@ export class ShipmentsService {
       .andWhere('o.location = :from', { from })
       .andWhere('o.deletedAt IS NULL')
       .andWhere('o.status NOT IN (:...closed)', {
-        closed: [ServiceStatus.CANCELADO, ServiceStatus.ENTREGADO],
+        closed:
+          from === OrderLocation.AT_WORKSHOP
+            ? [ServiceStatus.ENTREGADO]
+            : [ServiceStatus.CANCELADO, ServiceStatus.ENTREGADO],
       })
       .orderBy('o.code', 'ASC')
       .take(CANDIDATES_LIMIT)
