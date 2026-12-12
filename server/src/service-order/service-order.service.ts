@@ -1049,7 +1049,11 @@ export class ServiceOrderService {
       const problem = transitionProblem(previousStatus, updateData.status);
       if (problem) throw new BadRequestException(problem);
       if (byHand && actor.role !== UserRole.SUPER_ADMIN) {
-        const notOwn = storeStatusProblem(previousStatus, updateData.status);
+        const notOwn = storeStatusProblem(
+          previousStatus,
+          updateData.status,
+          serviceOrder.location,
+        );
         if (notOwn && !(await this.isMainStore(serviceOrder.storeId))) {
           throw new ForbiddenException(notOwn);
         }

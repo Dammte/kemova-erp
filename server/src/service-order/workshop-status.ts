@@ -75,8 +75,11 @@ export function handoverMove(
   to: Handover,
 ): { location: OrderLocation } | { problem: string } {
   if (!location) return { problem: 'Es una orden del taller: no viaja.' };
-  if (status === ServiceStatus.CANCELADO || status === ServiceStatus.ENTREGADO)
-    return { problem: 'La orden ya está cerrada.' };
+  // A cancelled order still at the workshop can go back to its store.
+  const closed =
+    status === ServiceStatus.ENTREGADO ||
+    (status === ServiceStatus.CANCELADO && to === 'workshop');
+  if (closed) return { problem: 'La orden ya está cerrada.' };
   if (to === 'workshop') {
     if (location === OrderLocation.AT_STORE)
       return { location: OrderLocation.AT_WORKSHOP };

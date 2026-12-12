@@ -60,7 +60,30 @@ describe('storeStatusProblem (Daniel, 2026-12-10)', () => {
     expect(storeStatusProblem(S.PENDIENTE_CLIENTE, S.EN_PROGRESO)).toBeNull();
     expect(storeStatusProblem(S.EN_PROGRESO, S.CANCELADO)).toBeNull();
     expect(storeStatusProblem(S.FINALIZADO, S.ENTREGADO)).toBeNull();
-    expect(storeStatusProblem(S.ENTREGADO, S.EN_PROGRESO)).toBeNull();
+  });
+
+  it('does not let a store reopen what was finished or delivered', () => {
+    for (const from of [S.FINALIZADO, S.ENTREGADO])
+      expect(storeStatusProblem(from, S.EN_PROGRESO)).toMatch(
+        /reabre el taller/,
+      );
+    expect(storeStatusProblem(S.CANCELADO, S.EN_PROGRESO)).toBeNull();
+  });
+
+  it('cancels only an unfinished order that is in the store', () => {
+    expect(
+      storeStatusProblem(S.EN_PROGRESO, S.CANCELADO, L.AT_STORE),
+    ).toBeNull();
+    expect(
+      storeStatusProblem(S.EN_PROGRESO, S.CANCELADO, L.READY_AT_STORE),
+    ).toBeNull();
+    for (const away of [L.TO_WORKSHOP, L.AT_WORKSHOP, L.TO_STORE])
+      expect(storeStatusProblem(S.EN_PROGRESO, S.CANCELADO, away)).toMatch(
+        /la cancela el taller/,
+      );
+    expect(storeStatusProblem(S.FINALIZADO, S.CANCELADO, L.AT_STORE)).toMatch(
+      /cancela el taller/,
+    );
   });
 
   it("leaves the workshop's statuses to the workshop", () => {

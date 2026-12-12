@@ -194,7 +194,7 @@ export function OrderActions({
       />
     );
   } else if (step === "reopen") {
-    // Daniel, 2026-12-01: the stores reopen their own closed orders too.
+    // Daniel, 2026-12-01: the stores reopen their cancelled orders too.
     card = (
       <div className={styles.actionRow}>
         <p className={styles.hint}>
@@ -284,11 +284,15 @@ export function OrderActions({
       case "refund":
         return Boolean(onRefund) && refundable(payments).length > 0;
       case "reopen":
-        return status === "finalizado" || closed;
+        // Daniel, 2026-12-12: a partner store does not reopen what was finished
+        // or delivered (server storeStatusProblem); a cancelled one it does.
+        return (status === "finalizado" || closed) && (partner || !order.location || status === "cancelado");
       case "warranty":
         return Boolean(order.warrantyOfId) && !closed;
       case "cancel":
-        return !closed;
+        // Daniel, 2026-12-12: a store cancels only while it holds the device
+        // and the workshop has not finished it.
+        return !closed && (partner || !order.location || (status !== "finalizado" && !away));
       case "print":
         return status === "entregado";
       case "links":
