@@ -56,6 +56,29 @@ const REPORT: InvoiceReport = {
   registeredAt: null,
 };
 
+describe("correction lines (Daniel, 2026-12-12)", () => {
+  const fix = {
+    ...line("adj1", "MD-0001", "-121.00", "0.00"),
+    device: null,
+    adjustment: { description: "Anula MD-0001 facturada de más", orderId: "o1" },
+  };
+  const withFix: InvoiceReport = {
+    ...REPORT,
+    lines: [...REPORT.lines, fix],
+    toKenova: "-12.00",
+    store: { ...REPORT.store, taxId: "B12345678" },
+  };
+
+  it("goes in the Odoo sheet as a signed row and in the foot of the invoice", () => {
+    const csv = odooCsv(withFix)!;
+    expect(csv).toContain(
+      "B12345678,2026-11,MD-0001,2026-11-15,,Corrección: Anula MD-0001 facturada de más,-121.00,0.00",
+    );
+    expect(reportCsv(withFix)).toContain("Anula MD-0001 facturada de más");
+    expect(reportCsv(withFix)).toContain("Total;;;;;-9,92;-2,08;-12,00");
+  });
+});
+
 describe("billing helpers", () => {
   it("names months and goes back one", () => {
     expect(monthName("2026-11")).toBe("noviembre de 2026");

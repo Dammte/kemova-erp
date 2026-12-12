@@ -1,5 +1,9 @@
+import { Type } from 'class-transformer';
 import {
   IsNotEmpty,
+  IsNumber,
+  Max,
+  Min,
   IsOptional,
   IsString,
   IsUUID,
@@ -37,4 +41,26 @@ export class RegisterInvoiceDto {
   @IsNotEmpty({ message: 'Escribe el número de factura de Odoo' })
   @MaxLength(120)
   odooRef: string;
+}
+
+/**
+ * A correction line: signed, VAT included. Negative cancels something
+ * already invoiced; positive bills something that was missed.
+ */
+export class AdjustmentDto {
+  @IsString()
+  @IsNotEmpty({ message: 'Explica la corrección' })
+  @MaxLength(200)
+  description: string;
+
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2, allowNaN: false, allowInfinity: false })
+  @Min(-100000)
+  @Max(100000)
+  amount: number;
+
+  /** The order it corrects, if any. */
+  @IsOptional()
+  @IsUUID()
+  orderId?: string;
 }

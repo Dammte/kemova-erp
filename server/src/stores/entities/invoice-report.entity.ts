@@ -35,6 +35,11 @@ export interface InvoiceReportLine {
   commissionAmount: string;
   /** Left out of the invoice, and why. */
   excluded?: { reason: string } | null;
+  /**
+   * A correction line (Daniel, 2026-12-12), not an order: `price` is its signed
+   * amount, `orderId` its own id, and `orderId` of the order it corrects, if any.
+   */
+  adjustment?: { description: string; orderId: string | null } | null;
 }
 
 /**
@@ -139,6 +144,47 @@ export class InvoiceExclusion {
 
   @Column({ type: 'varchar', length: 200 })
   reason: string;
+
+  @Column({ type: 'uuid', nullable: true })
+  createdById: string | null;
+
+  @CreateDateColumn({ type: 'timestamptz' })
+  createdAt: Date;
+}
+
+/**
+ * A correction on a report (Daniel, 2026-12-12): a signed amount, with VAT as
+ * the order prices, added to the store's invoice of a later month to repair
+ * what an already invoiced order got wrong. Negative cancels.
+ */
+@Entity('invoice_adjustments')
+@Check('CHK_invoice_adjustments_amount', `"amount" <> 0`)
+export class InvoiceAdjustment {
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
+
+  @ManyToOne(() => InvoiceReport, { onDelete: 'CASCADE' })
+  @JoinColumn({
+    name: 'reportId',
+    foreignKeyConstraintName: 'FK_invoice_adjustments_report',
+  })
+  report?: InvoiceReport;
+
+  @Column('uuid')
+  reportId: string;
+
+  /** The order it corrects, if any (no foreign key, like the exclusions). */
+  @Column({ type: 'uuid', nullable: true })
+  orderId: string | null;
+
+  @Column({ type: 'varchar', length: 30, nullable: true })
+  orderCode: string | null;
+
+  @Column({ type: 'varchar', length: 200 })
+  description: string;
+
+  @Column({ type: 'numeric', precision: 12, scale: 2 })
+  amount: string;
 
   @Column({ type: 'uuid', nullable: true })
   createdById: string | null;

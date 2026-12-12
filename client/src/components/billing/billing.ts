@@ -39,6 +39,11 @@ export interface ReportLine {
   /** The price minus the store's commission. */
   toKenova: string;
   excluded: { reason: string } | null;
+  /**
+   * A correction line (Daniel, 2026-12-12), not an order: `price` is its
+   * signed amount, `orderId` its own id.
+   */
+  adjustment?: { description: string; orderId: string | null } | null;
 }
 
 /** GET /api/invoice-reports?month=: a partner store's month, opened or not. */
@@ -128,7 +133,7 @@ export function reportCsv(r: InvoiceReport): string {
       return [
         cell(l.orderCode),
         l.finishedAt.slice(0, 10),
-        cell(l.device ?? ""),
+        cell(l.adjustment?.description ?? l.device ?? ""),
         comma(Math.round(Number(l.price) * 100)),
         comma(Math.round(Number(l.commissionAmount) * 100)),
         comma(b),
@@ -174,8 +179,14 @@ export function odooCsv(r: InvoiceReport): string | null {
         r.month,
         quoted(l.orderCode),
         l.finishedAt.slice(0, 10),
-        quoted(l.device ?? ""),
-        quoted(l.device ? `Reparación ${l.device}` : "Reparación"),
+        quoted(l.adjustment ? "" : (l.device ?? "")),
+        quoted(
+          l.adjustment
+            ? `Corrección: ${l.adjustment.description}`
+            : l.device
+              ? `Reparación ${l.device}`
+              : "Reparación",
+        ),
         dot(l.price),
         dot(l.commissionAmount),
       ].join(","),

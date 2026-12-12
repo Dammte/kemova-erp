@@ -322,6 +322,15 @@ export class FinanceService {
          ${invoiced}
         GROUP BY 1`,
     );
+    // Daniel, 2026-12-12: the correction lines of the invoices count in the
+    // month of the invoice they go on.
+    const corrections = await byMonth(
+      `SELECT r.month AS month, sum(a.amount)::text AS v
+         FROM invoice_adjustments a JOIN invoice_reports r ON r.id = a."reportId"
+        WHERE r.month >= to_char($1::date, 'YYYY-MM')
+          AND r.month < to_char(($1::date) + make_interval(months => $2::int), 'YYYY-MM')
+        GROUP BY 1`,
+    );
     const commission = await byMonth(
       `SELECT ${madrid('o."finishedAt"')} AS month,
               sum(coalesce(o."commissionAmount", 0))::text AS v
@@ -370,7 +379,7 @@ export class FinanceService {
 
     const rows: FinanceMonth[] = months.map((month) => {
       const d = cents(direct.get(month)?.v);
-      const p = cents(partner.get(month)?.v);
+      const p = cents(partner.get(month)?.v) + cents(corrections.get(month)?.v);
       const gross = d + p;
       const income = Math.round((gross * 100) / (100 + VAT));
       const partsNet = cents(parts.get(month)?.v);

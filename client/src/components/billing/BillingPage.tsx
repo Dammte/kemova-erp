@@ -263,6 +263,8 @@ function Report({
   >(null);
   const [other, setOther] = useState("");
   const [odooRef, setOdooRef] = useState("");
+  const [fixText, setFixText] = useState("");
+  const [fixAmount, setFixAmount] = useState("");
   const status = r.status ?? "none";
   const review = r.status === "review";
   const included = r.lines.filter((l) => !l.excluded);
@@ -362,6 +364,13 @@ function Report({
                   asking={leaving === l.orderId}
                   columns={columns}
                   onAsk={() => ask(l)}
+                  onRemoveAdjustment={() =>
+                    void call(
+                      `${base}/adjustments/${l.orderId}`,
+                      { method: "DELETE" },
+                      "No se ha podido eliminar la corrección.",
+                    )
+                  }
                   form={
                     <div className={styles.leave}>
                       <SegmentedControl
@@ -409,6 +418,62 @@ function Report({
             </tbody>
           </table>
         </div>
+      )}
+
+      {review && (
+        <form
+          className={styles.leave}
+          aria-label="Añadir una corrección"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const amount = Number(fixAmount.replace(",", "."));
+            if (!fixText.trim() || !Number.isFinite(amount) || amount === 0) {
+              setProblem(
+                "Escribe qué se corrige y un importe distinto de 0 (con signo menos para restar).",
+              );
+              return;
+            }
+            void call(
+              `${base}/adjustments`,
+              {
+                method: "POST",
+                body: JSON.stringify({
+                  description: fixText.trim(),
+                  amount: Math.round(amount * 100) / 100,
+                }),
+              },
+              "No se ha podido añadir la corrección.",
+            ).then((ok) => {
+              if (ok) {
+                setFixText("");
+                setFixAmount("");
+              }
+            });
+          }}
+        >
+          <p className={styles.muted}>
+            ¿Algo ya facturado salió mal? La orden no se toca: aquí lo corriges
+            con una línea. Importe con IVA, en negativo para restar (p. ej.
+            −80 anula una orden facturada de más).
+          </p>
+          <TextField
+            label="Qué se corrige (nombra la orden)"
+            value={fixText}
+            maxLength={200}
+            onChange={(e) => setFixText(e.target.value)}
+          />
+          <TextField
+            label="Importe (€, con IVA)"
+            value={fixAmount}
+            inputMode="decimal"
+            onChange={(e) => setFixAmount(e.target.value)}
+          />
+          <div className={styles.leaveActions}>
+            <Button size="sm" type="submit" loading={busy}>
+              Añadir corrección
+            </Button>
+          </div>
+        </form>
       )}
 
       {excluded.length > 0 && (
@@ -615,6 +680,7 @@ function LineRows({
   asking,
   columns,
   onAsk,
+  onRemoveAdjustment,
   form,
 }: {
   line: ReportLine;
@@ -622,8 +688,35 @@ function LineRows({
   asking: boolean;
   columns: number;
   onAsk: () => void;
+  onRemoveAdjustment: () => void;
   form: ReactNode;
 }) {
+  if (l.adjustment) {
+    return (
+      <tr>
+        <td>{l.orderCode}</td>
+        <td>{day(l.finishedAt)}</td>
+        <td>
+          <em>Corrección:</em> {l.adjustment.description}
+        </td>
+        <td className={num.num}>{formatEur(l.price)}</td>
+        <td className={num.num}>{formatEur(l.commissionAmount)}</td>
+        <td className={num.num}>{formatEur(l.toKenova)}</td>
+        {review && (
+          <td>
+            <button
+              type="button"
+              className={styles.link}
+              aria-label={`Eliminar la corrección: ${l.adjustment.description}`}
+              onClick={onRemoveAdjustment}
+            >
+              Eliminar
+            </button>
+          </td>
+        )}
+      </tr>
+    );
+  }
   return (
     <>
       <tr className={asking ? styles.asking : undefined}>

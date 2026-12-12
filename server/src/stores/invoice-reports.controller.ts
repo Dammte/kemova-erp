@@ -14,6 +14,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import type { AuthUser } from '../auth/auth.types';
 import { UserRole } from '../users/entities/user.entity';
 import {
+  AdjustmentDto,
   ExcludeOrderDto,
   MarkReadyDto,
   OpenInvoiceReportDto,
@@ -64,6 +65,25 @@ export class InvoiceReportsController {
     @CurrentUser() actor: AuthUser,
   ) {
     return this.reports.include(id, orderId, actor);
+  }
+
+  /** A correction line (signed) on a report in review. */
+  @Post(':id/adjustments')
+  addAdjustment(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AdjustmentDto,
+    @CurrentUser() actor: AuthUser,
+  ) {
+    return this.reports.addAdjustment(id, dto, actor);
+  }
+
+  @Delete(':id/adjustments/:adjustmentId')
+  removeAdjustment(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('adjustmentId', ParseUUIDPipe) adjustmentId: string,
+    @CurrentUser() actor: AuthUser,
+  ) {
+    return this.reports.removeAdjustment(id, adjustmentId, actor);
   }
 
   @Post(':id/ready')
