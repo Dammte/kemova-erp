@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { User } from '../users/entities/user.entity';
 import {
+  InvoiceAdjustment,
   InvoiceExclusion,
   InvoiceReport,
 } from './entities/invoice-report.entity';
@@ -24,6 +25,7 @@ import { StoresService } from './stores.service';
       StoreGrant,
       InvoiceReport,
       InvoiceExclusion,
+      InvoiceAdjustment,
       User,
     ]),
   ],

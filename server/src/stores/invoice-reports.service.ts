@@ -8,6 +8,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import type { AuthUser } from '../auth/auth.types';
 import {
+  InvoiceAdjustment,
   InvoiceExclusion,
   InvoiceReport,
   InvoiceReportLine,
@@ -36,6 +37,7 @@ const current = (l: StoredReportLine): InvoiceReportLine => ({
   price: l.price ?? l.amountPaid ?? '0.00',
   commissionAmount: l.commissionAmount,
   excluded: l.excluded ?? null,
+  adjustment: l.adjustment ?? null,
 });
 
 export interface ReportLineView extends InvoiceReportLine {
@@ -76,6 +78,8 @@ export class InvoiceReportsService {
     private readonly reports: Repository<InvoiceReport>,
     @InjectRepository(InvoiceExclusion)
     private readonly exclusions: Repository<InvoiceExclusion>,
+    @InjectRepository(InvoiceAdjustment)
+    private readonly adjustments: Repository<InvoiceAdjustment>,
     @InjectRepository(Store)
     private readonly stores: Repository<Store>,
     private readonly storesService: StoresService,
@@ -113,7 +117,9 @@ export class InvoiceReportsService {
       odooRef: r.odooRef,
       readyAt: r.readyAt,
       registeredAt: r.registeredAt,
-      orders: r.lines ? r.lines.filter((l) => !l.excluded).length : null,
+      orders: r.lines
+        ? r.lines.filter((l) => !l.excluded && !l.adjustment).length
+        : null,
       toKenova: r.lines ? euros(InvoiceReportsService.sum(r.lines)) : null,
     }));
   }
@@ -141,16 +147,39 @@ export class InvoiceReportsService {
       : await this.storesService.commissionMonth(storeId, asked, actor);
     const row = await this.stores.findOneByOrFail({ id: storeId });
     const store = { id: storeId, name: row.name, taxId: row.taxId };
-    const source: InvoiceReportLine[] =
-      report?.lines?.map(current) ??
-      live!.lines.map((l) => ({
+    // The corrections of a report in review live in their own table; once
+    // ready they are frozen with the lines.
+    const corrections =
+      report && !report.lines
+        ? (
+            await this.adjustments.find({
+              where: { reportId: report.id },
+              order: { createdAt: 'ASC' },
+            })
+          ).map(
+            (a): InvoiceReportLine => ({
+              orderId: a.id,
+              orderCode: a.orderCode ?? 'AJUSTE',
+              finishedAt: a.createdAt.toISOString(),
+              device: null,
+              price: a.amount,
+              commissionAmount: '0.00',
+              excluded: null,
+              adjustment: { description: a.description, orderId: a.orderId },
+            }),
+          )
+        : [];
+    const source: InvoiceReportLine[] = report?.lines?.map(current) ?? [
+      ...live!.lines.map((l) => ({
         orderId: l.orderId,
         orderCode: l.orderCode,
         finishedAt: new Date(l.finishedAt).toISOString(),
         device: l.device,
         price: l.price,
         commissionAmount: l.commissionAmount,
-      }));
+      })),
+      ...corrections,
+    ];
     const out = new Map(
       (report?.exclusions ?? []).map((e) => [e.orderId, e.reason]),
     );
@@ -171,7 +200,7 @@ export class InvoiceReportsService {
       month: asked,
       status: report?.status ?? null,
       lines,
-      orders: billed.length,
+      orders: billed.filter((l) => !l.adjustment).length,
       collected: euros(billed.reduce((n, l) => n + cents(l.price), 0)),
       commission: euros(
         billed.reduce((n, l) => n + cents(l.commissionAmount), 0),
@@ -224,7 +253,7 @@ export class InvoiceReportsService {
   ) {
     const report = await this.inReview(id);
     const view = await this.view(report.storeId, report.month, actor);
-    if (!view.lines.some((l) => l.orderId === orderId)) {
+    if (!view.lines.some((l) => l.orderId === orderId && !l.adjustment)) {
       throw new NotFoundException('Esa orden no está en el informe');
     }
     await this.exclusions.upsert(
@@ -246,6 +275,57 @@ export class InvoiceReportsService {
     return this.view(report.storeId, report.month, actor);
   }
 
+  /**
+   * Adds a correction line to a report in review (Daniel, 2026-12-12): what an
+   * already invoiced order got wrong is repaired here, with a signed amount
+   * (VAT included, like the prices), instead of changing the order.
+   */
+  async addAdjustment(
+    id: string,
+    dto: { description: string; amount: number; orderId?: string },
+    actor: AuthUser,
+  ) {
+    if (!dto.amount) {
+      throw new BadRequestException(
+        'El importe de la corrección no puede ser 0',
+      );
+    }
+    const report = await this.inReview(id);
+    let orderCode: string | null = null;
+    if (dto.orderId) {
+      const [order] = await this.adjustments.manager.query<{ code: string }[]>(
+        `SELECT code FROM service_orders WHERE id = $1 AND "storeId" = $2`,
+        [dto.orderId, report.storeId],
+      );
+      if (!order) {
+        throw new NotFoundException('Esa orden no es de la tienda del informe');
+      }
+      orderCode = order.code;
+    }
+    await this.adjustments.save(
+      this.adjustments.create({
+        reportId: id,
+        orderId: dto.orderId ?? null,
+        orderCode,
+        description: dto.description.trim(),
+        amount: dto.amount.toFixed(2),
+        createdById: actor.id,
+      }),
+    );
+    return this.view(report.storeId, report.month, actor);
+  }
+
+  /** Deletes a correction of a report still in review. */
+  async removeAdjustment(id: string, adjustmentId: string, actor: AuthUser) {
+    const report = await this.inReview(id);
+    const gone = await this.adjustments.delete({
+      id: adjustmentId,
+      reportId: id,
+    });
+    if (!gone.affected) throw new NotFoundException('Corrección no encontrada');
+    return this.view(report.storeId, report.month, actor);
+  }
+
   /** Reviewed: the lines are frozen, ready to be typed into Odoo. */
   async markReady(id: string, note: string | undefined, actor: AuthUser) {
     const report = await this.inReview(id);
@@ -263,6 +343,7 @@ export class InvoiceReportsService {
       price: l.price,
       commissionAmount: l.commissionAmount,
       excluded: l.excluded,
+      adjustment: l.adjustment ?? null,
     }));
     report.status = InvoiceReportStatus.READY;
     report.readyAt = new Date();
