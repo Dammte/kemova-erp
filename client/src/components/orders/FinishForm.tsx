@@ -28,7 +28,7 @@ export function finishPayload(
 ) {
   return {
     status: "finalizado" as const,
-    // Optional (Daniel, 2026-12-06): an empty box clears it.
+    // Required since 2026-12-12 (the server asks for it too).
     workDone: workDone.trim() || null,
     testsDone: TESTS.map(([t]) => t).filter((t) => tests.includes(t)),
     result,
@@ -86,7 +86,6 @@ export function FinishForm({
   onSubmitAndDeliver?: (payload: ReturnType<typeof finishPayload>) => void;
 }) {
   const [work, setWork] = useState(initialWork);
-  const [noteOpen, setNoteOpen] = useState(Boolean(initialWork.trim()));
   const [tests, setTests] = useState<Test[]>([]);
   const [result, setResult] = useState<Result | null>(null);
   const [reason, setReason] = useState<Reason | null>(null);
@@ -101,7 +100,10 @@ export function FinishForm({
       ? reason === "Otro"
         ? "Escribe el motivo"
         : "Elige el motivo"
-      : null;
+      : // Daniel, 2026-12-12: the workshop always leaves what it did.
+        !work.trim()
+        ? "Indica el trabajo realizado"
+        : null;
 
   const payload = () => finishPayload(work, tests, result ?? "repaired", reasonText, used);
   const toggle = (t: Test) => setTests((s) => (s.includes(t) ? s.filter((x) => x !== t) : [...s, t]));
@@ -185,49 +187,29 @@ export function FinishForm({
       </ActionSection>
 
       <ActionSection>
-        {noteOpen ? (
-          <>
-            <label className={styles.label} htmlFor="finish-work">
-              Trabajo realizado <span className={styles.muted}>· opcional, sale en el resguardo de entrega</span>
-            </label>
-            <textarea
-              id="finish-work"
-              className={styles.textarea}
-              value={work}
-              maxLength={1000}
-              rows={3}
-              onChange={(e) => setWork(e.target.value)}
-            />
-            <p className={styles.actions}>
-              {NOTE_TEMPLATES.map((t) => (
-                <Button
-                  key={t}
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setWork((w) => (w.trim() ? `${w.trim().replace(/\.?$/, ".")} ${t}.` : `${t}.`))}
-                >
-                  + {t}
-                </Button>
-              ))}
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setWork("");
-                  setNoteOpen(false);
-                }}
-              >
-                Quitar nota
-              </Button>
-            </p>
-          </>
-        ) : (
-          <p className={styles.actions}>
-            <Button variant="ghost" size="sm" onClick={() => setNoteOpen(true)}>
-              Añadir nota para el resguardo
+        <label className={styles.label} htmlFor="finish-work">
+          Trabajo realizado <span className={styles.muted}>· obligatorio, sale en el resguardo de entrega</span>
+        </label>
+        <textarea
+          id="finish-work"
+          className={styles.textarea}
+          value={work}
+          maxLength={1000}
+          rows={3}
+          onChange={(e) => setWork(e.target.value)}
+        />
+        <p className={styles.actions}>
+          {NOTE_TEMPLATES.map((t) => (
+            <Button
+              key={t}
+              variant="ghost"
+              size="sm"
+              onClick={() => setWork((w) => (w.trim() ? `${w.trim().replace(/\.?$/, ".")} ${t}.` : `${t}.`))}
+            >
+              + {t}
             </Button>
-          </p>
-        )}
+          ))}
+        </p>
       </ActionSection>
 
       {money && money.total > 0 && (

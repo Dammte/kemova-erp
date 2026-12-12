@@ -65,6 +65,8 @@ describe('Store reopening and cancelling', () => {
     const o = await order();
     await call('patch', sa, `/api/service-orders/${o.id}`, {
       status: 'finalizado',
+      result: 'repaired',
+      workDone: 'Reparada',
     });
     const res = await call('patch', vc, `/api/service-orders/${o.id}`, {
       status: 'en_progreso',
@@ -104,6 +106,8 @@ describe('Store reopening and cancelling', () => {
     const finished = await order();
     await call('patch', sa, `/api/service-orders/${finished.id}`, {
       status: 'finalizado',
+      result: 'repaired',
+      workDone: 'Reparada',
     });
     expect(
       (

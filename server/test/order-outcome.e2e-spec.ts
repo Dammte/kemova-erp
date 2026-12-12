@@ -166,3 +166,64 @@ describe('Order outcome and warranty claims', () => {
     expect(res.body.warrantyRejectedReason).toBe('Golpe en la pantalla nueva');
   });
 });
+
+describe('Finishing needs the result and the work done (Daniel, 2026-12-12)', () => {
+  let t: TestContext;
+  let sa: string;
+  let clientId: string;
+
+  const patch = (id: string, body: object) =>
+    t
+      .http()
+      .patch(`/api/service-orders/${id}`)
+      .set('Cookie', sa)
+      .set('Origin', ORIGIN)
+      .send(body);
+
+  beforeAll(async () => {
+    t = await createTestApp();
+    sa = await t.login(t.superAdmin.email);
+    clientId = (
+      await t
+        .http()
+        .post('/api/clients')
+        .set('Cookie', sa)
+        .set('Origin', ORIGIN)
+        .send({ firstName: 'Iker' })
+    ).body.id;
+  });
+  afterAll(() => t.close());
+
+  it('refuses to finish without the result or the work, and finishes with both', async () => {
+    const id = (
+      await t
+        .http()
+        .post('/api/service-orders')
+        .set('Cookie', sa)
+        .set('Origin', ORIGIN)
+        .send({ clientId, totalPrice: 50 })
+    ).body.id;
+    for (const body of [
+      { status: 'finalizado' },
+      { status: 'finalizado', result: 'repaired' },
+      { status: 'finalizado', workDone: 'Pantalla' },
+      { status: 'finalizado', result: 'repaired', workDone: '   ' },
+    ]) {
+      const res = await patch(id, body);
+      expect(res.status).toBe(400);
+      expect(res.body.message).toMatch(/resultado.*trabajo realizado/);
+    }
+    expect(
+      (
+        await patch(id, {
+          status: 'finalizado',
+          result: 'repaired',
+          workDone: 'Pantalla',
+        })
+      ).status,
+    ).toBe(200);
+    // Delivering what is already finished, or undoing it, asks for nothing more.
+    expect((await patch(id, { status: 'entregado' })).status).toBe(200);
+    expect((await patch(id, { status: 'finalizado' })).status).toBe(200);
+  });
+});

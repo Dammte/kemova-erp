@@ -35,7 +35,11 @@ describe('Order lifecycle dates and cancel reason', () => {
 
   it('records when an order is finished and when it is delivered', async () => {
     const o = await newOrder();
-    const finished = await setStatus(o.id, { status: 'finalizado' });
+    const finished = await setStatus(o.id, {
+      status: 'finalizado',
+      result: 'repaired',
+      workDone: 'Reparada',
+    });
     expect(finished.finishedAt).not.toBeNull();
     expect(finished.deliveredAt).toBeNull();
 
@@ -55,7 +59,11 @@ describe('Order lifecycle dates and cancel reason', () => {
     const o = await newOrder();
     await setStatus(o.id, { status: 'entregado' });
     // The store reopens its own delivered order (Daniel, 2026-12-01).
-    const back = await setStatus(o.id, { status: 'finalizado' });
+    const back = await setStatus(o.id, {
+      status: 'finalizado',
+      result: 'repaired',
+      workDone: 'Reparada',
+    });
     expect(back.finishedAt).not.toBeNull();
     expect(back.deliveredAt).toBeNull();
     const reopened = await setStatus(o.id, { status: 'en_progreso' });

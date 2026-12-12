@@ -43,6 +43,8 @@ describe('Commission of each partner store', () => {
     // The workshop finishes it; then the store delivers it.
     await send('patch', sa, `/api/service-orders/${id}`, {
       status: 'finalizado',
+      result: 'repaired',
+      workDone: 'Reparada',
     });
     const res = await send('patch', vc, `/api/service-orders/${id}`, {
       status: 'entregado',

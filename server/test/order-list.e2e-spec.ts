@@ -58,7 +58,12 @@ describe('Order list', () => {
       code: string;
     };
   const setStatus = (id: string, status: string) =>
-    send('patch', main, `/api/service-orders/${id}`, { status });
+    send('patch', main, `/api/service-orders/${id}`, {
+      status,
+      ...(status === 'finalizado'
+        ? { result: 'repaired', workDone: 'Reparada' }
+        : {}),
+    });
 
   let urgent: { id: string; code: string };
   let oldMedium: { id: string; code: string };

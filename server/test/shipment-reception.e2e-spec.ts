@@ -145,6 +145,8 @@ describe('Receiving shipments with the scanner', () => {
       (
         await patch(sa, `/api/service-orders/${order.id}`, {
           status: 'finalizado',
+          result: 'repaired',
+          workDone: 'Reparada',
         })
       ).status,
     ).toBe(200);
@@ -182,6 +184,8 @@ describe('Receiving shipments with the scanner', () => {
     );
     await patch(sa, `/api/service-orders/${order.id}`, {
       status: 'finalizado',
+      result: 'repaired',
+      workDone: 'Reparada',
     });
     const res = await patch(vc, `/api/service-orders/${order.id}`, {
       status: 'entregado',

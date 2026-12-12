@@ -47,6 +47,8 @@ describe("An order's own commission", () => {
     // The workshop finishes it; then the store delivers it.
     await send('patch', sa, `/api/service-orders/${id}`, {
       status: 'finalizado',
+      result: 'repaired',
+      workDone: 'Reparada',
     });
     const res = await send('patch', vc, `/api/service-orders/${id}`, {
       status: 'entregado',
@@ -143,6 +145,8 @@ describe("An order's own commission", () => {
     await setCommission(id, { type: 'percent', value: 10 });
     const done = await send('patch', sa, `/api/service-orders/${id}`, {
       status: 'finalizado',
+      result: 'repaired',
+      workDone: 'Reparada',
     });
     expect(done.status).toBe(200);
     expect(await frozenAmount(id)).toBe('10.00');
@@ -158,6 +162,8 @@ describe("An order's own commission", () => {
     const id = await newOrder(80, 0);
     await send('patch', sa, `/api/service-orders/${id}`, {
       status: 'finalizado',
+      result: 'repaired',
+      workDone: 'Reparada',
     });
     // As an order finished before 2026-12-10 was left: nothing frozen yet.
     await t.db.query(

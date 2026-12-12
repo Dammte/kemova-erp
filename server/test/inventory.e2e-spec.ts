@@ -245,7 +245,12 @@ describe('Inventory and parts consumption', () => {
         .patch(`/api/service-orders/${id}`)
         .set('Cookie', cookie)
         .set('Origin', ORIGIN)
-        .send({ status: 'finalizado', workDone: 'Pantalla nueva', parts });
+        .send({
+          status: 'finalizado',
+          result: 'repaired',
+          workDone: 'Pantalla nueva',
+          parts,
+        });
       const [order] = await t.db.query<{ status: string }[]>(
         `SELECT status FROM service_orders WHERE id = $1`,
         [id],

@@ -1071,6 +1071,19 @@ export class ServiceOrderService {
     Object.assign(serviceOrder, updateData);
     ServiceOrderService.applyLifecycle(serviceOrder, previousStatus);
     ServiceOrderService.checkOutcome(serviceOrder, updateData);
+    // Daniel, 2026-12-12: an order is not finished without saying how it came
+    // out and what was done (the quote that is rejected sets its own).
+    if (
+      byHand &&
+      updateData.status === ServiceStatus.FINALIZADO &&
+      previousStatus !== ServiceStatus.FINALIZADO &&
+      previousStatus !== ServiceStatus.ENTREGADO &&
+      (!serviceOrder.result || !serviceOrder.workDone?.trim())
+    ) {
+      throw new BadRequestException(
+        'Para finalizar indica el resultado (reparada o no) y el trabajo realizado',
+      );
+    }
     // The workshop moving a partner store's order while it has the device
     // moves its own status too.
     if (

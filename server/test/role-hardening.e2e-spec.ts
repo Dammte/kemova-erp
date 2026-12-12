@@ -168,7 +168,12 @@ describe('What only the administrator may do', () => {
       })
     ).body.id as string;
     const status = (cookie: string, to: string) =>
-      send('patch', cookie, `/api/service-orders/${id}`, { status: to });
+      send('patch', cookie, `/api/service-orders/${id}`, {
+        status: to,
+        ...(to === 'finalizado'
+          ? { result: 'repaired', workDone: 'Reparada' }
+          : {}),
+      });
 
     for (const to of ['pendiente_cliente', 'pendiente_piezas', 'finalizado']) {
       const res = await status(vc, to);
