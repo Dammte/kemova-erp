@@ -917,6 +917,8 @@ export class ServiceOrderService {
       );
     }
     const serviceOrder = await this.findOne(id, actor, 'write');
+    const priceBefore = Number(serviceOrder.totalPrice ?? 0);
+    const warrantyBefore = serviceOrder.warrantyOfId ?? null;
     // A granted order's money stays with its own store: its cash, its payments.
     const own = scopedStoreId(actor);
     if (
@@ -1093,6 +1095,28 @@ export class ServiceOrderService {
       throw new BadRequestException(
         `El equipo aún no ha vuelto a la tienda (${LOCATION_LABEL[serviceOrder.location]})`,
       );
+    }
+
+    // Daniel, 2026-12-12: what is already invoiced is not changed behind the
+    // invoice's back; a mistake is corrected with an adjustment line instead.
+    const moneyChanged =
+      Number(serviceOrder.totalPrice ?? 0) !== priceBefore ||
+      (serviceOrder.warrantyOfId ?? null) !== warrantyBefore;
+    const leavesFinished =
+      serviceOrder.status !== previousStatus &&
+      serviceOrder.status !== ServiceStatus.FINALIZADO &&
+      serviceOrder.status !== ServiceStatus.ENTREGADO;
+    if (moneyChanged || leavesFinished) {
+      const invoice = await this.invoicedIn(id);
+      if (invoice) {
+        throw new ConflictException({
+          message:
+            invoice.status === 'registered'
+              ? `Esta orden ya está facturada (factura de ${invoice.month}, apuntada en Odoo): no se cambia su precio ni se reabre o cancela. Para corregirla, añade una corrección en la siguiente factura (Facturación).`
+              : `Esta orden está en la factura de ${invoice.month}, que ya está lista para Odoo. Vuelve esa factura a revisión para cambiarla, o corrígela con una línea de corrección en la siguiente.`,
+          code: 'ORDER_INVOICED',
+        });
+      }
     }
 
     // Daniel, 2026-12-10: a partner store's order is invoiced when it is
@@ -1331,6 +1355,27 @@ export class ServiceOrderService {
       );
     });
     return this.commission(id, actor);
+  }
+
+  /**
+   * The closed invoice (ready for Odoo or registered) this order is billed
+   * in, or null: its frozen lines name it and did not leave it out.
+   */
+  private async invoicedIn(
+    orderId: string,
+  ): Promise<{ month: string; status: string } | null> {
+    const [row] = await this.dataSource.query<
+      { month: string; status: string }[]
+    >(
+      `SELECT r.month, r.status FROM invoice_reports r,
+              jsonb_array_elements(r.lines) l
+        WHERE r.status <> 'review' AND r.lines IS NOT NULL
+          AND l->>'orderId' = $1
+          AND coalesce(l->'excluded', 'null'::jsonb) = 'null'::jsonb
+        LIMIT 1`,
+      [orderId],
+    );
+    return row ?? null;
   }
 
   /** Whether the store is the workshop's own, whose staff set every status. */
