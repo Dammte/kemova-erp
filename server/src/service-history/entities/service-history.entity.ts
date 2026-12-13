@@ -26,10 +26,23 @@ export class ServiceHistory {
   @Column({ type: 'text', nullable: true })
   partsReplaced: string;
 
-  @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true })
+  /** Internal cost (fase 1.5): never loaded with an order's history. */
+  @Column({
+    type: 'decimal',
+    precision: 10,
+    scale: 2,
+    nullable: true,
+    select: false,
+  })
   partsCost: number;
 
-  @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true })
+  @Column({
+    type: 'decimal',
+    precision: 10,
+    scale: 2,
+    nullable: true,
+    select: false,
+  })
   laborCost: number;
 
   @ManyToOne(() => User, (user) => user.serviceHistories, { nullable: true })

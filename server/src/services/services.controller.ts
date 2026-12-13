@@ -73,18 +73,21 @@ export class ServicesController {
     description: 'Filtrar por disponibilidad (true/false)',
   })
   findAll(
+    @CurrentUser() user: AuthUser,
     @Query('category') category?: string,
     @Query('available') available?: string,
   ) {
+    // The cost columns only go to the owner (fase 1.5).
+    const owner = user.role === UserRole.SUPER_ADMIN;
     if (category) {
-      return this.servicesService.findByCategory(category);
+      return this.servicesService.findByCategory(category, owner);
     }
 
     if (available === 'true') {
-      return this.servicesService.findAvailable();
+      return this.servicesService.findAvailable(owner);
     }
 
-    return this.servicesService.findAll();
+    return this.servicesService.findAll(owner);
   }
 
   /**
@@ -140,8 +143,11 @@ export class ServicesController {
   })
   @ApiResponse({ status: 404, description: 'Servicio no encontrado' })
   @ApiParam({ name: 'name', description: 'Nombre del servicio' })
-  findByName(@Param('name') name: string) {
-    return this.servicesService.findByName(name);
+  findByName(@Param('name') name: string, @CurrentUser() user: AuthUser) {
+    return this.servicesService.findByName(
+      name,
+      user.role === UserRole.SUPER_ADMIN,
+    );
   }
 
   /** How many of the usual repairs have no general service yet. */
@@ -223,8 +229,11 @@ export class ServicesController {
   })
   @ApiResponse({ status: 404, description: 'Servicio no encontrado' })
   @ApiParam({ name: 'id', description: 'ID del servicio' })
-  findOne(@Param('id', ParseUUIDPipe) id: string) {
-    return this.servicesService.findOne(id);
+  findOne(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.servicesService.findOne(id, user.role === UserRole.SUPER_ADMIN);
   }
 
   @Patch(':id')

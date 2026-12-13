@@ -5,6 +5,7 @@ import cookieParser = require('cookie-parser');
 import helmet from 'helmet';
 import { AllExceptionsFilter } from './filters/all-exceptions.filter';
 import { allowedOrigins } from './security/origin-check.middleware';
+import { OwnerOnlyFieldsInterceptor } from './security/owner-only-fields.interceptor';
 
 /**
  * Everything that must be identical in production and in the e2e tests.
@@ -36,4 +37,6 @@ export function setupApp(app: INestApplication) {
     }),
   );
   app.useGlobalFilters(new AllExceptionsFilter());
+  // Costs and margins never reach a partner store, whatever the endpoint.
+  app.useGlobalInterceptors(new OwnerOnlyFieldsInterceptor());
 }
