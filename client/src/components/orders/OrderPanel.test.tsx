@@ -1134,6 +1134,7 @@ describe("order helpers", () => {
         updatedAt: null,
         updatedBy: null,
       },
+      { trigger: "cancelled", name: "Cancelado", when: "", body: "Hola {nombre}, {orden} cancelada. {tienda}", isBase: true, updatedAt: null, updatedBy: null },
     ];
     const NOTICE = {
       id: "n1",
@@ -1181,6 +1182,16 @@ describe("order helpers", () => {
       expect(JSON.parse(String((post?.[1] as RequestInit).body))).toEqual({ trigger: "ready", body: text.value });
       expect(screen.getByRole("status").textContent).toBe("Aviso «Listo para recoger» apuntado en el historial.");
       expect(onChanged).toHaveBeenCalled();
+    });
+
+    it("opens WhatsApp with the text for the order's status, without noting it", async () => {
+      extra({ status: "cancelado" });
+      render(<OrderPanel id="o1" code="MP-0142" fullHref="/serviceOrders/o1" onClose={onClose} onChanged={onChanged} />);
+      await act(async () => {});
+      expect(screen.getByRole("link", { name: "WhatsApp" }).getAttribute("href")).toBe(
+        `https://wa.me/34612345678?text=${encodeURIComponent("Hola Lucía, MP-0142 cancelada. Kemova Medina")}`,
+      );
+      expect(fetchMock.mock.calls.some(([u, i]) => String(u).endsWith("/notices") && (i as RequestInit)?.method === "POST")).toBe(false);
     });
 
     it("shows each notice sent in the history, with who sent it and the text", async () => {

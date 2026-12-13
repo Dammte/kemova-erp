@@ -17,7 +17,7 @@ import { shopDays, type OrderDetail } from "./orderDetail";
 import styles from "./OrderPanel.module.css";
 
 /** The order's store templates and the store's name, for {tienda}. */
-function useTemplates(storeId: string | undefined) {
+export function useTemplates(storeId: string | undefined) {
   const [templates, setTemplates] = useState<MessageTemplate[] | null>(null);
   const [storeName, setStoreName] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -27,7 +27,9 @@ function useTemplates(storeId: string | undefined) {
     apiFetch(`${API_URL}/message-templates${qs}`)
       .then(async (res) => {
         if (!res.ok) throw new Error(String(res.status));
-        if (live) setTemplates((await res.json()) as MessageTemplate[]);
+        const list: unknown = await res.json();
+        if (!Array.isArray(list)) throw new Error("templates");
+        if (live) setTemplates(list as MessageTemplate[]);
       })
       .catch(() => live && setFailed(true));
     if (storeId) {
@@ -41,6 +43,17 @@ function useTemplates(storeId: string | undefined) {
     };
   }, [storeId]);
   return { templates, storeName, failed };
+}
+
+/**
+ * The text that fits the order's status now (the suggested notice), with the
+ * order's data in, or null while the templates load or if they fail.
+ */
+export function useStatusMessage(order: OrderDetail): string | null {
+  const { templates, storeName } = useTemplates(order.storeId);
+  const trigger = suggestedTrigger(order.status, shopDays(order));
+  const template = templates?.find((t) => t.trigger === trigger);
+  return template ? renderTemplate(template.body, orderValues(order, storeName ?? "Kemova")) : null;
 }
 
 export function orderValues(order: OrderDetail, tienda: string): TemplateValues {

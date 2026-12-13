@@ -3,7 +3,16 @@
  * The rules match the server's (message-templates/templates.ts), so the editor
  * says what is wrong before saving.
  */
-export const TEMPLATE_TRIGGERS = ["received", "waiting_parts", "ready", "reminder_15", "reminder_30"] as const;
+export const TEMPLATE_TRIGGERS = [
+  "received",
+  "waiting_parts",
+  "waiting_client",
+  "ready",
+  "reminder_15",
+  "reminder_30",
+  "delivered",
+  "cancelled",
+] as const;
 export type TemplateTrigger = (typeof TEMPLATE_TRIGGERS)[number];
 
 export const TEMPLATE_VARIABLES = ["nombre", "modelo", "orden", "total", "saldo", "tienda"] as const;
@@ -132,11 +141,15 @@ export interface OrderNotice {
 }
 
 /**
- * The notice that fits the order now (design 2.5): parts on order, ready to
- * collect (then the 15- and 30-day reminders), or received for anything else.
+ * The notice that fits the order now (design 2.5): parts on order, waiting on
+ * the client, ready to collect (then the 15- and 30-day reminders), delivered,
+ * cancelled, or received while it is in progress.
  */
 export function suggestedTrigger(status: string, daysWaiting: number | null): TemplateTrigger {
   if (status === "pendiente_piezas") return "waiting_parts";
+  if (status === "pendiente_cliente") return "waiting_client";
+  if (status === "entregado") return "delivered";
+  if (status === "cancelado") return "cancelled";
   if (status === "finalizado") {
     if ((daysWaiting ?? 0) >= 30) return "reminder_30";
     if ((daysWaiting ?? 0) >= 15) return "reminder_15";
