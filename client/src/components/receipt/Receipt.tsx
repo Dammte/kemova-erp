@@ -90,6 +90,13 @@ export function Receipt({
         {order.accessories && <p>Deja: {order.accessories}</p>}
       </section>
 
+      {order.workDoneOnReceipt && order.workDone && (
+        <section className={styles.section}>
+          <p className={styles.label}>Trabajo realizado</p>
+          <p>{order.workDone}</p>
+        </section>
+      )}
+
       <section className={styles.section}>
         {order.lines.length > 0 && (
           <ul className={styles.lines}>

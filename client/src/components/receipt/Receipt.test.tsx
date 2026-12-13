@@ -105,6 +105,16 @@ describe("Receipt", () => {
     expect(text).not.toContain("Firma");
   });
 
+  it("prints the work done only when it was asked for at finish (Daniel, 2026-12-13)", () => {
+    const done = { ...ORDER, status: "finalizado", workDone: "Sustituida la pantalla." } as const;
+    render(<Receipt order={done} payments={PAYMENTS} store={STORE} format="ticket" />);
+    expect(screen.queryByText("Trabajo realizado")).toBeNull();
+    cleanup();
+    render(<Receipt order={{ ...done, workDoneOnReceipt: true }} payments={PAYMENTS} store={STORE} format="ticket" />);
+    screen.getByText("Trabajo realizado");
+    screen.getByText("Sustituida la pantalla.");
+  });
+
   it("on A4 adds the client's id and the waiver instead of the quote", () => {
     render(<Receipt order={{ ...ORDER, waivesQuote: true }} payments={PAYMENTS} store={STORE} format="a4" />);
     const text = screen.getByRole("article", { name: "Resguardo" }).textContent ?? "";

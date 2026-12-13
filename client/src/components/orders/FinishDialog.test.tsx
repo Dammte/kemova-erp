@@ -38,12 +38,6 @@ const show = async () => {
   render(<FinishDialog row={ROW} onClose={onClose} onFinished={onFinished} onOpen={onOpen} />);
   await act(async () => {});
 };
-/** Design R5 B·5.1: the result has no default, and the note is folded. */
-const repaired = () => {
-  fireEvent.click(screen.getByLabelText("Reparado"));
-  ensureWork();
-  ensureWork();
-};
 const writeWork = (text: string) => {
   fireEvent.change(screen.getByLabelText(/Trabajo realizado/), { target: { value: text } });
 };
@@ -51,49 +45,50 @@ const patches = () =>
   fetchMock.mock.calls
     .filter(([, i]) => (i as RequestInit | undefined)?.method === "PATCH")
     .map(([, i]) => JSON.parse((i as RequestInit).body as string));
-
-/** Daniel, 2026-12-12: the work done is required to finish. */
-function ensureWork() {
-  const el = screen.getByLabelText(/Trabajo realizado/) as HTMLTextAreaElement;
-  if (!el.value.trim()) fireEvent.change(el, { target: { value: "Trabajo hecho" } });
-}
+const finish = async () => {
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Finalizar orden" }));
+  });
+};
 
 describe("«Finalizar» from the list", () => {
-  it("asks for the result and the work done before it lets finish", async () => {
+  it("finishes with nothing to fill in (Daniel, 2026-12-13: no result, no tests)", async () => {
     await show();
     screen.getByRole("dialog", { name: "Finalizar MP-0142" });
     screen.getByText("Lucía Fernández · Apple iPhone 13");
-    // The button says what is missing until the result is chosen.
-    expect(screen.getByRole("button", { name: "Elige el resultado" }).getAttribute("aria-disabled")).toBe("true");
-    fireEvent.click(screen.getByLabelText("Reparado"));
-    expect(screen.getByRole("button", { name: "Indica el trabajo realizado" }).getAttribute("aria-disabled")).toBe("true");
-    ensureWork();
-    expect(screen.getByRole("button", { name: "Finalizar orden" }).getAttribute("aria-disabled")).toBeNull();
-  });
-
-  it("finishes with the work, tests and result, then offers to open the order", async () => {
-    await show();
-    repaired();
-    writeWork("Pantalla cambiada");
-    fireEvent.click(screen.getByLabelText("Táctil"));
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Finalizar orden" }));
-    });
-    expect(patches()).toEqual([
-      { status: "finalizado", workDone: "Pantalla cambiada", testsDone: ["touch"], result: "repaired", notRepairedReason: null },
-    ]);
+    expect(screen.queryByLabelText("Reparado")).toBeNull();
+    expect(screen.queryByText("Pruebas hechas")).toBeNull();
+    // The receipt option only appears once there is work to print.
+    expect(screen.queryByRole("switch", { name: "Mostrar en el ticket de entrega" })).toBeNull();
+    await finish();
+    expect(patches()).toEqual([{ status: "finalizado", workDone: null, workDoneOnReceipt: false }]);
     expect(onFinished).toHaveBeenCalledOnce();
     screen.getByRole("dialog", { name: "MP-0142 finalizada" });
     fireEvent.click(screen.getByRole("button", { name: "Abrir la orden" }));
     expect(onOpen).toHaveBeenCalledOnce();
   });
 
+  it("keeps the work off the ticket unless asked", async () => {
+    await show();
+    writeWork(" Pantalla cambiada ");
+    const onTicket = screen.getByRole("switch", { name: "Mostrar en el ticket de entrega" });
+    expect(onTicket.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(onTicket);
+    await finish();
+    expect(patches()).toEqual([{ status: "finalizado", workDone: "Pantalla cambiada", workDoneOnReceipt: true }]);
+  });
+
   it("starts from the work already written when the order was reopened", async () => {
     fetchMock.mockImplementation(async (url: string) =>
-      url === "/api/service-orders/o1" ? json({ id: "o1", workDone: "Batería cambiada" }) : json({}, 404),
+      url === "/api/service-orders/o1"
+        ? json({ id: "o1", workDone: "Batería cambiada", workDoneOnReceipt: true })
+        : json({}, 404),
     );
     await show();
     expect((screen.getByLabelText(/Trabajo realizado/) as HTMLTextAreaElement).value).toBe("Batería cambiada");
+    expect(
+      screen.getByRole("switch", { name: "Mostrar en el ticket de entrega" }).getAttribute("aria-checked"),
+    ).toBe("true");
   });
 
   it("a store does not see stock; a partner takes the parts used out of it", async () => {
@@ -103,24 +98,16 @@ describe("«Finalizar» from the list", () => {
 
     role = "SUPER_ADMIN";
     await show();
-    repaired();
-    writeWork("Pantalla cambiada");
     fireEvent.change(screen.getByLabelText("Buscar pieza del inventario"), { target: { value: "pantalla" } });
     fireEvent.click(screen.getByRole("option", { name: /Pantalla iPhone 13 · SCR-IP13 · stock 3/ }));
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Finalizar orden" }));
-    });
+    await finish();
     expect(patches()[0]).toMatchObject({ parts: [{ inventoryId: "i1", quantity: 1 }] });
   });
 
   it("says why the server refused, and stays open", async () => {
     patchStatus = 400;
     await show();
-    repaired();
-    writeWork("Pantalla cambiada");
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Finalizar orden" }));
-    });
+    await finish();
     expect(screen.getByRole("alert").textContent).toBe("La orden está cancelada");
     expect(onFinished).not.toHaveBeenCalled();
     screen.getByRole("dialog", { name: "Finalizar MP-0142" });
@@ -128,7 +115,6 @@ describe("«Finalizar» from the list", () => {
 
   it("Ctrl+Intro confirms and Esc closes", async () => {
     await show();
-    repaired();
     writeWork("Pantalla cambiada");
     const work = screen.getByLabelText(/Trabajo realizado/);
     await act(async () => {

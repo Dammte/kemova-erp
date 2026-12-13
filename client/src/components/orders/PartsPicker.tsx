@@ -83,7 +83,7 @@ export function PartsPicker({ used, onChange }: { used: UsedPart[]; onChange: (u
     onChange(used.map((u) => (u.part.id === id ? { ...u, quantity } : u)));
 
   return (
-    <fieldset className={styles.group}>
+    <fieldset className={`${styles.group} ${styles.parts}`}>
       <legend className={styles.label}>
         Repuestos usados <span className={styles.muted}>· se descuentan del inventario y quedan en el historial</span>
       </legend>
@@ -94,13 +94,15 @@ export function PartsPicker({ used, onChange }: { used: UsedPart[]; onChange: (u
             const stock = part.stock ?? 0;
             const short = quantity > stock;
             return (
-              <li key={part.id}>
-                <span>
-                  {part.name}
+              <li key={part.id} className={styles.partRow}>
+                <span className={styles.partText}>
+                  <span className={styles.partName} title={part.name}>
+                    {part.name}
+                  </span>
                   <span className={short ? styles.stockShort : styles.muted}>
                     {short
-                      ? ` · ${stock > 0 ? `hay ${stock}` : "sin stock"} · quedará en ${units(stock - quantity)}`
-                      : ` · stock ${stock} → ${stock - quantity}`}
+                      ? `${stock > 0 ? `Hay ${stock}` : "Sin stock"} · quedará en ${units(stock - quantity)}`
+                      : `Stock ${stock} → ${stock - quantity}`}
                   </span>
                 </span>
                 <span className={styles.partControls}>

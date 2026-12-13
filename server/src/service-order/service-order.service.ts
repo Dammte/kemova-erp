@@ -194,7 +194,10 @@ export class ServiceOrderService {
     const status = order.status;
     const finished =
       status === ServiceStatus.FINALIZADO || status === ServiceStatus.ENTREGADO;
+    // Daniel, 2026-12-13: finishing means repaired; what is not repaired is
+    // cancelled. Only a rejected quote finishes as «not repaired».
     if (!finished) order.result = null;
+    else order.result ??= OrderResult.REPAIRED;
     if (order.result !== OrderResult.NOT_REPAIRED) {
       order.notRepairedReason = null;
     }
@@ -1071,19 +1074,6 @@ export class ServiceOrderService {
     Object.assign(serviceOrder, updateData);
     ServiceOrderService.applyLifecycle(serviceOrder, previousStatus);
     ServiceOrderService.checkOutcome(serviceOrder, updateData);
-    // Daniel, 2026-12-12: an order is not finished without saying how it came
-    // out and what was done (the quote that is rejected sets its own).
-    if (
-      byHand &&
-      updateData.status === ServiceStatus.FINALIZADO &&
-      previousStatus !== ServiceStatus.FINALIZADO &&
-      previousStatus !== ServiceStatus.ENTREGADO &&
-      (!serviceOrder.result || !serviceOrder.workDone?.trim())
-    ) {
-      throw new BadRequestException(
-        'Para finalizar indica el resultado (reparada o no) y el trabajo realizado',
-      );
-    }
     // The workshop moving a partner store's order while it has the device
     // moves its own status too.
     if (

@@ -104,6 +104,11 @@ export class UpdateServiceOrderDto extends PartialType(
   @IsOptional()
   workDone?: string | null;
 
+  /** Prints the work done on the receipt. */
+  @IsBoolean()
+  @IsOptional()
+  workDoneOnReceipt?: boolean;
+
   @IsArray()
   @ArrayUnique()
   @IsIn(ORDER_TESTS, { each: true })

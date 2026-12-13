@@ -12,14 +12,14 @@ import styles from "./OrderList.module.css";
 
 type Step =
   | { kind: "loading" }
-  | { kind: "form"; work: string }
+  | { kind: "form"; work: string; onReceipt: boolean }
   | { kind: "failed" }
   | { kind: "done" };
 
 /**
  * Design R3 3.2: «Finalizar» straight from the list, without opening the
- * order. Asks for the work done, the tests, the result and, for the partners,
- * the parts used, which come out of stock in the same step.
+ * order. Asks only for the optional work done and, for the partners, the
+ * parts used, which come out of stock in the same step.
  */
 export function FinishDialog({
   row,
@@ -47,8 +47,16 @@ export function FinishDialog({
     apiFetch(`${API_URL}/service-orders/${row.id}`)
       .then(async (res) => {
         if (!res.ok) throw new Error();
-        const order = (await res.json()) as { workDone: string | null };
-        if (live) setStep({ kind: "form", work: order.workDone ?? "" });
+        const order = (await res.json()) as {
+          workDone: string | null;
+          workDoneOnReceipt?: boolean;
+        };
+        if (live)
+          setStep({
+            kind: "form",
+            work: order.workDone ?? "",
+            onReceipt: order.workDoneOnReceipt ?? false,
+          });
       })
       .catch(() => live && setStep({ kind: "failed" }));
     return () => {
@@ -113,6 +121,7 @@ export function FinishDialog({
       {step.kind === "form" && (
         <FinishForm
           initialWork={step.work}
+          initialOnReceipt={step.onReceipt}
           saving={saving}
           withParts={user?.role === "SUPER_ADMIN"}
           onCancel={onClose}

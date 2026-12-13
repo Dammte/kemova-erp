@@ -148,7 +148,7 @@ const patches = () =>
     .filter(([, init]) => (init as RequestInit | undefined)?.method === "PATCH")
     .map(([url, init]) => [url, JSON.parse((init as RequestInit).body as string)]);
 
-/** Daniel, 2026-12-12: the work done is required to finish. */
+/** Writes some work done when there is none. */
 function ensureWork() {
   const el = screen.getByLabelText(/Trabajo realizado/) as HTMLTextAreaElement;
   if (!el.value.trim()) fireEvent.change(el, { target: { value: "Trabajo hecho" } });
@@ -187,7 +187,7 @@ describe("OrderPanel", () => {
     // An important note is shown above the tabs, whichever is open.
     expect(screen.getByRole("list", { name: "Notas importantes" }).textContent).toBe("No restaurar sin llamar");
     screen.getByText("Cambio de pantalla");
-    screen.getByText("Sin trabajo realizado todavía · se escribe al finalizar.");
+    screen.getByText("Sin trabajo realizado todavía · opcional, se escribe al finalizar.");
     expect(screen.getByRole("link", { name: "Ficha" }).getAttribute("href")).toBe("/serviceOrders/o1");
 
     tab("Historial");
@@ -433,59 +433,25 @@ describe("OrderPanel", () => {
 });
 
 describe("OrderPanel next step", () => {
-  it("finishes the order with the work done, the tests and the result", async () => {
+  it("finishes with only the optional work done (Daniel, 2026-12-13)", async () => {
     role = "SUPER_ADMIN";
     await open();
     fireEvent.click(screen.getByRole("button", { name: "Finalizar…" }));
-    // Design R5 B·5.1: the result first; the button says what is missing.
-    screen.getByRole("button", { name: "Elige el resultado" });
-
-    // The work done is optional (Daniel, 2026-12-06) and folded.
+    // No result and no tests: finishing means repaired.
+    expect(screen.queryByLabelText("Reparado")).toBeNull();
+    expect(screen.queryByText("Pruebas hechas")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "+ Sustituida la pantalla" }));
     fireEvent.change(screen.getByLabelText(/Trabajo realizado/), { target: { value: " Pantalla cambiada " } });
-    fireEvent.click(screen.getByLabelText("Carga"));
-    fireEvent.click(screen.getByLabelText("Táctil"));
-    fireEvent.click(screen.getByLabelText("No reparado"));
-    screen.getByRole("button", { name: "Elige el motivo" });
-    fireEvent.click(screen.getByLabelText("Otro"));
-    fireEvent.change(screen.getByLabelText("Por qué no se repara"), { target: { value: "Placa dañada" } });
     const reads = fetchMock.mock.calls.length;
     fireEvent.click(screen.getByRole("button", { name: "Finalizar orden" }));
     await act(async () => {});
 
     expect(patches()).toEqual([
-      [
-        "/api/service-orders/o1",
-        {
-          status: "finalizado",
-          workDone: "Pantalla cambiada",
-          testsDone: ["touch", "charging"],
-          result: "not_repaired",
-          notRepairedReason: "Placa dañada",
-        },
-      ],
+      ["/api/service-orders/o1", { status: "finalizado", workDone: "Pantalla cambiada", workDoneOnReceipt: false }],
     ]);
     expect(onChanged).toHaveBeenCalledTimes(1);
     // The panel reloads the order after the change.
     expect(fetchMock.mock.calls.length).toBeGreaterThan(reads + 1);
-  });
-
-  it("sends a repaired order without a reason", async () => {
-    role = "SUPER_ADMIN";
-    await open();
-    fireEvent.click(screen.getByRole("button", { name: "Finalizar…" }));
-    fireEvent.click(screen.getByLabelText("Reparado"));
-    ensureWork();
-    fireEvent.click(screen.getByRole("button", { name: "+ Sustituida la pantalla" }));
-    fireEvent.change(screen.getByLabelText(/Trabajo realizado/), { target: { value: "Batería nueva" } });
-    fireEvent.click(screen.getByRole("button", { name: "Finalizar orden" }));
-    await act(async () => {});
-    expect(patches()[0][1]).toEqual({
-      status: "finalizado",
-      workDone: "Batería nueva",
-      testsDone: [],
-      result: "repaired",
-      notRepairedReason: null,
-    });
   });
 
   it.each([
@@ -603,9 +569,6 @@ describe("OrderPanel next step", () => {
     role = "SUPER_ADMIN";
     await open();
     fireEvent.click(screen.getByRole("button", { name: "Finalizar…" }));
-    // Only offered once nothing is missing.
-    expect(screen.queryByRole("button", { name: "Finalizar y entregar…" })).toBeNull();
-    fireEvent.click(screen.getByLabelText("Reparado"));
     ensureWork();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Finalizar y entregar…" }));
@@ -718,8 +681,6 @@ describe("OrderPanel parts used", () => {
     await open();
     fireEvent.click(screen.getByRole("button", { name: "Finalizar…" }));
     await act(async () => {});
-    fireEvent.click(screen.getByLabelText("Reparado"));
-    ensureWork();
   };
 
   it("is a card of its own, with what the customer reported in view", async () => {
@@ -728,11 +689,6 @@ describe("OrderPanel parts used", () => {
     const card = screen.getByRole("form", { name: "Finalizar MP-0142" });
     within(card).getByRole("heading", { name: "Finalizar MP-0142" });
     within(card).getByText("Avería declarada: Pantalla");
-    within(card).getByText("· 0 de 6");
-    fireEvent.click(within(card).getByLabelText("Carga"));
-    within(card).getByText("· 1 de 6");
-    fireEvent.click(within(card).getByRole("button", { name: "Marcar todas" }));
-    within(card).getByText("· 6 de 6");
   });
 
   it("a partner adds the parts used and they leave stock with the finish", async () => {
@@ -741,7 +697,7 @@ describe("OrderPanel parts used", () => {
     fireEvent.change(screen.getByLabelText("Buscar pieza del inventario"), { target: { value: "pantalla ip" } });
     fireEvent.click(screen.getByRole("option", { name: /Pantalla iPhone 13 · SCR-IP13 · stock 3/ }));
     fireEvent.change(screen.getByLabelText("Cantidad de Pantalla iPhone 13"), { target: { value: "2" } });
-    screen.getByText(/stock 3 → 1/);
+    screen.getByText("Stock 3 → 1");
     fireEvent.click(screen.getByRole("button", { name: "Finalizar orden" }));
     await act(async () => {});
     expect(patches()[0][1]).toMatchObject({ status: "finalizado", parts: [{ inventoryId: "i1", quantity: 2 }] });
@@ -752,7 +708,7 @@ describe("OrderPanel parts used", () => {
     await startFinish();
     fireEvent.change(screen.getByLabelText("Buscar pieza del inventario"), { target: { value: "BAT" } });
     fireEvent.click(screen.getByRole("option", { name: /Batería Galaxy A54/ }));
-    screen.getByText(/sin stock · quedará en −1/);
+    screen.getByText("Sin stock · quedará en −1");
     screen.getByText(/el stock quedará en negativo en Inventario/);
     const finish = screen.getByRole("button", { name: "Finalizar orden" });
     expect(finish.getAttribute("aria-disabled")).toBeNull();

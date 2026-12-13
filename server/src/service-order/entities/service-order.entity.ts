@@ -374,9 +374,13 @@ export class ServiceOrder {
   @Column({ type: 'varchar', length: 200, nullable: true })
   appointmentNote?: string | null;
 
-  /** What was done, printed on the delivery receipt. */
+  /** What was done; optional (Daniel, 2026-12-13). */
   @Column({ type: 'varchar', length: 1000, nullable: true })
   workDone?: string | null;
+
+  /** Whether the receipt prints the work done; off unless asked for. */
+  @Column({ type: 'boolean', default: false })
+  workDoneOnReceipt: boolean;
 
   @Column('text', { array: true, default: () => "'{}'" })
   testsDone: OrderTest[];

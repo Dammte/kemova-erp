@@ -144,6 +144,7 @@ export function OrderActions({
         money={{ total: Number(order.totalPrice ?? 0), paid: Number(order.amountPaid ?? 0) }}
         reported={order.reportedFaults.map((f) => FAULT_LABEL[f] ?? f).join(", ") || null}
         initialWork={order.workDone ?? ""}
+        initialOnReceipt={order.workDoneOnReceipt ?? false}
         saving={saving}
         withParts={partner}
         onCancel={close}
