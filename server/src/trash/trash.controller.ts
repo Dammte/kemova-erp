@@ -1,5 +1,6 @@
 import {
   Controller,
+  Delete,
   Get,
   HttpCode,
   Param,
@@ -44,5 +45,16 @@ export class TrashController {
     @CurrentUser() actor: AuthUser,
   ) {
     return this.trash.restore(kind, id, actor.id);
+  }
+
+  /** Erases for good what is in the bin, when nothing depends on it. */
+  @Delete(':kind/:id')
+  @HttpCode(204)
+  purge(
+    @Param('kind') kind: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() actor: AuthUser,
+  ) {
+    return this.trash.purge(kind, id, actor.id);
   }
 }

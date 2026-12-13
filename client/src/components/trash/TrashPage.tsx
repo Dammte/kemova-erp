@@ -12,6 +12,7 @@ import {
   deletedLine,
   listUrl,
   openHref,
+  erasedText,
   restoredText,
   type TrashItem,
   type TrashKind,
@@ -50,6 +51,8 @@ function Trash() {
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [restored, setRestored] = useState<TrashItem | null>(null);
+  const [asking, setAsking] = useState<string | null>(null);
+  const [erased, setErased] = useState<string | null>(null);
 
   // The search waits until typing stops.
   useEffect(() => {
@@ -101,6 +104,35 @@ function Trash() {
     }
   };
 
+  // Daniel, 2026-12-13: erase for good something made by mistake, after a
+  // second click; the server refuses what money, invoices or shipments use.
+  const purge = async (item: TrashItem) => {
+    setBusy(item.id);
+    setProblem(null);
+    setRestored(null);
+    setErased(null);
+    try {
+      const res = await apiFetch(`${API_URL}/trash/${item.kind}/${item.id}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        setProblem(
+          await errorMessage(res, `No se ha podido eliminar ${item.title}.`),
+        );
+      } else {
+        setErased(erasedText(item));
+      }
+    } catch {
+      setProblem(
+        `No se ha podido eliminar ${item.title}: revisa la conexión y vuelve a intentarlo.`,
+      );
+    } finally {
+      setBusy(null);
+      setAsking(null);
+      setReload((n) => n + 1);
+    }
+  };
+
   const pages = data ? Math.max(1, Math.ceil(data.total / TRASH_PAGE_SIZE)) : 1;
   const filtered = kind !== null || q.trim() !== "";
 
@@ -145,6 +177,11 @@ function Trash() {
           </Link>
         </p>
       )}
+      {erased && (
+        <p className={styles.ok} role="status">
+          {erased}
+        </p>
+      )}
       {problem && (
         <p className={styles.error} role="alert">
           {problem}
@@ -186,15 +223,46 @@ function Trash() {
                 </p>
                 <p className={styles.muted}>{deletedLine(item)}</p>
               </div>
-              <Button
-                size="sm"
-                loading={busy === item.id}
-                loadingText="Restaurando…"
-                aria-label={`Restaurar ${item.title}`}
-                onClick={() => void restore(item)}
-              >
-                Restaurar
-              </Button>
+              {asking === item.id ? (
+                <div className={styles.confirm} role="group" aria-label={`Eliminar ${item.title}`}>
+                  <p>¿Eliminar {item.title} para siempre? No se puede deshacer.</p>
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    loading={busy === item.id}
+                    loadingText="Eliminando…"
+                    onClick={() => void purge(item)}
+                  >
+                    Sí, eliminar
+                  </Button>
+                  <Button size="sm" onClick={() => setAsking(null)}>
+                    Cancelar
+                  </Button>
+                </div>
+              ) : (
+                <>
+                  <Button
+                    size="sm"
+                    loading={busy === item.id}
+                    loadingText="Restaurando…"
+                    aria-label={`Restaurar ${item.title}`}
+                    onClick={() => void restore(item)}
+                  >
+                    Restaurar
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label={`Eliminar definitivamente ${item.title}`}
+                    onClick={() => {
+                      setProblem(null);
+                      setAsking(item.id);
+                    }}
+                  >
+                    Eliminar…
+                  </Button>
+                </>
+              )}
             </li>
           ))}
         </ul>
@@ -223,8 +291,9 @@ function Trash() {
       )}
 
       <p className={styles.muted}>
-        Nada se borra del todo: al restaurar, una orden vuelve con su número, su
-        historial y sus cobros.
+        Al restaurar, una orden vuelve con su número, su historial y sus cobros.
+        «Eliminar…» la borra para siempre, y solo si no tiene cobros, factura,
+        envíos ni piezas gastadas; un cliente, solo si no tiene órdenes.
       </p>
     </PageLayout>
   );

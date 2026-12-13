@@ -45,15 +45,19 @@ const fetchMock = vi.fn();
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status });
 let restoreAnswer: () => Response;
+let purgeAnswer: () => Response;
 
 beforeEach(() => {
   user = SUPER;
   restoreAnswer = () => new Response(null, { status: 204 });
+  purgeAnswer = () => new Response(null, { status: 204 });
   fetchMock.mockReset();
   fetchMock.mockImplementation(async (url: string, init?: RequestInit) =>
     init?.method === "POST"
       ? restoreAnswer()
-      : json({ items: [ORDER, PART], total: 2 }),
+      : init?.method === "DELETE"
+        ? purgeAnswer()
+        : json({ items: [ORDER, PART], total: 2 }),
   );
   vi.stubGlobal("fetch", fetchMock);
 });
@@ -118,6 +122,55 @@ describe("TrashPage", () => {
     await act(async () => {});
     screen.getByRole("alert");
     screen.getByText("No está en la papelera");
+  });
+
+  it("erases an item for good only after a second click", async () => {
+    await show();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Eliminar definitivamente VC-0022" }),
+    );
+    const ask = screen.getByRole("group", { name: "Eliminar VC-0022" });
+    within(ask).getByText(
+      "¿Eliminar VC-0022 para siempre? No se puede deshacer.",
+    );
+    fireEvent.click(within(ask).getByRole("button", { name: "Cancelar" }));
+    expect(
+      screen.queryByRole("group", { name: "Eliminar VC-0022" }),
+    ).toBeNull();
+    const deletes = () =>
+      fetchMock.mock.calls.filter(
+        (c) => (c[1] as RequestInit | undefined)?.method === "DELETE",
+      );
+    expect(deletes()).toHaveLength(0);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Eliminar definitivamente VC-0022" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Sí, eliminar" }));
+    await act(async () => {});
+    expect(deletes().map((c) => c[0])).toEqual(["/api/trash/order/o22"]);
+    screen.getByText(
+      "VC-0022 se ha eliminado para siempre, con su equipo si no lo usa otra orden.",
+    );
+    expect(lists()).toHaveLength(2);
+  });
+
+  it("says why something cannot be erased", async () => {
+    purgeAnswer = () =>
+      json(
+        {
+          message:
+            "Tiene cobros o devoluciones apuntados: quedan en la caja, así que no se borra del todo",
+        },
+        409,
+      );
+    await show();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Eliminar definitivamente VC-0022" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Sí, eliminar" }));
+    await act(async () => {});
+    within(screen.getByRole("alert")).getByText(/Tiene cobros o devoluciones/);
   });
 
   it("an empty bin says so", async () => {

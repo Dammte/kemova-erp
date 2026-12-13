@@ -1,9 +1,10 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource, IsNull, Not } from 'typeorm';
+import { DataSource, EntityManager, IsNull, Not } from 'typeorm';
 import { AuditService, type AuditAction } from '../audit/audit.service';
 import { Client } from '../clients/entities/client.entity';
 import { Inventory } from '../inventory/entities/inventory.entity';
@@ -36,21 +37,66 @@ const KIND = {
     entity: ServiceOrder,
     entityType: 'service_order',
     recovered: 'SERVICE_ORDER_RECOVERED',
+    purged: 'SERVICE_ORDER_PURGED',
   },
   client: {
     entity: Client,
     entityType: 'client',
     recovered: 'CLIENT_RECOVERED',
+    purged: 'CLIENT_PURGED',
   },
   part: {
     entity: Inventory,
     entityType: 'inventory',
     recovered: 'PART_RECOVERED',
+    purged: 'PART_PURGED',
   },
 } as const satisfies Record<
   TrashKind,
-  { entity: unknown; entityType: string; recovered: AuditAction }
+  {
+    entity: unknown;
+    entityType: string;
+    recovered: AuditAction;
+    purged: AuditAction;
+  }
 >;
+
+/** What still points at an order and keeps it from being erased, if anything. */
+async function orderBlocker(
+  m: EntityManager,
+  id: string,
+): Promise<string | null> {
+  const [row] = await m.query<
+    {
+      payments: number;
+      invoiced: boolean;
+      shipped: number;
+      stock: number;
+      warranties: number;
+    }[]
+  >(
+    `SELECT
+       (SELECT count(*) FROM order_payments WHERE "orderId" = $1)::int AS payments,
+       EXISTS (SELECT 1 FROM invoice_reports
+                WHERE lines @> jsonb_build_array(jsonb_build_object('orderId', $1::text)))
+         OR EXISTS (SELECT 1 FROM invoice_exclusions WHERE "orderId" = $1)
+         OR EXISTS (SELECT 1 FROM invoice_adjustments WHERE "orderId" = $1) AS invoiced,
+       (SELECT count(*) FROM shipment_lines WHERE "orderId" = $1)::int AS shipped,
+       (SELECT count(*) FROM stock_movements WHERE "orderId" = $1)::int AS stock,
+       (SELECT count(*) FROM service_orders WHERE "warrantyOfId" = $1)::int AS warranties`,
+    [id],
+  );
+  if (row.payments > 0)
+    return 'Tiene cobros o devoluciones apuntados: quedan en la caja, así que no se borra del todo';
+  if (row.invoiced)
+    return 'Aparece en una factura a la tienda: no se borra del todo';
+  if (row.shipped > 0)
+    return 'Viajó en un envío entre tienda y taller: no se borra del todo';
+  if (row.stock > 0) return 'Gastó piezas del inventario: no se borra del todo';
+  if (row.warranties > 0)
+    return 'Tiene órdenes de garantía que la citan: no se borra del todo';
+  return null;
+}
 
 /**
  * Design R2 3.10 «Papelera» (partners only): orders, clients and parts deleted
@@ -117,6 +163,84 @@ export class TrashService {
       [...params, TRASH_PAGE_SIZE, (page - 1) * TRASH_PAGE_SIZE],
     );
     return { items: rows, total: counted[0].total };
+  }
+
+  /**
+   * Erases for good something already in the bin (Daniel, 2026-12-13: a
+   * record made by mistake that blocks typing it again, such as an order
+   * opened in the wrong store). Only what nothing else depends on: an order
+   * without money, invoice, shipment, parts or warranty orders; a client
+   * without orders; a part without stock movements. An order takes with it
+   * its device when no other order uses it, so the IMEI is free again. The
+   * audit keeps who erased what.
+   */
+  async purge(kind: string, id: string, actorId: string): Promise<void> {
+    if (!(TRASH_KINDS as readonly string[]).includes(kind)) {
+      throw new BadRequestException('Tipo no válido');
+    }
+    const k = KIND[kind as TrashKind];
+    await this.db.transaction(async (m) => {
+      const repo = m.getRepository<{ id: string }>(k.entity);
+      const deleted = await repo.exists({
+        where: { id, deletedAt: Not(IsNull()) } as never,
+        withDeleted: true,
+      });
+      if (!deleted) throw new NotFoundException('No está en la papelera');
+
+      let deviceId: string | null = null;
+      let title: string | null = null;
+      if (kind === 'order') {
+        const blocker = await orderBlocker(m, id);
+        if (blocker) throw new ConflictException(blocker);
+        const [order] = await m.query<
+          { code: string; deviceId: string | null }[]
+        >(`SELECT code, "deviceId" FROM service_orders WHERE id = $1`, [id]);
+        title = order.code;
+        deviceId = order.deviceId;
+      } else if (kind === 'client') {
+        const [{ n }] = await m.query<{ n: number }[]>(
+          `SELECT count(*)::int AS n FROM service_orders WHERE "clientId" = $1`,
+          [id],
+        );
+        if (n > 0) {
+          throw new ConflictException(
+            'Tiene órdenes, aunque estén en la papelera: bórralas del todo antes',
+          );
+        }
+      } else {
+        const [{ n }] = await m.query<{ n: number }[]>(
+          `SELECT count(*)::int AS n FROM stock_movements WHERE "inventoryId" = $1`,
+          [id],
+        );
+        if (n > 0) {
+          throw new ConflictException(
+            'Tiene movimientos de stock: no se borra del todo',
+          );
+        }
+      }
+
+      await m.query(
+        `DELETE FROM ${kind === 'order' ? 'service_orders' : kind === 'client' ? 'client' : 'inventory'} WHERE id = $1`,
+        [id],
+      );
+      if (deviceId) {
+        await m.query(
+          `DELETE FROM devices d WHERE d.id = $1
+              AND NOT EXISTS (SELECT 1 FROM service_orders o WHERE o."deviceId" = d.id)`,
+          [deviceId],
+        );
+      }
+      await this.audit.record(
+        {
+          action: k.purged,
+          actorUserId: actorId,
+          entityType: k.entityType,
+          entityId: id,
+          ...(title ? { metadata: { code: title } } : {}),
+        },
+        m,
+      );
+    });
   }
 
   /** Brings a deleted order, client or part back as it was. */
