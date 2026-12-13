@@ -220,6 +220,8 @@ describe('Undoing a delivery', () => {
     ).body;
     await call('patch', sa, `/api/service-orders/${o.id}`, {
       status: 'finalizado',
+      result: 'repaired',
+      workDone: 'Reparada',
     });
     await call('patch', vc, `/api/service-orders/${o.id}`, {
       status: 'entregado',
