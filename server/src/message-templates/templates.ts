@@ -5,9 +5,12 @@
 export const TEMPLATE_TRIGGERS = [
   'received',
   'waiting_parts',
+  'waiting_client',
   'ready',
   'reminder_15',
   'reminder_30',
+  'delivered',
+  'cancelled',
 ] as const;
 export type TemplateTrigger = (typeof TEMPLATE_TRIGGERS)[number];
 
@@ -37,6 +40,11 @@ export const BASE_TEMPLATES: Record<
     when: 'Al pasar a Pendiente de piezas',
     body: 'Hola {nombre}, para reparar tu {modelo} ({orden}) necesitamos una pieza que ya hemos pedido. Te avisamos en cuanto llegue.\n{tienda}',
   },
+  waiting_client: {
+    name: 'Pendiente del cliente',
+    when: 'Al pasar a Pendiente del cliente',
+    body: 'Hola {nombre}, necesitamos tu respuesta para seguir con tu {modelo} ({orden}). Escríbenos o llámanos cuando puedas.\n{tienda}',
+  },
   ready: {
     name: 'Listo para recoger',
     when: 'Al pasar a Finalizado',
@@ -51,6 +59,16 @@ export const BASE_TEMPLATES: Record<
     name: 'Recordatorio 30 días',
     when: '30 días en Finalizado sin recoger',
     body: 'Hola {nombre}, tu {modelo} ({orden}) lleva 30 días en {tienda}. Pásate a recogerlo o llámanos para buscar una solución.',
+  },
+  delivered: {
+    name: 'Entregado',
+    when: 'Al pasar a Entregado',
+    body: 'Hola {nombre}, gracias por confiar en nosotros. Si notas algo raro en tu {modelo} ({orden}), escríbenos y lo revisamos.\n{tienda}',
+  },
+  cancelled: {
+    name: 'Cancelado',
+    when: 'Al pasar a Cancelado',
+    body: 'Hola {nombre}, la orden {orden} de tu {modelo} ha quedado cancelada. Puedes pasar a recogerlo cuando quieras.\n{tienda}',
   },
 };
 

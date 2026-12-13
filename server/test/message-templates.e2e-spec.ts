@@ -54,14 +54,17 @@ describe('Message templates (avisos)', () => {
   });
   afterAll(() => t.close());
 
-  it('gives every store the five base texts until it changes one', async () => {
+  it('gives every store the base texts until it changes one', async () => {
     const rows = await list(vc);
     expect(rows.map((r) => [r.trigger, r.name, r.isBase])).toEqual([
       ['received', 'Recibido', true],
       ['waiting_parts', 'Pendiente de piezas', true],
+      ['waiting_client', 'Pendiente del cliente', true],
       ['ready', 'Listo para recoger', true],
       ['reminder_15', 'Recordatorio 15 días', true],
       ['reminder_30', 'Recordatorio 30 días', true],
+      ['delivered', 'Entregado', true],
+      ['cancelled', 'Cancelado', true],
     ]);
     expect(ready(rows).body).toContain('[si saldo]');
     const count = await t.db.query(
@@ -196,6 +199,18 @@ describe('Message templates (avisos)', () => {
         trigger: 'ready',
         body: 'Hola Aitor, ya está listo.',
       });
+      // The statuses that got their own text later are kept too.
+      const cancelled = await send(
+        'post',
+        vc,
+        `/api/service-orders/${order}/notices`,
+        {
+          trigger: 'cancelled',
+          body: 'Hola Aitor, la orden ha quedado cancelada.',
+        },
+      );
+      expect(cancelled.status).toBe(201);
+      expect(cancelled.body).toMatchObject({ name: 'Cancelado' });
       const res = await notices(vc, order);
       expect(
         (res.body as { name: string; body: string }[]).map((n) => [
@@ -203,6 +218,7 @@ describe('Message templates (avisos)', () => {
           n.body,
         ]),
       ).toEqual([
+        ['Cancelado', 'Hola Aitor, la orden ha quedado cancelada.'],
         ['Listo para recoger', 'Hola Aitor, ya está listo.'],
         ['Recibido', 'Hola Aitor, hemos recibido tu iPhone 13.'],
       ]);

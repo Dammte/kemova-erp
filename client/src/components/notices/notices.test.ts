@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { renderTemplate, sampleValues, templateProblem, templateWarnings } from "./notices";
+import { renderTemplate, sampleValues, suggestedTrigger, templateProblem, templateWarnings } from "./notices";
 
 const READY =
   "Hola {nombre}, tu {modelo} ya está listo. Orden {orden}.[si saldo] Quedan {saldo} por pagar.[/si]\nTe esperamos en {tienda}.";
@@ -29,5 +29,16 @@ describe("notice templates", () => {
     ]);
     expect(templateWarnings(READY, "K")).toEqual([]);
     expect(templateWarnings("a".repeat(1001), "K")).toEqual(["Mensaje largo; en WhatsApp se lee mejor si es corto."]);
+  });
+
+  it("suggests the text for each status", () => {
+    expect(suggestedTrigger("en_progreso", null)).toBe("received");
+    expect(suggestedTrigger("pendiente_piezas", null)).toBe("waiting_parts");
+    expect(suggestedTrigger("pendiente_cliente", null)).toBe("waiting_client");
+    expect(suggestedTrigger("finalizado", 3)).toBe("ready");
+    expect(suggestedTrigger("finalizado", 16)).toBe("reminder_15");
+    expect(suggestedTrigger("finalizado", 31)).toBe("reminder_30");
+    expect(suggestedTrigger("entregado", null)).toBe("delivered");
+    expect(suggestedTrigger("cancelado", null)).toBe("cancelled");
   });
 });

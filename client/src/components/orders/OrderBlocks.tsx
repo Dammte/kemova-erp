@@ -29,7 +29,8 @@ import { FAULT_LABEL } from "./orderListModel";
 import { AppointmentFields } from "@/components/intake/AppointmentFields";
 import { EMPTY_APPOINTMENT, appointmentIso, type AppointmentDraft } from "@/components/intake/intake";
 import type { OrderNotice } from "@/components/notices/notices";
-import { NoticeForm } from "./NoticeForm";
+import { whatsappLink } from "@/components/quotes/quotes";
+import { NoticeForm, useStatusMessage } from "./NoticeForm";
 import { ChargeForm, type Charged } from "./ChargeForm";
 import { RefundForm, refundable } from "./RefundForm";
 import { OrderNotes } from "./OrderNotes";
@@ -365,6 +366,22 @@ export function MenuLinks({ order }: { order: OrderDetail }) {
   );
 }
 
+/**
+ * WhatsApp with the text for the order's status already written (the same one
+ * «Enviar aviso» suggests); the bare chat while the texts load or if they fail.
+ * Nothing is noted on the order: that is what «Enviar aviso» is for.
+ */
+function StatusWhatsApp({ order, phone }: { order: OrderDetail; phone: string }) {
+  const message = useStatusMessage(order);
+  const href = (message && whatsappLink(phone, message)) || whatsappHref(phone);
+  return (
+    <a href={href} target="_blank" rel="noreferrer" className={styles.action}>
+      <MessageCircle size={14} aria-hidden />
+      WhatsApp
+    </a>
+  );
+}
+
 export function ClientCard({
   order,
   children,
@@ -400,10 +417,7 @@ export function ClientCard({
             <Phone size={14} aria-hidden />
             Llamar
           </a>
-          <a href={whatsappHref(client.phoneNumber)} target="_blank" rel="noreferrer" className={styles.action}>
-            <MessageCircle size={14} aria-hidden />
-            WhatsApp
-          </a>
+          <StatusWhatsApp order={order} phone={client.phoneNumber} />
         </p>
       )}
       {children}
