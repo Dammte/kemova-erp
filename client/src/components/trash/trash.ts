@@ -54,6 +54,13 @@ export function deletedLine(item: TrashItem): string {
 }
 
 /** «VC-0022 vuelve a Órdenes.» */
+/** «KE-0001 se ha eliminado para siempre.»; an order takes its device along. */
+export function erasedText(item: TrashItem): string {
+  return item.kind === "order"
+    ? `${item.title} se ha eliminado para siempre, con su equipo si no lo usa otra orden.`
+    : `${item.title} se ha eliminado para siempre.`;
+}
+
 export function restoredText(item: TrashItem): string {
   const where = { order: "Órdenes", client: "Clientes", part: "Inventario" }[
     item.kind

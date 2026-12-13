@@ -201,6 +201,120 @@ describe('Papelera (R2 3.10)', () => {
     expect(frozen.body.message).toMatch(/facturada en Odoo/);
   });
 
+  it('erases for good what nothing depends on, so its DNI and IMEI can be typed again', async () => {
+    const dni = '12345678Z';
+    const imei = '356789012340001';
+    const wrong = (
+      await send('post', sa, '/api/clients', {
+        firstName: 'Adrián',
+        lastName: 'Prueba',
+        dni,
+      })
+    ).body.id as string;
+    const device = (
+      await send('post', sa, '/api/devices', {
+        type: 'movil',
+        brand: 'Samsung',
+        model: 'Galaxy A54',
+        imei,
+        clientId: wrong,
+      })
+    ).body.id as string;
+    const order = (
+      await send('post', sa, '/api/service-orders', {
+        clientId: wrong,
+        deviceId: device,
+        totalPrice: 105,
+      })
+    ).body as { id: string; code: string };
+    // Only from the bin.
+    expect(
+      (await send('delete', sa, `/api/trash/order/${order.id}`)).status,
+    ).toBe(404);
+    expect(
+      (await send('delete', sa, `/api/service-orders/${order.id}`)).status,
+    ).toBe(204);
+    expect((await send('delete', sa, `/api/clients/${wrong}`)).status).toBe(
+      204,
+    );
+    // A client goes once it has no orders, not even in the bin.
+    const early = await send('delete', sa, `/api/trash/client/${wrong}`);
+    expect(early.status).toBe(409);
+    expect(early.body.message).toMatch(/Tiene órdenes/);
+    expect(
+      (await send('delete', store, `/api/trash/order/${order.id}`)).status,
+    ).toBe(403);
+
+    expect(
+      (await send('delete', sa, `/api/trash/order/${order.id}`)).status,
+    ).toBe(204);
+    expect(
+      await t.db.query(`SELECT id FROM service_orders WHERE id = $1`, [
+        order.id,
+      ]),
+    ).toEqual([]);
+    expect(
+      await t.db.query(`SELECT id FROM devices WHERE id = $1`, [device]),
+    ).toEqual([]);
+    expect(
+      (await send('delete', sa, `/api/trash/client/${wrong}`)).status,
+    ).toBe(204);
+    expect(
+      (await trash()).items.some((i) => i.id === wrong || i.id === order.id),
+    ).toBe(false);
+    const [audit] = await t.db.query(
+      `SELECT metadata FROM audit_events WHERE action = 'SERVICE_ORDER_PURGED' AND "entityId" = $1`,
+      [order.id],
+    );
+    expect(audit.metadata).toEqual({ code: order.code });
+
+    // The same person and phone can be typed in again.
+    const again = await send('post', sa, '/api/clients', {
+      firstName: 'Adrián',
+      dni,
+    });
+    expect(again.status).toBe(201);
+    const phone = await send('post', sa, '/api/devices', {
+      type: 'movil',
+      brand: 'Samsung',
+      model: 'Galaxy A54',
+      imei,
+      clientId: again.body.id,
+    });
+    expect(phone.status).toBe(201);
+  });
+
+  it('keeps for good an order whose money went through the till', async () => {
+    const id = (
+      await send('post', sa, '/api/service-orders', {
+        clientId,
+        totalPrice: 50,
+      })
+    ).body.id as string;
+    const pay = (body: object) =>
+      send('post', sa, `/api/service-orders/${id}/payments`, {
+        method: 'cash',
+        ...body,
+      });
+    const charge = await pay({ kind: 'charge', amount: 20 });
+    await pay({
+      kind: 'refund',
+      amount: 20,
+      note: 'Devuelto',
+      refundOf: charge.body.id,
+    });
+    expect((await send('delete', sa, `/api/service-orders/${id}`)).status).toBe(
+      204,
+    );
+    const res = await send('delete', sa, `/api/trash/order/${id}`);
+    expect(res.status).toBe(409);
+    expect(res.body.message).toMatch(/cobros o devoluciones/);
+    // It can still be restored.
+    expect(
+      (await send('post', sa, `/api/trash/order/${id}/restore`)).status,
+    ).toBe(204);
+  });
+
   it('refuses what is not in the bin, an unknown kind, and a store', async () => {
     const twice = await send('post', sa, `/api/trash/part/${partId}/restore`);
     expect(twice.status).toBe(404);
