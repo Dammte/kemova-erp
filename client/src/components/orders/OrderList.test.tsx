@@ -93,6 +93,12 @@ async function show() {
 
 const requested = () => fetchMock.mock.calls.at(-1)?.[0] as string;
 
+/** Daniel, 2026-12-12: the work done is required to finish. */
+function ensureWork() {
+  const el = screen.getByLabelText(/Trabajo realizado/) as HTMLTextAreaElement;
+  if (!el.value.trim()) fireEvent.change(el, { target: { value: "Trabajo hecho" } });
+}
+
 describe("OrderList", () => {
   it("opens on the open orders and shows each tab's count", async () => {
     await show();
@@ -347,6 +353,7 @@ describe("OrderList", () => {
     screen.getByRole("dialog", { name: "Finalizar MP-0142" });
     expect(requested()).toBe("/api/service-orders/o1");
     fireEvent.click(screen.getByLabelText("Reparado"));
+    ensureWork();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Finalizar orden" }));
     });

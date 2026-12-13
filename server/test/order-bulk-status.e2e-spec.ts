@@ -24,6 +24,9 @@ describe('Bulk status (POST /api/service-orders/bulk-status)', () => {
     if (status) {
       const res = await send('patch', `/api/service-orders/${o.id}`, {
         status,
+        ...(status === 'finalizado'
+          ? { result: 'repaired', workDone: 'Reparada' }
+          : {}),
       });
       expect(res.status).toBe(200);
     }
@@ -121,6 +124,8 @@ describe('Bulk status (POST /api/service-orders/bulk-status)', () => {
     await place('at_workshop');
     const one = await send('patch', `/api/service-orders/${o.id}`, {
       status: 'finalizado',
+      result: 'repaired',
+      workDone: 'Reparada',
     });
     expect(one.status).toBe(400);
     expect((one.body as { message: string }).message).toBe(
@@ -134,7 +139,7 @@ describe('Bulk status (POST /api/service-orders/bulk-status)', () => {
       .patch(`/api/service-orders/${o.id}`)
       .set('Cookie', workshop)
       .set('Origin', ORIGIN)
-      .send({ status: 'finalizado' });
+      .send({ status: 'finalizado', result: 'repaired', workDone: 'Reparada' });
     expect(done.status).toBe(200);
 
     // Back at the store, the store finishes its own repairs again.
@@ -145,6 +150,8 @@ describe('Bulk status (POST /api/service-orders/bulk-status)', () => {
     );
     const res = await send('patch', `/api/service-orders/${mine.id}`, {
       status: 'finalizado',
+      result: 'repaired',
+      workDone: 'Reparada',
     });
     expect(res.status).toBe(200);
   });

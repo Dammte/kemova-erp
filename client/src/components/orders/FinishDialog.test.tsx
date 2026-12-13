@@ -39,9 +39,12 @@ const show = async () => {
   await act(async () => {});
 };
 /** Design R5 B·5.1: the result has no default, and the note is folded. */
-const repaired = () => fireEvent.click(screen.getByLabelText("Reparado"));
+const repaired = () => {
+  fireEvent.click(screen.getByLabelText("Reparado"));
+  ensureWork();
+  ensureWork();
+};
 const writeWork = (text: string) => {
-  fireEvent.click(screen.getByRole("button", { name: "Añadir nota para el resguardo" }));
   fireEvent.change(screen.getByLabelText(/Trabajo realizado/), { target: { value: text } });
 };
 const patches = () =>
@@ -49,14 +52,22 @@ const patches = () =>
     .filter(([, i]) => (i as RequestInit | undefined)?.method === "PATCH")
     .map(([, i]) => JSON.parse((i as RequestInit).body as string));
 
+/** Daniel, 2026-12-12: the work done is required to finish. */
+function ensureWork() {
+  const el = screen.getByLabelText(/Trabajo realizado/) as HTMLTextAreaElement;
+  if (!el.value.trim()) fireEvent.change(el, { target: { value: "Trabajo hecho" } });
+}
+
 describe("«Finalizar» from the list", () => {
-  it("finishes without the work done, which is optional", async () => {
+  it("asks for the result and the work done before it lets finish", async () => {
     await show();
     screen.getByRole("dialog", { name: "Finalizar MP-0142" });
     screen.getByText("Lucía Fernández · Apple iPhone 13");
     // The button says what is missing until the result is chosen.
     expect(screen.getByRole("button", { name: "Elige el resultado" }).getAttribute("aria-disabled")).toBe("true");
-    repaired();
+    fireEvent.click(screen.getByLabelText("Reparado"));
+    expect(screen.getByRole("button", { name: "Indica el trabajo realizado" }).getAttribute("aria-disabled")).toBe("true");
+    ensureWork();
     expect(screen.getByRole("button", { name: "Finalizar orden" }).getAttribute("aria-disabled")).toBeNull();
   });
 

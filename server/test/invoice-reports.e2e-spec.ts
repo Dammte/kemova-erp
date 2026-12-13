@@ -51,7 +51,11 @@ describe('Facturación: a partner store month reviewed before Odoo', () => {
         amountPaid: status === 'entregado' ? price : 0,
       })
     ).body.id as string;
-    await send('patch', sa, `/api/service-orders/${id}`, { status });
+    await send('patch', sa, `/api/service-orders/${id}`, {
+      status,
+      result: 'repaired',
+      workDone: 'Reparada',
+    });
     await t.db.query(
       `UPDATE service_orders
           SET "finishedAt" = ($2 || '-15 12:00')::timestamp AT TIME ZONE 'Europe/Madrid',

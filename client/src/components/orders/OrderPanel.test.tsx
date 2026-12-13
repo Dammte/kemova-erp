@@ -148,6 +148,12 @@ const patches = () =>
     .filter(([, init]) => (init as RequestInit | undefined)?.method === "PATCH")
     .map(([url, init]) => [url, JSON.parse((init as RequestInit).body as string)]);
 
+/** Daniel, 2026-12-12: the work done is required to finish. */
+function ensureWork() {
+  const el = screen.getByLabelText(/Trabajo realizado/) as HTMLTextAreaElement;
+  if (!el.value.trim()) fireEvent.change(el, { target: { value: "Trabajo hecho" } });
+}
+
 describe("OrderPanel", () => {
   it("leads with the main action, then client, device, money, the fault and the tabs", async () => {
     role = "SUPER_ADMIN";
@@ -435,7 +441,6 @@ describe("OrderPanel next step", () => {
     screen.getByRole("button", { name: "Elige el resultado" });
 
     // The work done is optional (Daniel, 2026-12-06) and folded.
-    fireEvent.click(screen.getByRole("button", { name: "Añadir nota para el resguardo" }));
     fireEvent.change(screen.getByLabelText(/Trabajo realizado/), { target: { value: " Pantalla cambiada " } });
     fireEvent.click(screen.getByLabelText("Carga"));
     fireEvent.click(screen.getByLabelText("Táctil"));
@@ -469,7 +474,7 @@ describe("OrderPanel next step", () => {
     await open();
     fireEvent.click(screen.getByRole("button", { name: "Finalizar…" }));
     fireEvent.click(screen.getByLabelText("Reparado"));
-    fireEvent.click(screen.getByRole("button", { name: "Añadir nota para el resguardo" }));
+    ensureWork();
     fireEvent.click(screen.getByRole("button", { name: "+ Sustituida la pantalla" }));
     fireEvent.change(screen.getByLabelText(/Trabajo realizado/), { target: { value: "Batería nueva" } });
     fireEvent.click(screen.getByRole("button", { name: "Finalizar orden" }));
@@ -601,10 +606,11 @@ describe("OrderPanel next step", () => {
     // Only offered once nothing is missing.
     expect(screen.queryByRole("button", { name: "Finalizar y entregar…" })).toBeNull();
     fireEvent.click(screen.getByLabelText("Reparado"));
+    ensureWork();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Finalizar y entregar…" }));
     });
-    expect(patches()[0][1]).toMatchObject({ status: "finalizado", workDone: null });
+    expect(patches()[0][1]).toMatchObject({ status: "finalizado", workDone: "Trabajo hecho" });
     // The delivery form follows, with its payment.
     screen.getByRole("form", { name: "Entregar MP-0142" });
   });
@@ -713,6 +719,7 @@ describe("OrderPanel parts used", () => {
     fireEvent.click(screen.getByRole("button", { name: "Finalizar…" }));
     await act(async () => {});
     fireEvent.click(screen.getByLabelText("Reparado"));
+    ensureWork();
   };
 
   it("is a card of its own, with what the customer reported in view", async () => {

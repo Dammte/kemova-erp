@@ -36,6 +36,8 @@ describe('Orders in a closed invoice', () => {
     ).body;
     await call('patch', sa, `/api/service-orders/${o.id}`, {
       status: 'finalizado',
+      result: 'repaired',
+      workDone: 'Reparada',
     });
     await t.db.query(
       `UPDATE service_orders SET "finishedAt" = ($1 || '-10 12:00')::timestamptz WHERE id=$2`,
