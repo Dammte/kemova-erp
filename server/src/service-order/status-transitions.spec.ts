@@ -62,6 +62,13 @@ describe('storeStatusProblem (Daniel, 2026-12-10)', () => {
     expect(storeStatusProblem(S.FINALIZADO, S.ENTREGADO)).toBeNull();
   });
 
+  it('lets a store undo a delivery, back to finished only', () => {
+    expect(storeStatusProblem(S.ENTREGADO, S.FINALIZADO)).toBeNull();
+    expect(storeStatusProblem(S.EN_PROGRESO, S.FINALIZADO)).toMatch(
+      /lo pone el taller/,
+    );
+  });
+
   it('does not let a store reopen what was finished or delivered', () => {
     for (const from of [S.FINALIZADO, S.ENTREGADO])
       expect(storeStatusProblem(from, S.EN_PROGRESO)).toMatch(

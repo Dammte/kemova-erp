@@ -66,6 +66,10 @@ export function storeStatusProblem(
   location?: OrderLocation | null,
 ): string | null {
   if (from === to) return null;
+  // Daniel, 2026-12-12: a delivery pressed by mistake is undone by the store
+  // (back to «Finalizado»); the finish date and the commission stay.
+  if (to === ServiceStatus.FINALIZADO && from === ServiceStatus.ENTREGADO)
+    return null;
   if (!STORE_STATUSES.includes(to))
     return 'Ese estado lo pone el taller: la tienda pasa sus órdenes a En progreso, Cancelado o Entregado';
   if (to === ServiceStatus.ENTREGADO && from !== ServiceStatus.FINALIZADO)

@@ -169,3 +169,84 @@ describe('Store reopening and cancelling', () => {
     ).toBe(400);
   });
 });
+
+describe('Undoing a delivery', () => {
+  let t: TestContext;
+  let sa: string;
+  let vc: string;
+
+  const call = (m: 'post' | 'patch', c: string, u: string, b: object = {}) =>
+    t.http()[m](u).set('Cookie', c).set('Origin', ORIGIN).send(b);
+
+  beforeAll(async () => {
+    t = await createTestApp();
+    sa = await t.login(t.superAdmin.email);
+    const store = (
+      await call('post', sa, '/api/stores', {
+        name: 'Villarcayo',
+        city: 'Villarcayo',
+        prefix: 'VC',
+        commissionType: 'fixed',
+        commissionValue: 20,
+      })
+    ).body;
+    await call('post', sa, '/api/users', {
+      username: 'villarcayo',
+      fullName: 'Tienda Villarcayo',
+      email: 'vc@kenova.test',
+      temporaryPassword: PASSWORD,
+      storeId: store.id,
+    });
+    await t.db.query(
+      `UPDATE users SET "mustChangePassword" = false WHERE email = 'vc@kenova.test'`,
+    );
+    vc = await t.login('vc@kenova.test');
+  });
+  afterAll(() => t.close());
+
+  it('lets the store go back from delivered to finished, keeping the finish and the commission', async () => {
+    const clientId = (
+      await call('post', vc, '/api/clients', { firstName: 'Iker' })
+    ).body.id;
+    const o = (
+      await call('post', vc, '/api/service-orders', {
+        clientId,
+        totalPrice: 100,
+      })
+    ).body;
+    await call('patch', sa, `/api/service-orders/${o.id}`, {
+      status: 'finalizado',
+    });
+    await call('patch', vc, `/api/service-orders/${o.id}`, {
+      status: 'entregado',
+    });
+    const res = await call('patch', vc, `/api/service-orders/${o.id}`, {
+      status: 'finalizado',
+    });
+    expect(res.status).toBe(200);
+    const row = (
+      await t.db.query(
+        `SELECT status, "finishedAt", "deliveredAt", "commissionAmount" FROM service_orders WHERE id=$1`,
+        [o.id],
+      )
+    )[0];
+    expect(row.status).toBe('finalizado');
+    expect(row.finishedAt).not.toBeNull();
+    expect(row.deliveredAt).toBeNull();
+    expect(row.commissionAmount).toBe('20.00');
+    // Still not a way to finish what the workshop has not.
+    const open = (
+      await call('post', vc, '/api/service-orders', {
+        clientId,
+        totalPrice: 10,
+      })
+    ).body;
+    expect(
+      (
+        await call('patch', vc, `/api/service-orders/${open.id}`, {
+          status: 'finalizado',
+        })
+      ).status,
+    ).toBe(403);
+  });
+});
