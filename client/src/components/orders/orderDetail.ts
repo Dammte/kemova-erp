@@ -70,6 +70,8 @@ export interface OrderDetail {
   paymentStatus: OrderRow["paymentStatus"];
   cancelReason: string | null;
   workDone: string | null;
+  /** Prints the work done on the receipt (off unless asked for). */
+  workDoneOnReceipt?: boolean;
   /** Daniel, 2026-12-06: when the client is expected; 00:00 is «todo el día». */
   appointmentAt?: string | null;
   appointmentNote?: string | null;

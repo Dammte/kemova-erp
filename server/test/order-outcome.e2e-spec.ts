@@ -167,7 +167,7 @@ describe('Order outcome and warranty claims', () => {
   });
 });
 
-describe('Finishing needs the result and the work done (Daniel, 2026-12-12)', () => {
+describe('Finishing is one step: repaired, work optional (Daniel, 2026-12-13)', () => {
   let t: TestContext;
   let sa: string;
   let clientId: string;
@@ -194,7 +194,7 @@ describe('Finishing needs the result and the work done (Daniel, 2026-12-12)', ()
   });
   afterAll(() => t.close());
 
-  it('refuses to finish without the result or the work, and finishes with both', async () => {
+  it('finishes with nothing else as repaired, and the work prints only when asked', async () => {
     const id = (
       await t
         .http()
@@ -203,25 +203,24 @@ describe('Finishing needs the result and the work done (Daniel, 2026-12-12)', ()
         .set('Origin', ORIGIN)
         .send({ clientId, totalPrice: 50 })
     ).body.id;
-    for (const body of [
-      { status: 'finalizado' },
-      { status: 'finalizado', result: 'repaired' },
-      { status: 'finalizado', workDone: 'Pantalla' },
-      { status: 'finalizado', result: 'repaired', workDone: '   ' },
-    ]) {
-      const res = await patch(id, body);
-      expect(res.status).toBe(400);
-      expect(res.body.message).toMatch(/resultado.*trabajo realizado/);
-    }
-    expect(
-      (
-        await patch(id, {
-          status: 'finalizado',
-          result: 'repaired',
-          workDone: 'Pantalla',
-        })
-      ).status,
-    ).toBe(200);
+    const finished = await patch(id, { status: 'finalizado' });
+    expect(finished.status).toBe(200);
+    expect(finished.body).toMatchObject({
+      result: 'repaired',
+      workDone: null,
+      workDoneOnReceipt: false,
+    });
+
+    const withWork = await patch(id, {
+      workDone: 'Pantalla',
+      workDoneOnReceipt: true,
+    });
+    expect(withWork.status).toBe(200);
+    expect(withWork.body).toMatchObject({
+      result: 'repaired',
+      workDone: 'Pantalla',
+      workDoneOnReceipt: true,
+    });
     // Delivering what is already finished, or undoing it, asks for nothing more.
     expect((await patch(id, { status: 'entregado' })).status).toBe(200);
     expect((await patch(id, { status: 'finalizado' })).status).toBe(200);

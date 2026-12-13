@@ -793,6 +793,27 @@ button.chip:focus-visible {
   padding-top: var(--k-space-4);
   border-top: var(--k-border-w) solid var(--k-border);
 }
+/* Piezas usadas: a long name never widens the card (a fieldset is as wide as
+   its content unless told otherwise); it wraps to two lines, stock under it. */
+.parts {
+  min-width: 0;
+}
+.lines li.partRow {
+  align-items: center;
+  gap: var(--k-space-2);
+}
+.partText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.partName {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
 .partControls {
   display: inline-flex;
   align-items: center;
@@ -800,7 +821,7 @@ button.chip:focus-visible {
   flex-shrink: 0;
 }
 .qty {
-  width: 64px;
+  width: 56px;
   height: 32px;
   padding: 0 var(--k-space-2);
   border: var(--k-border-w) solid var(--k-border-strong);

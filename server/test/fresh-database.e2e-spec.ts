@@ -102,6 +102,7 @@ describe('Migrations on an empty database', () => {
       'StoreCommissionTier1768200000000',
       'InvoiceAdjustments1768300000000',
       'StatusNotices1768400000000',
+      'WorkDoneOnReceipt1768500000000',
     ]);
   });
 

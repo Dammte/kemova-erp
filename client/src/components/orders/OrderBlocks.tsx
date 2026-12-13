@@ -673,8 +673,9 @@ export function WorkBlock({ order }: { order: OrderDetail }) {
           <p>{order.workDone}</p>
         </div>
       ) : (
-        order.status !== "cancelado" && (
-          <p className={styles.muted}>Sin trabajo realizado todavía · se escribe al finalizar.</p>
+        order.status !== "cancelado" &&
+        !order.finishedAt && (
+          <p className={styles.muted}>Sin trabajo realizado todavía · opcional, se escribe al finalizar.</p>
         )
       )}
     </>
