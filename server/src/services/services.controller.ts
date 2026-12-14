@@ -18,6 +18,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import { ServicesService } from './services.service';
+import { viewFor } from './service-view';
 import { CreateServiceDto } from './dto/create-service.dto';
 import { UpdateServiceDto } from './dto/update-service.dto';
 import { PricingSettingsDto } from './dto/pricing-settings.dto';
@@ -80,14 +81,20 @@ export class ServicesController {
     // The cost columns only go to the owner (fase 1.5).
     const owner = user.role === UserRole.SUPER_ADMIN;
     if (category) {
-      return this.servicesService.findByCategory(category, owner);
+      return this.servicesService
+        .findByCategory(category, owner)
+        .then((rows) => viewFor(rows, owner));
     }
 
     if (available === 'true') {
-      return this.servicesService.findAvailable(owner);
+      return this.servicesService
+        .findAvailable(owner)
+        .then((rows) => viewFor(rows, owner));
     }
 
-    return this.servicesService.findAll(owner);
+    return this.servicesService
+      .findAll(owner)
+      .then((rows) => viewFor(rows, owner));
   }
 
   /**
@@ -144,10 +151,10 @@ export class ServicesController {
   @ApiResponse({ status: 404, description: 'Servicio no encontrado' })
   @ApiParam({ name: 'name', description: 'Nombre del servicio' })
   findByName(@Param('name') name: string, @CurrentUser() user: AuthUser) {
-    return this.servicesService.findByName(
-      name,
-      user.role === UserRole.SUPER_ADMIN,
-    );
+    const owner = user.role === UserRole.SUPER_ADMIN;
+    return this.servicesService
+      .findByName(name, owner)
+      .then((rows) => viewFor(rows, owner));
   }
 
   /** How many of the usual repairs have no general service yet. */
@@ -233,7 +240,10 @@ export class ServicesController {
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.servicesService.findOne(id, user.role === UserRole.SUPER_ADMIN);
+    const owner = user.role === UserRole.SUPER_ADMIN;
+    return this.servicesService
+      .findOne(id, owner)
+      .then((row) => viewFor(row, owner));
   }
 
   @Patch(':id')

@@ -161,6 +161,36 @@ describe('Costs and margins are owner-only', () => {
       expect(rates[0]).toMatchObject({ price: '99.00', stock: null });
     });
 
+    it('gets a closed list of commercial fields on the rate routes', async () => {
+      const allowed = [
+        'id',
+        'name',
+        'description',
+        'price',
+        'estimatedTime',
+        'category',
+        'available',
+        'modelId',
+        'quality',
+        'estimatedPrice',
+        'createdAt',
+        'updatedAt',
+      ];
+      for (const url of [
+        '/api/services',
+        `/api/services/${serviceId}`,
+        '/api/services/name/Pantalla',
+        '/api/services?category=Pantalla',
+      ]) {
+        const body = (await get(store, url)).body;
+        for (const row of Array.isArray(body) ? body : [body]) {
+          expect(Object.keys(row).filter((k) => !allowed.includes(k))).toEqual(
+            [],
+          );
+        }
+      }
+    });
+
     it("does not receive the rate's costs inside its own order", async () => {
       const res = await get(store, `/api/service-orders/${orderId}`);
       expect(res.status).toBe(200);
