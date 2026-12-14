@@ -7,6 +7,8 @@ import { ServiceHistory } from './entities/service-history.entity';
 import { CreateServiceHistoryDto } from './dto/create-service-history.dto';
 import { ServiceOrder } from '../service-order/entities/service-order.entity';
 import { Device } from '../devices/entities/device.entity';
+import { maskPartNames } from './part-labels';
+import { UserRole } from '../users/entities/user.entity';
 
 /** Only the fields of the author that the UI needs. */
 function slimAuthor(entry: ServiceHistory): ServiceHistory {
@@ -81,7 +83,8 @@ export class ServiceHistoryService {
       relations: { performedBy: true },
       order: { performedAt: 'ASC' },
     });
-    return rows.map(slimAuthor);
+    const slim = rows.map(slimAuthor);
+    return actor.role === UserRole.SUPER_ADMIN ? slim : slim.map(maskPartNames);
   }
 
   async findOne(id: string, actor: AuthUser): Promise<ServiceHistory> {
@@ -95,6 +98,7 @@ export class ServiceHistoryService {
     if (!serviceHistory) {
       throw new NotFoundException('Entrada de historial no encontrada');
     }
-    return slimAuthor(serviceHistory);
+    const slim = slimAuthor(serviceHistory);
+    return actor.role === UserRole.SUPER_ADMIN ? slim : maskPartNames(slim);
   }
 }

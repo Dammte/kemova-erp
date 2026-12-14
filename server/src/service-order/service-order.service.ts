@@ -42,6 +42,7 @@ import { ANONYMIZED_CLIENT, Client } from '../clients/entities/client.entity';
 import { Device } from '../devices/entities/device.entity';
 import { Brand } from '../brands/entities/brand.entity';
 import { ServiceHistory } from '../service-history/entities/service-history.entity';
+import { historyFor } from '../service-history/part-labels';
 import {
   InvoiceReport,
   InvoiceReportStatus,
@@ -818,6 +819,9 @@ export class ServiceOrderService {
       withDeleted: true,
     });
     await this.resolveBrandNames(orders);
+    for (const o of orders)
+      o.serviceHistory =
+        historyFor(o.serviceHistory, actor) ?? o.serviceHistory;
     return orders;
   }
 
@@ -832,6 +836,9 @@ export class ServiceOrderService {
     });
 
     await this.resolveBrandNames(orders);
+    for (const o of orders)
+      o.serviceHistory =
+        historyFor(o.serviceHistory, actor) ?? o.serviceHistory;
     return orders;
   }
 
@@ -878,6 +885,9 @@ export class ServiceOrderService {
       serviceOrder.warrantyOf = { id: originalId, code } as ServiceOrder;
     }
     await this.resolveBrandNames([serviceOrder]);
+    serviceOrder.serviceHistory =
+      historyFor(serviceOrder.serviceHistory, actor) ??
+      serviceOrder.serviceHistory;
     // Its quote (design 2.4): the one it came from or the one made for it.
     const [quote] = await this.dataSource.query<OrderQuote[]>(
       `SELECT id, code, status FROM quotes WHERE "orderId" = $1`,
