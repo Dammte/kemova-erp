@@ -6,8 +6,8 @@ import {
   OnApplicationBootstrap,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, ILike, SelectQueryBuilder } from 'typeorm';
-import { Service } from './entities/service.entity';
+import { Repository, SelectQueryBuilder } from 'typeorm';
+import { Service, SERVICE_PRIVATE_COLUMNS } from './entities/service.entity';
 import { CreateServiceDto } from './dto/create-service.dto';
 import { UpdateServiceDto } from './dto/update-service.dto';
 import { foldSql, likeTerms } from '../common/text-search';
@@ -420,16 +420,26 @@ export class ServicesService implements OnApplicationBootstrap {
     return { ...result, applied: true };
   }
 
-  async findAll(): Promise<Service[]> {
-    return this.servicesRepository.find({
-      order: {
-        createdAt: 'DESC',
-      },
-    });
+  /**
+   * Rates as plain rows. The cost columns (SERVICE_PRIVATE_COLUMNS) only come
+   * back when `withPrivate` is true, which only the owner's paths pass.
+   */
+  private query(withPrivate: boolean): SelectQueryBuilder<Service> {
+    const qb = this.servicesRepository.createQueryBuilder('s');
+    if (withPrivate) {
+      qb.addSelect(SERVICE_PRIVATE_COLUMNS.map((c) => `s.${c}`));
+    }
+    return qb;
   }
 
-  async findOne(id: string): Promise<Service> {
-    const service = await this.servicesRepository.findOne({ where: { id } });
+  async findAll(withPrivate = false): Promise<Service[]> {
+    return this.query(withPrivate).orderBy('s.createdAt', 'DESC').getMany();
+  }
+
+  async findOne(id: string, withPrivate = false): Promise<Service> {
+    const service = await this.query(withPrivate)
+      .where('s.id = :id', { id })
+      .getOne();
 
     if (!service) {
       throw new NotFoundException(`Servicio con ID ${id} no encontrado`);
@@ -466,12 +476,15 @@ export class ServicesService implements OnApplicationBootstrap {
     limit: number,
     filter?: (qb: SelectQueryBuilder<Service>) => void,
   ): Promise<RateRow[]> {
-    const qb = this.servicesRepository
-      .createQueryBuilder('s')
+    // Costs, references and the stock link are the owner's: a partner store
+    // never even reads them from the database (decision 5, fase 1.5).
+    const qb = this.query(withStock)
       .leftJoinAndSelect('s.model', 'm')
       .leftJoinAndSelect('m.brand', 'b')
-      .leftJoinAndSelect('s.inventory', 'i', 'i.deletedAt IS NULL')
       .where('s.available = true');
+    if (withStock) {
+      qb.leftJoinAndSelect('s.inventory', 'i', 'i.deletedAt IS NULL');
+    }
     filter?.(qb);
     const rows = await qb
       .orderBy('b.name', 'ASC', 'NULLS LAST')
@@ -539,11 +552,13 @@ export class ServicesService implements OnApplicationBootstrap {
    * hundred rows at most), so the screen filters it without new requests.
    */
   async catalog(withPart: boolean): Promise<CatalogRow[]> {
-    const rows = await this.servicesRepository
-      .createQueryBuilder('s')
+    const qb = this.query(withPart)
       .leftJoinAndSelect('s.model', 'm')
-      .leftJoinAndSelect('m.brand', 'b')
-      .leftJoinAndSelect('s.inventory', 'i', 'i.deletedAt IS NULL')
+      .leftJoinAndSelect('m.brand', 'b');
+    if (withPart) {
+      qb.leftJoinAndSelect('s.inventory', 'i', 'i.deletedAt IS NULL');
+    }
+    const rows = await qb
       .orderBy('s.category', 'ASC', 'NULLS LAST')
       .addOrderBy('s.name', 'ASC')
       .addOrderBy('b.name', 'ASC', 'NULLS LAST')
@@ -560,7 +575,8 @@ export class ServicesService implements OnApplicationBootstrap {
       estimatedTime: s.estimatedTime ?? null,
       available: s.available,
       quality: s.quality,
-      labourMinutes: s.labourMinutes ?? null,
+      // Bench time is the owner's, like the part.
+      labourMinutes: withPart ? (s.labourMinutes ?? null) : null,
       model: s.model
         ? {
             id: s.model.id,
@@ -575,22 +591,18 @@ export class ServicesService implements OnApplicationBootstrap {
     }));
   }
 
-  async findByName(name: string): Promise<Service[]> {
-    return this.servicesRepository.find({
-      where: {
-        name: ILike(`%${name}%`),
-      },
-      order: {
-        createdAt: 'DESC',
-      },
-    });
+  async findByName(name: string, withPrivate = false): Promise<Service[]> {
+    return this.query(withPrivate)
+      .where('s.name ILIKE :name', { name: `%${name}%` })
+      .orderBy('s.createdAt', 'DESC')
+      .getMany();
   }
 
   async update(
     id: string,
     updateServiceDto: UpdateServiceDto,
   ): Promise<Service> {
-    const service = await this.findOne(id);
+    const service = await this.findOne(id, true);
 
     try {
       // Setting the price of an estimated rate makes it a real one.
@@ -647,22 +659,21 @@ export class ServicesService implements OnApplicationBootstrap {
     return { updated: res.affected ?? 0 };
   }
 
-  async findByCategory(category: string): Promise<Service[]> {
-    return this.servicesRepository.find({
-      where: { category },
-      order: {
-        name: 'ASC',
-      },
-    });
+  async findByCategory(
+    category: string,
+    withPrivate = false,
+  ): Promise<Service[]> {
+    return this.query(withPrivate)
+      .where('s.category = :category', { category })
+      .orderBy('s.name', 'ASC')
+      .getMany();
   }
 
-  async findAvailable(): Promise<Service[]> {
-    return this.servicesRepository.find({
-      where: { available: true },
-      order: {
-        name: 'ASC',
-      },
-    });
+  async findAvailable(withPrivate = false): Promise<Service[]> {
+    return this.query(withPrivate)
+      .where('s.available = true')
+      .orderBy('s.name', 'ASC')
+      .getMany();
   }
 
   async onApplicationBootstrap(): Promise<void> {

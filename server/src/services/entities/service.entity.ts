@@ -42,6 +42,20 @@ export const SERVICE_QUALITIES = [
 ] as const;
 export type ServiceQuality = (typeof SERVICE_QUALITIES)[number];
 
+/**
+ * Columns that reveal Kemova's costs (part, reference, bench time, stock
+ * link). They are `select: false`: no query loads them, whichever relation
+ * brings the rate in (an order's `services`, a quote line…), unless the code
+ * asks for them with `addSelect` — which only the owner's paths do
+ * (security fix 2026-12-13, «Fase 1.5»).
+ */
+export const SERVICE_PRIVATE_COLUMNS = [
+  'inventoryId',
+  'labourMinutes',
+  'partRef',
+  'partCost',
+] as const;
+
 /** The CHECK every table with a quality column uses. */
 export const QUALITY_CHECK = SERVICE_QUALITIES.map((q) => `'${q}'`).join(', ');
 
@@ -134,7 +148,7 @@ export class Service {
   quality: ServiceQuality | null;
 
   /** The inventory part it uses, so the price list can say whether it is in stock. */
-  @Column('uuid', { nullable: true })
+  @Column('uuid', { nullable: true, select: false })
   inventoryId: string | null;
 
   @ManyToOne(() => Inventory, { onDelete: 'SET NULL' })
@@ -149,15 +163,21 @@ export class Service {
   estimatedPrice: boolean;
 
   /** Bench time of the repair, for the suggested price («Coste y margen»). */
-  @Column({ type: 'int', nullable: true })
+  @Column({ type: 'int', nullable: true, select: false })
   labourMinutes: number | null;
 
   /** The supplier's reference of the part this rate is priced with. */
-  @Column({ type: 'varchar', length: 40, nullable: true })
+  @Column({ type: 'varchar', length: 40, nullable: true, select: false })
   partRef: string | null;
 
   /** What that part costs, before VAT, when the rate was priced (Daniel, 2026-12-05). */
-  @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true })
+  @Column({
+    type: 'decimal',
+    precision: 10,
+    scale: 2,
+    nullable: true,
+    select: false,
+  })
   partCost: string | null;
 
   @ManyToMany(() => ServiceOrder, (serviceOrder) => serviceOrder.services)
