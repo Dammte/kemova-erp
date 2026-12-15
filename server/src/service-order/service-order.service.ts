@@ -953,6 +953,17 @@ export class ServiceOrderService {
         code: 'ORDER_CHANGED',
       });
     }
+    // A new total (the list's «Cambiar el total») cannot fall below what was charged.
+    if (
+      updateData.totalPrice !== undefined &&
+      updateData.amountPaid === undefined &&
+      Math.round(Number(updateData.totalPrice) * 100) <
+        Math.round(Number(serviceOrder.amountPaid ?? 0) * 100)
+    ) {
+      throw new BadRequestException(
+        `Ya se han cobrado ${eur(Number(serviceOrder.amountPaid))}; el total no puede ser menor. Devuelve primero la diferencia.`,
+      );
+    }
     const edits = describeEdits(serviceOrder, updateData);
     const linesEdit = editedLines
       ? await this.applyEditedLines(serviceOrder, editedLines, {
