@@ -199,6 +199,9 @@ export function DevicePicker({
         .filter((n) => n !== name.trim())
         .slice(0, SUGGESTED);
   const showList = listOpen && offered.length > 0;
+  // One suggestion left is the obvious choice: Enter or Tab takes it, no click.
+  const sole = offered.length === 1;
+  const current = active >= 0 ? active : sole ? 0 : -1;
   const choose = (n: string) => {
     typeName(n);
     setListOpen(false);
@@ -206,15 +209,20 @@ export function DevicePicker({
   };
   const onModelKey = (e: KeyboardEvent<HTMLInputElement>) => {
     if (!showList) return;
+    if (e.key === "Tab" && !e.shiftKey && sole) {
+      // The focus moves on as usual; the model is completed on the way.
+      choose(offered[0]);
+      return;
+    }
     if (e.key === "ArrowDown") {
       e.preventDefault();
       setActive((a) => (a + 1) % offered.length);
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       setActive((a) => (a <= 0 ? offered.length - 1 : a - 1));
-    } else if (e.key === "Enter" && active >= 0) {
+    } else if (e.key === "Enter" && current >= 0) {
       e.preventDefault();
-      choose(offered[active]);
+      choose(offered[current]);
     } else if (e.key === "Escape") {
       setListOpen(false);
     }
@@ -251,7 +259,7 @@ export function DevicePicker({
           {showList && (
             <ul id={`${listId}-models`} className={styles.results} role="listbox" aria-label="Sugerencias del catálogo">
               {offered.map((n, i) => (
-                <li key={n} role="option" aria-selected={i === active}>
+                <li key={n} role="option" aria-selected={i === current}>
                   <button
                     type="button"
                     tabIndex={-1}

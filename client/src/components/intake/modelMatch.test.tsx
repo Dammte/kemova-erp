@@ -210,6 +210,27 @@ describe("DevicePicker with the catalogue", () => {
     expect(get()).toMatchObject({ brand: "Apple", model: "iPhone 13" });
   });
 
+  it("completes the only suggestion with Enter or Tab, without a click", async () => {
+    const { type, get } = await mount(EMPTY_DEVICE);
+    type(/^Modelo/, "samsung s23");
+    const field = screen.getByLabelText(/^Modelo/);
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(get()).toMatchObject({ brand: "Samsung", model: "Galaxy S23" });
+    cleanup();
+    const second = await mount(EMPTY_DEVICE);
+    second.type(/^Modelo/, "samsung s23");
+    fireEvent.keyDown(screen.getByLabelText(/^Modelo/), { key: "Tab" });
+    expect(second.get()).toMatchObject({ brand: "Samsung", model: "Galaxy S23" });
+  });
+
+  it("does not guess with Enter when several models fit", async () => {
+    const { type, onChange } = await mount(EMPTY_DEVICE);
+    type(/^Modelo/, "ip");
+    onChange.mockClear();
+    fireEvent.keyDown(screen.getByLabelText(/^Modelo/), { key: "Enter" });
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it("says which catalogue model a short name is saved as", async () => {
     const { type, get } = await mount(EMPTY_DEVICE);
     type(/^Modelo/, "s23");
