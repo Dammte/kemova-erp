@@ -205,9 +205,9 @@ export class SupplierWebService {
     actorId: string,
   ): Promise<{ products: WebProduct[] }> {
     const ref = rawRef.trim();
-    if (ref.length < 2 || ref.length > 40) {
+    if (ref.length < 2 || ref.length > 80) {
       throw new BadRequestException(
-        'Escribe la referencia del proveedor (de 2 a 40 caracteres).',
+        'Escribe la referencia del proveedor (de 2 a 80 caracteres).',
       );
     }
     const site = await this.open(supplierId);

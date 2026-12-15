@@ -16,6 +16,24 @@ export interface SupplierProduct {
   imageUrl: string | null;
 }
 
+/** The longest search the server accepts: enough for a name like «Galaxy A54 pantalla compatible». */
+const MAX_REF = 80;
+
+/**
+ * Daniel, 2026-12-15: the same search, opened on the supplier's own website
+ * to add the part to the cart by hand. Only a link: the ERP sends nothing.
+ */
+export function supplierSearchUrl(s: SupplierData | undefined, text: string): string | null {
+  const base = s?.connection?.baseUrl;
+  if (!base || !text.trim()) return null;
+  const path = s?.connection?.detail.productSearchPath ?? "/jolisearch?s={ref}";
+  try {
+    return new URL(path.replace("{ref}", encodeURIComponent(text.trim())), base).toString();
+  } catch {
+    return null;
+  }
+}
+
 interface Props {
   /** Fills the new part's form; the administrator still reviews and saves it. */
   onUse: (product: SupplierProduct, supplierName: string) => void;
@@ -49,7 +67,7 @@ export function SupplierLookup({
   const start = async () => {
     setOpen(true);
     setProblem(null);
-    setRef(initialRef.slice(0, 40));
+    setRef(initialRef.slice(0, MAX_REF));
     try {
       const res = await apiFetch(`${API_URL}/suppliers`);
       if (!res.ok) throw new Error(String(res.status));
@@ -130,7 +148,7 @@ export function SupplierLookup({
             <TextField
               label={suppliers.length > 1 ? `${refLabel} del proveedor` : `${refLabel} en ${supplierName}`}
               value={ref}
-              maxLength={40}
+              maxLength={MAX_REF}
               onChange={(e) => setRef(e.target.value)}
               onKeyDown={onKey}
             />
@@ -142,6 +160,16 @@ export function SupplierLookup({
             <p role="alert" className={styles.error}>
               {problem}
             </p>
+          )}
+          {supplierSearchUrl(suppliers.find((x) => x.id === supplierId), ref) && (
+            <a
+              className={styles.link}
+              href={supplierSearchUrl(suppliers.find((x) => x.id === supplierId), ref)!}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Abrir esta búsqueda en la web de {supplierName} para añadirla al carrito
+            </a>
           )}
           {results?.length === 0 && <p className={styles.muted}>No aparece nada con esa referencia.</p>}
           {results && results.length > 0 && (
