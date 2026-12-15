@@ -15,10 +15,13 @@ export class OpenInvoiceReportDto {
   @IsUUID()
   storeId: string;
 
-  /** A month AAAA-MM or an ISO week AAAA-Www. */
-  @Matches(/^\d{4}-((0[1-9]|1[0-2])|W(0[1-9]|[1-4]\d|5[0-3]))$/, {
-    message: 'El periodo debe tener la forma AAAA-MM o AAAA-Www',
-  })
+  /** A month AAAA-MM, an ISO week AAAA-Www or one order O-código. */
+  @Matches(
+    /^(\d{4}-((0[1-9]|1[0-2])|W(0[1-9]|[1-4]\d|5[0-3]))|O-[A-Za-z0-9-]{1,30})$/,
+    {
+      message: 'El periodo debe tener la forma AAAA-MM, AAAA-Www u O-código',
+    },
+  )
   month: string;
 }
 

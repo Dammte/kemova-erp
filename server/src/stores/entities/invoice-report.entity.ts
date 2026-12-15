@@ -77,8 +77,8 @@ export class InvoiceReport {
   @Column('uuid')
   storeId: string;
 
-  /** The period's key: a month AAAA-MM or an ISO week AAAA-Www. */
-  @Column({ type: 'varchar', length: 12 })
+  /** The period's key: AAAA-MM, an ISO week AAAA-Www or one order O-código. */
+  @Column({ type: 'varchar', length: 40 })
   month: string;
 
   @Column({ type: 'varchar', length: 12, default: InvoiceReportStatus.REVIEW })

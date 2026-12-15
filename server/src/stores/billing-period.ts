@@ -31,6 +31,11 @@ export const todayMadrid = () =>
     day: '2-digit',
   }).format(new Date());
 
+/** «O-KE-0042»: the invoice of a single order (Daniel, 2026-12-15). */
+export const isOrderKey = (key: string) => /^O-[A-Za-z0-9-]{1,30}$/.test(key);
+export const orderKey = (code: string) => `O-${code}`;
+export const orderCodeOf = (key: string) => key.slice(2);
+
 /**
  * What a billing period key stands for: «2026-12» is a calendar month and
  * «2026-W51» an ISO week (Monday to Sunday). Daniel, 2026-12-15.
@@ -76,12 +81,19 @@ export function currentKey(kind: PeriodKind): string {
   return `${year}-W${String(week).padStart(2, '0')}`;
 }
 
-/** Has the period ended (its last day is past)? */
-export const isClosed = (key: string) => parsePeriod(key).to <= todayMadrid();
+/** Has the period ended (its last day is past)? An order's has, once finished. */
+export const isClosed = (key: string) =>
+  isOrderKey(key) || parsePeriod(key).to <= todayMadrid();
 
 /** Has it started? */
 export const hasStarted = (key: string) =>
-  parsePeriod(key).from <= todayMadrid();
+  isOrderKey(key) || parsePeriod(key).from <= todayMadrid();
+
+/** Does the month or week `key` include the day AAAA-MM-DD? */
+export function covers(key: string, day: string): boolean {
+  const { from, to } = parsePeriod(key);
+  return from <= day && day < to;
+}
 
 /** Do two periods share any day? */
 export function overlaps(a: string, b: string): boolean {

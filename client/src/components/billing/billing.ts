@@ -91,7 +91,7 @@ export function previousMonth(month: string): string {
   return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
 }
 
-export type PeriodKind = "month" | "week";
+export type PeriodKind = "month" | "week" | "order";
 
 const DAY = 86_400_000;
 const WEEK_KEY = /^(\d{4})-W(\d{2})$/;
@@ -140,7 +140,24 @@ export function weekName(key: string): string {
 
 /** A period's name: the month or the week it stands for. */
 export const periodName = (key: string) =>
-  isWeekKey(key) ? weekName(key) : monthName(key);
+  isOrderKey(key)
+    ? `orden ${key.slice(2)}`
+    : isWeekKey(key)
+      ? weekName(key)
+      : monthName(key);
+
+/** «O-KE-0042»: the invoice of one order. */
+export const isOrderKey = (key: string) => key.startsWith("O-");
+
+/** GET /api/invoice-reports/pending-orders: a finished order nobody invoiced yet. */
+export interface PendingOrder {
+  orderId: string;
+  orderCode: string;
+  storeId: string;
+  storeName: string;
+  price: string;
+  finishedAt: string;
+}
 
 const cell = (v: string) =>
   /[;"\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;

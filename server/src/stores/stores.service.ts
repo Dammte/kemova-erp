@@ -1,4 +1,4 @@
-import { parsePeriod } from './billing-period';
+import { isOrderKey, orderCodeOf, parsePeriod } from './billing-period';
 import {
   BadRequestException,
   ConflictException,
@@ -256,6 +256,7 @@ export class StoresService {
     storeId: string,
     from: string,
     to: string,
+    code?: string,
   ) {
     const rows: {
       orderId: string;
@@ -283,10 +284,14 @@ export class StoresService {
           AND o."deletedAt" IS NULL
           AND NOT o."internalUse"
           AND o."totalPrice" > 0
-          AND o."finishedAt" >= ($2::date)::timestamp AT TIME ZONE 'Europe/Madrid'
-          AND o."finishedAt" < ($3::date)::timestamp AT TIME ZONE 'Europe/Madrid'
+          AND (
+            ($4::text IS NULL
+              AND o."finishedAt" >= ($2::date)::timestamp AT TIME ZONE 'Europe/Madrid'
+              AND o."finishedAt" < ($3::date)::timestamp AT TIME ZONE 'Europe/Madrid')
+            OR ($4::text IS NOT NULL AND o.code = $4 AND o."finishedAt" IS NOT NULL)
+          )
         ORDER BY o."finishedAt", o.code`,
-      [storeId, from, to],
+      [storeId, from, to, code ?? null],
     );
     return rows;
   }
@@ -300,13 +305,20 @@ export class StoresService {
     if (store.isMain) {
       throw new BadRequestException('La tienda principal no lleva comisión');
     }
-    const { from, to } = parsePeriod(key);
-    const rows = await this.linesBetween(
-      this.stores.manager,
-      store.id,
-      from,
-      to,
-    );
+    const rows = isOrderKey(key)
+      ? await this.linesBetween(
+          this.stores.manager,
+          store.id,
+          '1970-01-01',
+          '1970-01-01',
+          orderCodeOf(key),
+        )
+      : await this.linesBetween(
+          this.stores.manager,
+          store.id,
+          parsePeriod(key).from,
+          parsePeriod(key).to,
+        );
     return rows.map((r) => ({
       ...r,
       commissionAmount: Number(r.commissionAmount).toFixed(2),

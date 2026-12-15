@@ -20,8 +20,12 @@ import { StoresService } from './stores.service';
 import {
   PeriodKind,
   currentKey,
+  covers,
   hasStarted,
   isClosed,
+  isOrderKey,
+  orderCodeOf,
+  orderKey,
   overlaps,
   parsePeriod,
 } from './billing-period';
@@ -89,7 +93,7 @@ export class InvoiceReportsService {
   /** A month (AAAA-MM) or an ISO week (AAAA-Www); this month if none. */
   private static month(period: string | undefined): string {
     const m = period ?? currentKey('month');
-    parsePeriod(m);
+    if (!isOrderKey(m)) parsePeriod(m);
     return m;
   }
 
@@ -100,6 +104,17 @@ export class InvoiceReportsService {
     kind: PeriodKind = 'month',
   ) {
     const asked = month ?? currentKey(kind);
+    if (isOrderKey(asked)) {
+      // One order, one invoice: the report of that order's store only.
+      const [row] = (await this.stores.manager.query(
+        `SELECT o."storeId" FROM service_orders o
+           JOIN stores s ON s.id = o."storeId" AND NOT s."isMain"
+          WHERE o.code = $1 AND o."deletedAt" IS NULL`,
+        [orderCodeOf(asked)],
+      )) as { storeId: string }[];
+      if (!row) throw new NotFoundException('Orden no encontrada');
+      return [await this.view(row.storeId, asked, actor)];
+    }
     parsePeriod(asked);
     const stores = await this.stores.find({
       where: { isMain: false },
@@ -115,9 +130,11 @@ export class InvoiceReportsService {
       order: { createdAt: 'DESC' },
     });
     // Months and weeks mix: newest period first by the day it starts.
-    const rows = [...found].sort((a, b) =>
-      parsePeriod(b.month).from.localeCompare(parsePeriod(a.month).from),
-    );
+    const day = (r: InvoiceReport) =>
+      isOrderKey(r.month)
+        ? r.createdAt.toISOString().slice(0, 10)
+        : parsePeriod(r.month).from;
+    const rows = [...found].sort((a, b) => day(b).localeCompare(day(a)));
     return rows.map((r) => ({
       id: r.id,
       store: { id: r.storeId, name: r.store?.name ?? '' },
@@ -237,13 +254,28 @@ export class InvoiceReportsService {
     }
     const existing = await this.reports.findOneBy({ storeId, month: asked });
     if (!existing) {
-      // An order goes in one invoice only: a week and a month of the same
-      // store cannot share a day.
+      // An order goes in one invoice only: a month, a week and an order of
+      // the same store cannot share an order.
       const others = await this.reports.find({ where: { storeId } });
-      const clash = others.find((r) => overlaps(r.month, asked));
+      const days = await this.finishDays(
+        storeId,
+        [asked, ...others.map((r) => r.month)].filter(isOrderKey),
+      );
+      const clash = others.find((r) =>
+        isOrderKey(asked)
+          ? !isOrderKey(r.month) && covers(r.month, days.get(asked)!)
+          : isOrderKey(r.month)
+            ? days.has(r.month) && covers(asked, days.get(r.month)!)
+            : overlaps(r.month, asked),
+      );
+      if (isOrderKey(asked) && !days.has(asked)) {
+        throw new BadRequestException(
+          'Esa orden no está finalizada, no tiene importe o es de uso interno',
+        );
+      }
       if (clash) {
         throw new ConflictException(
-          `Ya hay un informe abierto de ${clash.month} que se solapa con ${asked}: factura esas órdenes en uno solo`,
+          `Ya hay un informe abierto de ${clash.month} que incluye esas órdenes: factúralas en uno solo`,
         );
       }
       await this.reports.save(
@@ -251,6 +283,64 @@ export class InvoiceReportsService {
       );
     }
     return this.view(storeId, asked, actor);
+  }
+
+  /** The day (Madrid) each order key's order was finished, if it counts. */
+  private async finishDays(
+    storeId: string,
+    keys: string[],
+  ): Promise<Map<string, string>> {
+    if (keys.length === 0) return new Map();
+    const rows = (await this.stores.manager.query(
+      `SELECT o.code,
+              to_char(o."finishedAt" AT TIME ZONE 'Europe/Madrid', 'YYYY-MM-DD') AS day
+         FROM service_orders o
+        WHERE o."storeId" = $1 AND o.code = ANY($2::text[])
+          AND o."deletedAt" IS NULL AND NOT o."internalUse"
+          AND o."totalPrice" > 0 AND o."finishedAt" IS NOT NULL`,
+      [storeId, keys.map(orderCodeOf)],
+    )) as { code: string; day: string }[];
+    return new Map(rows.map((r) => [orderKey(r.code), r.day]));
+  }
+
+  /**
+   * Finished orders of the partner stores that no report includes yet, newest
+   * first: the ones that can be invoiced one by one.
+   */
+  async pendingOrders() {
+    const rows = (await this.stores.manager.query(
+      `SELECT o.id AS "orderId", o.code AS "orderCode", o."storeId",
+              s.name AS "storeName", o."totalPrice" AS price, o."finishedAt",
+              to_char(o."finishedAt" AT TIME ZONE 'Europe/Madrid', 'YYYY-MM-DD') AS day
+         FROM service_orders o
+         JOIN stores s ON s.id = o."storeId" AND NOT s."isMain"
+        WHERE o."deletedAt" IS NULL AND NOT o."internalUse"
+          AND o."totalPrice" > 0 AND o."finishedAt" IS NOT NULL
+        ORDER BY o."finishedAt" DESC
+        LIMIT 500`,
+    )) as {
+      orderId: string;
+      orderCode: string;
+      storeId: string;
+      storeName: string;
+      price: string;
+      finishedAt: Date;
+      day: string;
+    }[];
+    const reports = await this.reports.find({ select: ['storeId', 'month'] });
+    const taken = new Set(reports.map((r) => `${r.storeId}|${r.month}`));
+    return rows
+      .filter(
+        (o) =>
+          !taken.has(`${o.storeId}|${orderKey(o.orderCode)}`) &&
+          !reports.some(
+            (r) =>
+              r.storeId === o.storeId &&
+              !isOrderKey(r.month) &&
+              covers(r.month, o.day),
+          ),
+      )
+      .map(({ day: _day, ...o }) => o);
   }
 
   private async inReview(id: string): Promise<InvoiceReport> {
