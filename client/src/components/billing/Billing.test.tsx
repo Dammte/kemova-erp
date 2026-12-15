@@ -350,4 +350,42 @@ describe("BillingPage", () => {
     expect(asked().at(-1)).not.toBe(first);
     expect(asked().at(-1)).toMatch(/month=\d{4}-W\d{2}$/);
   });
+
+  it("lists the orders waiting for an invoice and opens one on its own", async () => {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url.endsWith("/history")) return new Response("[]");
+      if (url.endsWith("/pending-orders"))
+        return new Response(
+          JSON.stringify([
+            {
+              orderId: "o1",
+              orderCode: "MD-0001",
+              storeId: "s1",
+              storeName: "Medina",
+              price: "119.00",
+              finishedAt: "2026-11-15T11:00:00.000Z",
+            },
+          ]),
+        );
+      return new Response(
+        JSON.stringify([{ ...REPORT, id: null, status: null, month: "O-MD-0001" }]),
+      );
+    });
+    render(<BillingPage />);
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("radio", { name: "Orden" }));
+    await act(async () => {});
+    const list = screen.getByRole("region", { name: "Órdenes por facturar" });
+    fireEvent.click(within(list).getByRole("button", { name: /MD-0001 · Medina/ }));
+    await act(async () => {});
+    expect(
+      fetchMock.mock.calls.some((c) =>
+        String(c[0]).endsWith("invoice-reports?month=O-MD-0001"),
+      ),
+    ).toBe(true);
+    expect(
+      screen.getByRole("region", { name: "Facturación de Medina" }),
+    ).toBeTruthy();
+    expect(periodName("O-MD-0001")).toBe("orden MD-0001");
+  });
 });

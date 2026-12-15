@@ -24,7 +24,9 @@ import {
   STATUS_TONE,
   invoiceTotals,
   currentWeek,
+  isOrderKey,
   isWeekKey,
+  type PendingOrder,
   periodName,
   previousMonth,
   shiftWeek,
@@ -89,11 +91,23 @@ export function BillingPage() {
   // Last month by default: it is the one that gets invoiced. Each store
   // is invoiced in its own way, so the kind of period is picked by hand.
   const [month, setMonth] = useState(() => previousMonth(currentMonth()));
+  // An empty key is «Orden» with none picked yet.
+  const kind: PeriodKind =
+    month === "" || isOrderKey(month)
+      ? "order"
+      : isWeekKey(month)
+        ? "week"
+        : "month";
   const pick = (k: PeriodKind) => {
     setMonth(
-      k === "week" ? shiftWeek(currentWeek(), -1) : previousMonth(currentMonth()),
+      k === "order"
+        ? ""
+        : k === "week"
+          ? shiftWeek(currentWeek(), -1)
+          : previousMonth(currentMonth()),
     );
   };
+  const [pending, setPending] = useState<PendingOrder[]>([]);
   const [reports, setReports] = useState<InvoiceReport[] | null>(null);
   const [history, setHistory] = useState<ReportSummary[]>([]);
   const [failed, setFailed] = useState(false);
@@ -104,17 +118,25 @@ export function BillingPage() {
     let live = true;
     setFailed(false);
     Promise.all([
-      apiFetch(`${URL_REPORTS}?month=${month}`).then((r) =>
-        r.ok ? (r.json() as Promise<InvoiceReport[]>) : null,
-      ),
+      month === ""
+        ? Promise.resolve([] as InvoiceReport[])
+        : apiFetch(`${URL_REPORTS}?month=${month}`).then((r) =>
+            r.ok ? (r.json() as Promise<InvoiceReport[]>) : null,
+          ),
+      kind === "order"
+        ? apiFetch(`${URL_REPORTS}/pending-orders`).then((r) =>
+            r.ok ? (r.json() as Promise<PendingOrder[]>) : [],
+          )
+        : Promise.resolve([] as PendingOrder[]),
       apiFetch(`${URL_REPORTS}/history`).then((r) =>
         r.ok ? (r.json() as Promise<ReportSummary[]>) : [],
       ),
     ])
-      .then(([list, past]) => {
+      .then(([list, waiting, past]) => {
         if (!live) return;
         if (!list) setFailed(true);
         setReports(list);
+        setPending(waiting);
         setHistory(past);
       })
       .catch(() => live && setFailed(true));
@@ -140,20 +162,21 @@ export function BillingPage() {
     <Page>
       <PageHeader
         title="Facturación"
-        meta="Prepara la factura de cada tienda aliada, por mes o por semana, para pasarla a Odoo"
+        meta="Prepara la factura de cada tienda aliada, por mes, por semana o por orden, para pasarla a Odoo"
         controls={
           <>
             <SegmentedControl
               label="Facturar por"
               name="billing-kind"
-              value={isWeekKey(month) ? "week" : "month"}
+              value={kind}
               onChange={pick}
               options={[
                 { value: "month", label: "Mes" },
                 { value: "week", label: "Semana" },
+                { value: "order", label: "Orden" },
               ]}
             />
-            {isWeekKey(month) ? (
+            {kind === "order" ? null : kind === "week" ? (
               <div role="group" aria-label="Semana" className={styles.weekPicker}>
                 <Button
                   variant="secondary"
@@ -187,13 +210,42 @@ export function BillingPage() {
         }
       />
 
+      {kind === "order" && (
+        <section className={styles.card} aria-label="Órdenes por facturar">
+          <h2 className={styles.cardTitle}>Órdenes por facturar</h2>
+          {pending.length === 0 ? (
+            <p className={styles.muted}>
+              No hay órdenes finalizadas pendientes de factura.
+            </p>
+          ) : (
+            <ul className={styles.history}>
+              {pending.map((o) => (
+                <li key={o.orderId}>
+                  <button
+                    type="button"
+                    className={styles.historyRow}
+                    aria-current={month === `O-${o.orderCode}` || undefined}
+                    onClick={() => setMonth(`O-${o.orderCode}`)}
+                  >
+                    <span className={styles.historyMonth}>
+                      {o.orderCode} · {o.storeName}
+                    </span>
+                    <span className={num.num}>{formatEur(o.price)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
       {failed && (
         <p role="alert" className={styles.error}>
           No se han podido cargar los informes. Comprueba la conexión.
         </p>
       )}
       {!reports && !failed && <p className={styles.muted}>Cargando…</p>}
-      {reports?.length === 0 && (
+      {reports?.length === 0 && month !== "" && (
         <p className={styles.muted}>No hay tiendas aliadas.</p>
       )}
 

@@ -41,6 +41,12 @@ export class InvoiceReportsController {
     return this.reports.month(month, actor, kind === 'week' ? 'week' : 'month');
   }
 
+  /** Finished orders no report includes yet: the ones to invoice one by one. */
+  @Get('pending-orders')
+  pendingOrders() {
+    return this.reports.pendingOrders();
+  }
+
   /** Every report opened so far, newest first. */
   @Get('history')
   history() {
