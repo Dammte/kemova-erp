@@ -387,9 +387,6 @@ export function LinesEditForm({
   onCancel: () => void;
   onReload: () => void;
 }) {
-  const adjustment = order.lines
-    .filter((l) => l.kind === "adjustment")
-    .reduce((sum, l) => sum + cents(l.unitPrice) * l.quantity, 0);
   const [lines, setLines] = useState<DraftLine[]>(() =>
     order.lines
       .filter((l) => l.kind !== "adjustment")
@@ -535,11 +532,6 @@ export function LinesEditForm({
         <span>Total</span>
         <strong aria-label="Total de la orden">{formatEur(total / 100)}</strong>
       </p>
-      {adjustment !== 0 && (
-        <p className={styles.hint}>
-          La orden tenía un ajuste de {formatEur(adjustment / 100)}: al guardar, el total pasa a ser la suma de las líneas.
-        </p>
-      )}
     </EditForm>
   );
 }

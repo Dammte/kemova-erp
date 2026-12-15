@@ -59,6 +59,7 @@ beforeEach(() => {
   order = ORDER;
   fetchMock.mockReset();
   fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+    if (init?.method === "PATCH") return json({ id: "o1" });
     if (init?.method === "POST") {
       order = { ...ORDER, amountPaid: "149.00", balance: "0.00", paymentStatus: "paid" };
       return json({ id: "p9" }, 201);
@@ -100,5 +101,24 @@ describe("PaymentDialog (design R4)", () => {
     expect(screen.getByRole("link", { name: "Imprimir resguardo" }).getAttribute("href")).toBe("/ordenes/o1/resguardo");
     fireEvent.click(screen.getByRole("button", { name: "Hecho" }));
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("changes the order's total from the list (Daniel, 2026-12-15)", async () => {
+    const onChanged = vi.fn();
+    render(<PaymentDialog row={ROW} onClose={() => {}} onChanged={onChanged} />);
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("button", { name: /^Cambiar el total · 149,00\s€$/ }));
+    const field = screen.getByLabelText(/^Total de la orden/);
+    // Below what is already charged it is refused.
+    fireEvent.change(field, { target: { value: "50" } });
+    expect(screen.getAllByText(/no puede ser menor/).length).toBeGreaterThan(0);
+    fireEvent.change(field, { target: { value: "140" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Guardar total" }));
+    });
+    const patch = fetchMock.mock.calls.find((c) => (c[1] as RequestInit | undefined)?.method === "PATCH")!;
+    expect(String(patch[0])).toMatch(/\/service-orders\/o1$/);
+    expect(JSON.parse(String((patch[1] as RequestInit).body))).toMatchObject({ totalPrice: 140 });
+    expect(onChanged).toHaveBeenCalled();
   });
 });

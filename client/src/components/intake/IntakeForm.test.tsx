@@ -319,7 +319,8 @@ describe("IntakeForm", () => {
     const totalField = screen.getByLabelText("Total de la orden") as HTMLInputElement;
     expect(totalField.value).toBe("149,00");
     fireEvent.change(totalField, { target: { value: "140" } });
-    expect(totalField.closest("label, div")?.parentElement?.textContent).toMatch(/Suma de los servicios 149,00\s€: la orden lleva un descuento de 9,00\s€\./);
+    expect(totalField.closest("label, div")?.parentElement?.textContent).toMatch(/Puedes cambiarlo\./);
+    expect(totalField.closest("label, div")?.parentElement?.textContent).not.toMatch(/descuento|ajuste/i);
     expect(within(screen.getByRole("complementary", { name: "Resumen" })).getByText("Total").nextElementSibling?.textContent).toMatch(/140,00\s€/);
 
     fireEvent.change(screen.getByLabelText(/^Anticipo/), { target: { value: "200" } });

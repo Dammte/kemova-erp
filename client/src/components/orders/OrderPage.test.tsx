@@ -361,8 +361,8 @@ describe("OrderPage", () => {
       await open();
       fireEvent.click(screen.getByRole("button", { name: "Editar los servicios" }));
       const form = within(screen.getByRole("form", { name: "Editar servicios y piezas" }));
-      // The adjustment is not a line to edit: the total becomes the sum.
-      form.getByText(/tenía un ajuste de −10,00/);
+      // The adjustment is not a line to edit and is not announced (Daniel, 2026-12-15): only the price.
+      expect(form.queryByText(/ajuste/i)).toBeNull();
       expect(form.queryByDisplayValue("Ajuste")).toBeNull();
 
       fireEvent.change(form.getByLabelText("Añadir tarifa"), { target: { value: "bat" } });

@@ -233,10 +233,11 @@ export function ServicePicker({
   );
 }
 
-/** Under «Total de la orden»: where the total comes from, and the difference when it was changed. */
+/**
+ * Under «Total de la orden»: only the final price matters (Daniel, 2026-12-15),
+ * so a changed total is no longer explained as an adjustment or a discount.
+ */
 export function totalHint(s: Pick<IntakeState, "lines" | "agreedTotal">): string {
-  const diff = totalAdjustment(s);
-  if (diff === 0) return s.lines.length ? "La suma de los servicios. Puedes cambiarlo." : "Puedes escribirlo aunque no haya servicios.";
-  const kind = diff < 0 ? `descuento de ${formatEur(-diff)}` : `ajuste de ${formatEur(diff)}`;
-  return `Suma de los servicios ${formatEur(linesTotal(s))}: la orden lleva un ${kind}.`;
+  if (totalAdjustment(s) !== 0) return "Puedes cambiarlo.";
+  return s.lines.length ? "La suma de los servicios. Puedes cambiarlo." : "Puedes escribirlo aunque no haya servicios.";
 }

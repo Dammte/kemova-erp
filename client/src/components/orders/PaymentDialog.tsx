@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, Printer } from "lucide-react";
-import { Button } from "@/components/ui";
+import { Button, MoneyInput } from "@/components/ui";
+import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import { formatEur } from "@/lib/format";
 import { PaymentsBlock, useOrder, type MoneyStep } from "./OrderBlocks";
 import { METHODS, type Charged } from "./ChargeForm";
@@ -40,6 +41,89 @@ function Pending({ order }: { order: OrderDetail }) {
         Cobrado {formatEur(paid)} · {share} % · Total {formatEur(total)}
       </span>
     </div>
+  );
+}
+
+/**
+ * Daniel, 2026-12-15: the order's total can be changed right here, from the
+ * list, without opening the lines. The server keeps the difference as an
+ * «Ajuste» line that is not announced: only the final price shows.
+ */
+function TotalEditor({ order, onSaved }: { order: OrderDetail; onSaved: () => void }) {
+  const total = Number(order.totalPrice ?? 0);
+  const paid = Number(order.amountPaid ?? 0);
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState<number | null>(total);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  if (order.status === "entregado" || order.status === "cancelado") return null;
+  if (!editing) {
+    return (
+      <p className={styles.pendingContext}>
+        <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(true)}>
+          Cambiar el total · {formatEur(total)}
+        </Button>
+      </p>
+    );
+  }
+  const low = value !== null && value < paid;
+  const save = async () => {
+    if (value === null || low) return;
+    setSaving(true);
+    setProblem(null);
+    try {
+      const res = await apiFetch(`${API_URL}/service-orders/${order.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ totalPrice: value, expectedUpdatedAt: order.updatedAt }),
+      });
+      if (!res.ok) {
+        setProblem(await errorMessage(res, "No se ha guardado el total."));
+        setSaving(false);
+        return;
+      }
+      setEditing(false);
+      setSaving(false);
+      onSaved();
+    } catch {
+      setProblem("No se ha guardado el total. Comprueba la conexión.");
+      setSaving(false);
+    }
+  };
+  return (
+    <form
+      aria-label="Cambiar el total"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save();
+      }}
+    >
+      <MoneyInput
+        label="Total de la orden"
+        value={value}
+        onChange={setValue}
+        error={low ? `Ya se han cobrado ${formatEur(paid)}; el total no puede ser menor.` : undefined}
+        autoFocus
+      />
+      {problem && (
+        <p className={styles.dialogError} role="alert">
+          {problem}
+        </p>
+      )}
+      <p className={styles.chargedActions}>
+        <Button type="button" variant="ghost" onClick={() => setEditing(false)}>
+          Cancelar
+        </Button>
+        <Button
+          type="submit"
+          variant="primary"
+          loading={saving}
+          disabledReason={value === null ? "Escribe el nuevo total." : low ? "El total no puede ser menor que lo cobrado." : undefined}
+        >
+          Guardar total
+        </Button>
+      </p>
+    </form>
   );
 }
 
@@ -101,6 +185,14 @@ export function PaymentDialog({
       ) : (
         <>
           <Pending order={data.order} />
+          <TotalEditor
+            key={`${data.order.updatedAt}`}
+            order={data.order}
+            onSaved={() => {
+              retry();
+              onChanged();
+            }}
+          />
           <PaymentsBlock
             order={data.order}
             payments={data.payments}
