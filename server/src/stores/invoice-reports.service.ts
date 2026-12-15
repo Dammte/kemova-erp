@@ -17,14 +17,15 @@ import {
 } from './entities/invoice-report.entity';
 import { Store } from './entities/store.entity';
 import { StoresService } from './stores.service';
+import {
+  PeriodKind,
+  currentKey,
+  hasStarted,
+  isClosed,
+  overlaps,
+  parsePeriod,
+} from './billing-period';
 
-const MONTH = /^(\d{4})-(0[1-9]|1[0-2])$/;
-const thisMonth = () =>
-  new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Europe/Madrid',
-    year: 'numeric',
-    month: '2-digit',
-  }).format(new Date());
 const cents = (v: string) => Math.round(Number(v) * 100);
 const euros = (c: number) => (c / 100).toFixed(2);
 
@@ -85,17 +86,21 @@ export class InvoiceReportsService {
     private readonly storesService: StoresService,
   ) {}
 
-  private static month(month: string | undefined): string {
-    const m = month ?? thisMonth();
-    if (!MONTH.test(m)) {
-      throw new BadRequestException('El mes debe tener la forma AAAA-MM');
-    }
+  /** A month (AAAA-MM) or an ISO week (AAAA-Www); this month if none. */
+  private static month(period: string | undefined): string {
+    const m = period ?? currentKey('month');
+    parsePeriod(m);
     return m;
   }
 
   /** Every partner store's report for the month, opened or not. */
-  async month(month: string | undefined, actor: AuthUser) {
-    const asked = InvoiceReportsService.month(month);
+  async month(
+    month: string | undefined,
+    actor: AuthUser,
+    kind: PeriodKind = 'month',
+  ) {
+    const asked = month ?? currentKey(kind);
+    parsePeriod(asked);
     const stores = await this.stores.find({
       where: { isMain: false },
       order: { name: 'ASC' },
@@ -105,10 +110,14 @@ export class InvoiceReportsService {
 
   /** Every report opened so far, newest month first, without its lines. */
   async history() {
-    const rows = await this.reports.find({
+    const found = await this.reports.find({
       relations: { store: true },
-      order: { month: 'DESC', createdAt: 'DESC' },
+      order: { createdAt: 'DESC' },
     });
+    // Months and weeks mix: newest period first by the day it starts.
+    const rows = [...found].sort((a, b) =>
+      parsePeriod(b.month).from.localeCompare(parsePeriod(a.month).from),
+    );
     return rows.map((r) => ({
       id: r.id,
       store: { id: r.storeId, name: r.store?.name ?? '' },
@@ -144,7 +153,9 @@ export class InvoiceReportsService {
     });
     const live = report?.lines
       ? null
-      : await this.storesService.commissionMonth(storeId, asked, actor);
+      : {
+          lines: await this.storesService.periodLines(storeId, asked, actor),
+        };
     const row = await this.stores.findOneByOrFail({ id: storeId });
     const store = { id: storeId, name: row.name, taxId: row.taxId };
     // The corrections of a report in review live in their own table; once
@@ -221,11 +232,20 @@ export class InvoiceReportsService {
     if (store.isMain) {
       throw new BadRequestException('La tienda principal no se factura');
     }
-    if (asked > thisMonth()) {
-      throw new BadRequestException('Ese mes aún no ha empezado');
+    if (!hasStarted(asked)) {
+      throw new BadRequestException('Ese periodo aún no ha empezado');
     }
     const existing = await this.reports.findOneBy({ storeId, month: asked });
     if (!existing) {
+      // An order goes in one invoice only: a week and a month of the same
+      // store cannot share a day.
+      const others = await this.reports.find({ where: { storeId } });
+      const clash = others.find((r) => overlaps(r.month, asked));
+      if (clash) {
+        throw new ConflictException(
+          `Ya hay un informe abierto de ${clash.month} que se solapa con ${asked}: factura esas órdenes en uno solo`,
+        );
+      }
       await this.reports.save(
         this.reports.create({ storeId, month: asked, createdById: actor.id }),
       );
@@ -329,9 +349,9 @@ export class InvoiceReportsService {
   /** Reviewed: the lines are frozen, ready to be typed into Odoo. */
   async markReady(id: string, note: string | undefined, actor: AuthUser) {
     const report = await this.inReview(id);
-    if (report.month >= thisMonth()) {
+    if (!isClosed(report.month)) {
       throw new BadRequestException(
-        'El mes aún no ha terminado: se cierra a partir del día 1 del siguiente',
+        'El periodo aún no ha terminado: se cierra al acabar su último día',
       );
     }
     const view = await this.view(report.storeId, report.month, actor);

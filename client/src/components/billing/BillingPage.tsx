@@ -23,8 +23,12 @@ import {
   STATUS_LABEL,
   STATUS_TONE,
   invoiceTotals,
-  monthName,
+  currentWeek,
+  isWeekKey,
+  periodName,
   previousMonth,
+  shiftWeek,
+  type PeriodKind,
   odooCsv,
   reportCsv,
   type InvoiceReport,
@@ -82,8 +86,14 @@ function download(name: string, text: string) {
  * the Odoo number closes it.
  */
 export function BillingPage() {
-  // Last month by default: it is the one that gets invoiced.
+  // Last month by default: it is the one that gets invoiced. Each store
+  // is invoiced in its own way, so the kind of period is picked by hand.
   const [month, setMonth] = useState(() => previousMonth(currentMonth()));
+  const pick = (k: PeriodKind) => {
+    setMonth(
+      k === "week" ? shiftWeek(currentWeek(), -1) : previousMonth(currentMonth()),
+    );
+  };
   const [reports, setReports] = useState<InvoiceReport[] | null>(null);
   const [history, setHistory] = useState<ReportSummary[]>([]);
   const [failed, setFailed] = useState(false);
@@ -130,15 +140,50 @@ export function BillingPage() {
     <Page>
       <PageHeader
         title="Facturación"
-        meta="Prepara la factura mensual de cada tienda aliada para pasarla a Odoo"
+        meta="Prepara la factura de cada tienda aliada, por mes o por semana, para pasarla a Odoo"
         controls={
-          <MonthPicker
-            label="Mes"
-            hideLabel
-            value={month}
-            max={currentMonth()}
-            onChange={setMonth}
-          />
+          <>
+            <SegmentedControl
+              label="Facturar por"
+              name="billing-kind"
+              value={isWeekKey(month) ? "week" : "month"}
+              onChange={pick}
+              options={[
+                { value: "month", label: "Mes" },
+                { value: "week", label: "Semana" },
+              ]}
+            />
+            {isWeekKey(month) ? (
+              <div role="group" aria-label="Semana" className={styles.weekPicker}>
+                <Button
+                  variant="secondary"
+                  aria-label="Semana anterior"
+                  onClick={() => setMonth(shiftWeek(month, -1))}
+                >
+                  ←
+                </Button>
+                <span aria-live="polite">{periodName(month)}</span>
+                <Button
+                  variant="secondary"
+                  aria-label="Semana siguiente"
+                  disabledReason={
+                    month >= currentWeek() ? "Es la semana actual" : undefined
+                  }
+                  onClick={() => setMonth(shiftWeek(month, 1))}
+                >
+                  →
+                </Button>
+              </div>
+            ) : (
+              <MonthPicker
+                label="Mes"
+                hideLabel
+                value={month}
+                max={currentMonth()}
+                onChange={setMonth}
+              />
+            )}
+          </>
         }
       />
 
@@ -189,7 +234,7 @@ export function BillingPage() {
                         onClick={() => setMonth(h.month)}
                       >
                         <span className={styles.historyMonth}>
-                          {monthName(h.month)}
+                          {periodName(h.month)}
                         </span>
                         <span className={num.num}>
                           {h.toKenova ? formatEur(h.toKenova) : "—"}
@@ -318,7 +363,7 @@ function Report({
     >
       <div className={styles.reportHead}>
         <h2 className={styles.cardTitle}>
-          {r.store.name} · {monthName(r.month)}
+          {r.store.name} · {periodName(r.month)}
         </h2>
         <DocChip tone={STATUS_TONE[status]}>{STATUS_LABEL[status]}</DocChip>
       </div>
@@ -326,7 +371,7 @@ function Report({
 
       {r.lines.length === 0 ? (
         <p className={styles.muted}>
-          Ninguna orden finalizada en {monthName(r.month)}.
+          Ninguna orden finalizada en {periodName(r.month)}.
         </p>
       ) : (
         <div className={styles.tableWrap}>

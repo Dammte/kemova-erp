@@ -91,6 +91,57 @@ export function previousMonth(month: string): string {
   return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
 }
 
+export type PeriodKind = "month" | "week";
+
+const DAY = 86_400_000;
+const WEEK_KEY = /^(\d{4})-W(\d{2})$/;
+
+/** Monday of ISO week 1 of `year`, in ms (UTC). */
+function week1Monday(year: number): number {
+  const jan4 = Date.UTC(year, 0, 4);
+  return jan4 - ((new Date(jan4).getUTCDay() + 6) % 7) * DAY;
+}
+
+export const isWeekKey = (key: string) => WEEK_KEY.test(key);
+
+/** The ISO week (AAAA-Www) that `date` falls in. */
+export function weekOf(date: Date): string {
+  const day = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+  // The ISO year of a date is the one of its Thursday.
+  const thursday = day + (3 - ((new Date(day).getUTCDay() + 6) % 7)) * DAY;
+  const year = new Date(thursday).getUTCFullYear();
+  const week = Math.floor((thursday - week1Monday(year)) / (7 * DAY)) + 1;
+  return `${year}-W${String(week).padStart(2, "0")}`;
+}
+
+export const currentWeek = () => weekOf(new Date());
+
+/** The ISO week `by` weeks away from `key` (negative: earlier). */
+export function shiftWeek(key: string, by: number): string {
+  const m = WEEK_KEY.exec(key)!;
+  const start = week1Monday(Number(m[1])) + (Number(m[2]) - 1 + by) * 7 * DAY;
+  const d = new Date(start);
+  return weekOf(new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+}
+
+/** «2026-W51» → «semana 51 · 14–20 dic 2026». */
+export function weekName(key: string): string {
+  const m = WEEK_KEY.exec(key)!;
+  const from = week1Monday(Number(m[1])) + (Number(m[2]) - 1) * 7 * DAY;
+  const fmt = (ms: number, year: boolean) =>
+    new Date(ms).toLocaleDateString("es-ES", {
+      day: "numeric",
+      month: "short",
+      ...(year ? { year: "numeric" } : {}),
+      timeZone: "UTC",
+    });
+  return `semana ${Number(m[2])} · ${fmt(from, false)} – ${fmt(from + 6 * DAY, true)}`;
+}
+
+/** A period's name: the month or the week it stands for. */
+export const periodName = (key: string) =>
+  isWeekKey(key) ? weekName(key) : monthName(key);
+
 const cell = (v: string) =>
   /[;"\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
 const comma = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");

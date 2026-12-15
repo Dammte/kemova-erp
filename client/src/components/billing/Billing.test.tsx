@@ -10,6 +10,9 @@ import {
 import { BillingPage } from "./BillingPage";
 import {
   monthName,
+  periodName,
+  shiftWeek,
+  weekOf,
   odooCsv,
   previousMonth,
   reportCsv,
@@ -80,6 +83,16 @@ describe("correction lines (Daniel, 2026-12-12)", () => {
 });
 
 describe("billing helpers", () => {
+  it("names weeks and moves between them", () => {
+    expect(weekOf(new Date(2026, 11, 15))).toBe("2026-W51");
+    expect(weekOf(new Date(2026, 0, 1))).toBe("2026-W01");
+    expect(weekOf(new Date(2027, 0, 3))).toBe("2026-W53");
+    expect(shiftWeek("2026-W51", -1)).toBe("2026-W50");
+    expect(shiftWeek("2026-W53", 1)).toBe("2027-W01");
+    expect(periodName("2026-W51")).toMatch(/^semana 51 · 14 dic – 20 dic 2026$/);
+    expect(periodName("2026-11")).toBe("noviembre de 2026");
+  });
+
   it("names months and goes back one", () => {
     expect(monthName("2026-11")).toBe("noviembre de 2026");
     expect(previousMonth("2026-01")).toBe("2025-12");
@@ -311,5 +324,30 @@ describe("BillingPage", () => {
         name: "Quitar MD-0001 de la factura",
       }),
     ).toBeNull();
+  });
+
+  it("asks for a week when «Semana» is picked, and moves between weeks", async () => {
+    fetchMock.mockImplementation(
+      async (url: string) =>
+        new Response(
+          url.endsWith("/history")
+            ? "[]"
+            : JSON.stringify([{ ...REPORT, id: null, status: null }]),
+        ),
+    );
+    render(<BillingPage />);
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("radio", { name: "Semana" }));
+    await act(async () => {});
+    const asked = () =>
+      fetchMock.mock.calls
+        .map((c) => String(c[0]))
+        .filter((u) => u.includes("invoice-reports?month="));
+    expect(asked().at(-1)).toMatch(/month=\d{4}-W\d{2}$/);
+    const first = asked().at(-1)!;
+    fireEvent.click(screen.getByRole("button", { name: "Semana anterior" }));
+    await act(async () => {});
+    expect(asked().at(-1)).not.toBe(first);
+    expect(asked().at(-1)).toMatch(/month=\d{4}-W\d{2}$/);
   });
 });
