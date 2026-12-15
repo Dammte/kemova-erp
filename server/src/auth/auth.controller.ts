@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Patch,
   HttpCode,
   Post,
   Req,
@@ -22,6 +23,7 @@ import { CurrentUser } from './decorators/current-user.decorator';
 import { Public } from './decorators/public.decorator';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginDto } from './dto/login.dto';
+import { UpdateProfileDto } from './dto/update-profile.dto';
 
 @Controller('auth')
 export class AuthController {
@@ -91,6 +93,16 @@ export class AuthController {
   @Get('me')
   me(@CurrentUser() user: AuthUser) {
     return { user };
+  }
+
+  /** «Mi cuenta»: the user changes their own name and email. */
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Patch('me')
+  updateProfile(
+    @Body() dto: UpdateProfileDto,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.auth.updateProfile(req.user!.id, dto, clientInfo(req));
   }
 
   @AllowPendingPassword()
