@@ -6,7 +6,7 @@ import { Button, MoneyInput, TextField } from "@/components/ui";
 import { formatEur } from "@/lib/format";
 import { METHODS } from "@/components/orders/ChargeForm";
 import { EMPTY_DRAFT, QUICK_SERVICES, draftReady, linesTotal, newLine, orderTotal, totalAdjustment, type IntakeState } from "./intake";
-import type { ModelRate } from "./modelRates";
+import { splitRatesByFault, type ModelRate } from "./modelRates";
 import styles from "./Intake.module.css";
 
 import { qualityLabel } from "@/lib/qualities";
@@ -28,6 +28,7 @@ export function ServicePicker({
   suggested = [],
   model = "",
   rates = [],
+  faults = [],
   onChange,
 }: {
   value: Money;
@@ -37,6 +38,8 @@ export function ServicePicker({
   model?: string;
   /** The price list's rates for that model: a tap adds the line with its price. */
   rates?: ModelRate[];
+  /** The declared symptoms: they choose which rates are recommended. */
+  faults?: string[];
   onChange: (patch: Partial<Money>) => void;
 }) {
   const { lines, draft } = value;
@@ -81,6 +84,21 @@ export function ServicePicker({
   const addRate = (r: ModelRate) => {
     if (!added(r)) onChange({ lines: [...lines, newLine(rateText(r), Number(r.price))], agreedTotal: null });
   };
+  const { recommended, others } = splitRatesByFault(rates, faults);
+  const rateChip = (r: ModelRate) => (
+    <button
+      key={r.id}
+      type="button"
+      className={`${styles.chip} ${styles.rateChip}`}
+      aria-pressed={added(r)}
+      title={added(r) ? "Ya está en la orden" : "Añadir con este precio"}
+      onClick={() => addRate(r)}
+    >
+      {r.name}
+      {r.quality && <span className={styles.muted}> · {qualityLabel(r.quality).toLowerCase()}</span>}
+      <strong>{formatEur(Number(r.price))}</strong>
+    </button>
+  );
 
   return (
     <>
@@ -117,24 +135,23 @@ export function ServicePicker({
       {rates.length > 0 && (
         <div className={styles.group}>
           <span className={styles.muted} id="model-rates">
-            Tarifas de {model.trim()}
+            {recommended.length > 0 ? `Tarifa recomendada de ${model.trim()}` : `Tarifas de ${model.trim()}`}
           </span>
-          <div className={styles.chips} role="group" aria-labelledby="model-rates">
-            {rates.map((r) => (
-              <button
-                key={r.id}
-                type="button"
-                className={`${styles.chip} ${styles.rateChip}`}
-                aria-pressed={added(r)}
-                title={added(r) ? "Ya está en la orden" : "Añadir con este precio"}
-                onClick={() => addRate(r)}
-              >
-                {r.name}
-                {r.quality && <span className={styles.muted}> · {qualityLabel(r.quality).toLowerCase()}</span>}
-                <strong>{formatEur(Number(r.price))}</strong>
-              </button>
-            ))}
-          </div>
+          {recommended.length > 0 && (
+            <div className={styles.chips} role="group" aria-labelledby="model-rates">
+              {recommended.map(rateChip)}
+            </div>
+          )}
+          {others.length > 0 && (
+            <details className={styles.billing} open={recommended.length === 0 ? undefined : false}>
+              <summary className={styles.moreSummary}>
+                {recommended.length > 0 ? `Ver otras tarifas (${others.length})` : `Ver tarifas (${others.length})`}
+              </summary>
+              <div className={styles.chips} role="group" aria-label="Otras tarifas del modelo">
+                {others.map(rateChip)}
+              </div>
+            </details>
+          )}
         </div>
       )}
 

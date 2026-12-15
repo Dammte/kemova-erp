@@ -530,6 +530,7 @@ export function IntakeForm() {
               suggested={suggestedServices(s.faults)}
               model={s.device?.model ?? ""}
               rates={rates}
+              faults={s.faults}
               onChange={set}
             />
             <label className={styles.check}>
