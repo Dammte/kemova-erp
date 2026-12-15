@@ -276,6 +276,7 @@ export class StoresService {
          LEFT JOIN devices d ON d.id = o."deviceId"
         WHERE o."storeId" = $1
           AND o."deletedAt" IS NULL
+          AND NOT o."internalUse"
           AND o."totalPrice" > 0
           AND o."finishedAt" >= ($2::date)::timestamp AT TIME ZONE 'Europe/Madrid'
           AND o."finishedAt" < (($2::date) + interval '1 month')::timestamp

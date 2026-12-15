@@ -90,4 +90,18 @@ describe("CommissionBlock", () => {
     expect(fetchMock).not.toHaveBeenCalled();
     expect(screen.queryByRole("region", { name: "Comisión de la tienda" })).toBeNull();
   });
+
+  it("marks the order as the store's own work, left out of the accounts (Daniel, 2026-12-15)", async () => {
+    render(<CommissionBlock order={ORDER} />);
+    await act(async () => {});
+    const toggle = screen.getByRole("switch", { name: "Orden interna de la tienda" });
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    await act(async () => {
+      fireEvent.click(toggle);
+    });
+    const patch = fetchMock.mock.calls.find((c) => String(c[0]).endsWith("/internal-use"))!;
+    expect((patch[1] as RequestInit).method).toBe("PATCH");
+    expect(JSON.parse(String((patch[1] as RequestInit).body))).toEqual({ internalUse: true });
+    expect(screen.getByRole("switch", { name: "Orden interna de la tienda" }).getAttribute("aria-checked")).toBe("true");
+  });
 });
