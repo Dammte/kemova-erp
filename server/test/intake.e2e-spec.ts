@@ -92,6 +92,39 @@ describe('One-screen intake (POST /service-orders/intake)', () => {
     });
   });
 
+  it('leaves a bell reminder when the rate needs a part that is out of stock', async () => {
+    await t.db.query(
+      `INSERT INTO inventory (sku, name, stock, "minimalStock") VALUES ('PAN-FALTA', 'Pantalla sin stock', 0, 1), ('BAT-HAY', 'Batería con stock', 5, 1)`,
+    );
+    const [short] = (await t.db.query(
+      `INSERT INTO services (name, description, price, "inventoryId") SELECT 'Cambio de pantalla', 'x', 100, id FROM inventory WHERE sku = 'PAN-FALTA' RETURNING id`,
+    )) as { id: string }[];
+    const [ok] = (await t.db.query(
+      `INSERT INTO services (name, description, price, "inventoryId") SELECT 'Cambio de batería', 'x', 50, id FROM inventory WHERE sku = 'BAT-HAY' RETURNING id`,
+    )) as { id: string }[];
+    const res = await intake({
+      client: { ...newClient, phoneNumber: '600111388' },
+      device: newDevice,
+      order: {
+        lines: [
+          {
+            description: 'Cambio de pantalla',
+            unitPrice: 100,
+            serviceId: short.id,
+          },
+          { description: 'Cambio de batería', unitPrice: 50, serviceId: ok.id },
+        ],
+      },
+    });
+    expect(res.status).toBe(201);
+    const rows = (await t.db.query(
+      `SELECT kind, title FROM notifications WHERE kind = 'stock_short'`,
+    )) as { kind: string; title: string }[];
+    expect(rows).toEqual([
+      { kind: 'stock_short', title: 'Pedir al proveedor: Pantalla sin stock' },
+    ]);
+  });
+
   it('takes lines written by hand and totals them', async () => {
     const res = await intake({
       client: { ...newClient, phoneNumber: '600111299' },

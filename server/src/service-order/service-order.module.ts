@@ -15,6 +15,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { Service } from '../services/entities/service.entity';
 import { Brand } from '../brands/entities/brand.entity';
 import { Inventory } from '../inventory/entities/inventory.entity';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { ServiceHistory } from '../service-history/entities/service-history.entity';
 
 @Module({
@@ -29,6 +30,7 @@ import { ServiceHistory } from '../service-history/entities/service-history.enti
   imports: [
     ClientsModule,
     DevicesModule,
+    NotificationsModule,
     TypeOrmModule.forFeature([
       ServiceOrder,
       OrderLine,

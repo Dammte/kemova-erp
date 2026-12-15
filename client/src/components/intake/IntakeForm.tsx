@@ -231,7 +231,7 @@ export function IntakeForm() {
         setS((prev) =>
           prev.lines.some((l) => l.description === rate.name)
             ? prev
-            : { ...prev, lines: [...prev.lines, newLine(rate.name, Number(rate.price))] },
+            : { ...prev, lines: [...prev.lines, newLine(rate.name, Number(rate.price), rate.id)] },
         );
       })
       .catch(() => {

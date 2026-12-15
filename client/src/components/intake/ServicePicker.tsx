@@ -82,7 +82,7 @@ export function ServicePicker({
   const rateText = (r: ModelRate) => (r.quality ? `${r.name.trim()} (${qualityLabel(r.quality).toLowerCase()})` : r.name.trim());
   const added = (r: ModelRate) => lines.some((l) => l.description === rateText(r));
   const addRate = (r: ModelRate) => {
-    if (!added(r)) onChange({ lines: [...lines, newLine(rateText(r), Number(r.price))], agreedTotal: null });
+    if (!added(r)) onChange({ lines: [...lines, newLine(rateText(r), Number(r.price), r.id)], agreedTotal: null });
   };
   const { recommended, others } = splitRatesByFault(rates, faults);
   const rateChip = (r: ModelRate) => (

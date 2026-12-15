@@ -210,6 +210,13 @@ describe("money", () => {
     expect(missing({ ...READY, draft: { description: "", price: 30 } }).map((m) => m.field)).toEqual(["service-entry"]);
     expect(missing({ ...READY, draft: { description: "  ", price: null } })).toEqual([]);
   });
+  it("sends the rate a line came from, so the server can warn about a missing part", () => {
+    const p = intakePayload({ ...READY, lines: [newLine("Pantalla iPhone 13", 99, "11111111-1111-4111-8111-111111111111"), newLine("Funda", 10)] }).order;
+    expect(p.lines).toEqual([
+      { description: "Pantalla iPhone 13", unitPrice: 99, serviceId: "11111111-1111-4111-8111-111111111111" },
+      { description: "Funda", unitPrice: 10 },
+    ]);
+  });
   it("sends the lines and the deposit only when there are any", () => {
     expect(intakePayload(READY).order).not.toHaveProperty("lines");
     expect(intakePayload(READY).order).not.toHaveProperty("totalPrice");
