@@ -65,6 +65,7 @@ describe("Topbar", () => {
     fireEvent.click(userButton());
     expect(userButton().getAttribute("aria-expanded")).toBe("true");
     expect(screen.getByText("ana@kemova.es")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Mi cuenta" }).getAttribute("href")).toBe("/cuenta");
     expect(
       screen.getByRole("link", { name: "Cambiar contraseña" }).getAttribute("href"),
     ).toBe("/cuenta/contrasena");

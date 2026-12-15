@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -267,6 +268,54 @@ export class AuthService {
       entityId: user.id,
       ip: client.ip,
     });
+  }
+
+  /**
+   * «Mi cuenta»: the user's own name and email. The email is also the login,
+   * so changing it asks for the current password and must be free.
+   */
+  async updateProfile(
+    userId: string,
+    dto: { fullName?: string; email?: string; currentPassword?: string },
+    client: ClientInfo,
+  ): Promise<{ fullName: string; email: string }> {
+    const user = await this.findUserWithSecrets({ id: userId });
+    if (!user) throw new UnauthorizedException();
+    const changes: string[] = [];
+    if (dto.fullName !== undefined && dto.fullName !== user.fullName) {
+      user.fullName = dto.fullName;
+      changes.push('fullName');
+    }
+    if (dto.email !== undefined && dto.email !== user.email) {
+      if (
+        !dto.currentPassword ||
+        !(await this.passwords.verify(user.passwordHash, dto.currentPassword))
+      ) {
+        throw new UnauthorizedException(
+          'Para cambiar el email escribe tu contraseña actual',
+        );
+      }
+      if (await this.users.exists({ where: { email: dto.email } })) {
+        throw new ConflictException('Ya existe un usuario con ese email');
+      }
+      user.email = dto.email;
+      changes.push('email');
+    }
+    if (changes.length) {
+      await this.users.update(user.id, {
+        fullName: user.fullName,
+        email: user.email,
+      });
+      await this.audit.record({
+        action: 'AUTH_PROFILE_UPDATED',
+        actorUserId: user.id,
+        entityType: 'user',
+        entityId: user.id,
+        ip: client.ip,
+        metadata: { fields: changes },
+      });
+    }
+    return { fullName: user.fullName, email: user.email };
   }
 
   /** «Cerrar sesión en todos los equipos»: this one included. */

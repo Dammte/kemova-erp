@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
-import { ChevronDown, KeyRound, LogOut, MonitorX, Search, Store } from "lucide-react";
+import { ChevronDown, KeyRound, LogOut, MonitorX, Search, Store, User } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { API_URL, apiFetch } from "@/lib/api";
 import { OPEN_SEARCH_EVENT } from "./BottomBar";
@@ -143,6 +143,10 @@ export default function Topbar() {
                 <span className={styles.name}>{user.fullName}</span>
                 <span className={styles.role}>{user.email}</span>
               </p>
+              <Link href="/cuenta" className={styles.menuItem}>
+                <User size={16} aria-hidden />
+                Mi cuenta
+              </Link>
               <Link href="/cuenta/contrasena" className={styles.menuItem}>
                 <KeyRound size={16} aria-hidden />
                 Cambiar contraseña
