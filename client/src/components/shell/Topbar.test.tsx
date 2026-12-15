@@ -49,7 +49,8 @@ describe("Topbar", () => {
     render(<Topbar />);
     expect(screen.getByText("Todas las tiendas")).toBeTruthy();
     expect(screen.getByText("Administrador")).toBeTruthy();
-    expect(fetch).not.toHaveBeenCalled();
+    // No store to look up; the bell only asks for its own notices.
+    expect(vi.mocked(fetch).mock.calls.some(([u]) => String(u).includes("/stores/"))).toBe(false);
   });
 
   it("a store account sees its own store", async () => {

@@ -6,6 +6,7 @@ import type { AuthUser } from '../auth/auth.types';
 import { UserRole } from '../users/entities/user.entity';
 import { assertOrderVisible } from '../common/store-scope';
 import { StickyNote } from './entities/sticky-note.entity';
+import { NotificationsService } from '../notifications/notifications.service';
 import { ServiceOrder } from '../service-order/entities/service-order.entity';
 import { CreateStickyNoteDto } from './dto/create-sticky-note.dto';
 import { UpdateStickyNoteDto } from './dto/update-sticky-note.dto';
@@ -26,6 +27,7 @@ export class StickyNotesService {
     private stickyNotesRepository: Repository<StickyNote>,
     @InjectRepository(ServiceOrder)
     private serviceOrderRepository: Repository<ServiceOrder>,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async create(
@@ -53,6 +55,20 @@ export class StickyNotesService {
     });
 
     const saved = await this.stickyNotesRepository.save(stickyNote);
+    // A store's important or urgent note also rings the owner's bell.
+    if (stickyNote.reviewedAt === null) {
+      const order = await this.serviceOrderRepository.findOne({
+        where: { id: orderId },
+        select: { id: true, code: true },
+      });
+      await this.notifications.add({
+        kind: 'store_note',
+        title: `${createStickyNoteDto.type === 'urgent' ? 'Nota urgente' : 'Nota importante'} en ${order?.code ?? 'una orden'}`,
+        body: createStickyNoteDto.content.slice(0, 300),
+        orderId,
+        dedupeKey: `note:${saved.id}`,
+      });
+    }
     return withAuthor(
       await this.stickyNotesRepository.findOneOrFail({
         where: { id: saved.id },

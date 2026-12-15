@@ -8,6 +8,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { API_URL, apiFetch } from "@/lib/api";
 import { OPEN_SEARCH_EVENT } from "./BottomBar";
 import CommandPalette from "./CommandPalette";
+import { NotificationBell } from "./NotificationBell";
 import styles from "./Topbar.module.css";
 
 const ROLE_LABEL = { SUPER_ADMIN: "Administrador", STORE_ADMIN: "Tienda" } as const;
@@ -118,6 +119,8 @@ export default function Topbar() {
             {storeName}
           </span>
         )}
+
+        {user.role === "SUPER_ADMIN" && <NotificationBell />}
 
         <div className={styles.account} ref={wrap}>
           <button

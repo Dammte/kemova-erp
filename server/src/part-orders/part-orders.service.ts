@@ -1,3 +1,4 @@
+import { NotificationsService } from '../notifications/notifications.service';
 import {
   BadRequestException,
   ConflictException,
@@ -62,6 +63,7 @@ export class PartOrdersService {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly orders: ServiceOrderService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   /** Pending ones first, oldest first; then the received, newest first. */
@@ -164,6 +166,7 @@ export class PartOrdersService {
    * the technician moves it back to «En progreso».
    */
   async receive(id: string, actor: AuthUser): Promise<PartOrderRow> {
+    const arrived: { orderId: string; partName: string; code: string }[] = [];
     await this.dataSource.transaction(async (m) => {
       const p = await this.lockPending(m, id);
       await m
@@ -207,7 +210,17 @@ export class PartOrdersService {
           description: `Pieza recibida: ${p.partName}${p.quantity > 1 ? ` (${p.quantity})` : ''}`,
         }),
       );
+      arrived.push({ orderId: p.orderId, partName: p.partName, code });
     });
+    for (const received of arrived) {
+      await this.notifications.add({
+        kind: 'part_received',
+        title: `Pieza recibida para ${received.code}`,
+        body: received.partName,
+        orderId: received.orderId,
+        dedupeKey: `part-received:${id}`,
+      });
+    }
     return this.row(id);
   }
 
