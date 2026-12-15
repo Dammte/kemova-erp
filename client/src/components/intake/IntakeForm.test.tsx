@@ -250,10 +250,12 @@ describe("IntakeForm", () => {
     fireEvent.click(screen.getByRole("button", { name: /Lucía Fernández/ }));
     await act(async () => {});
     fireEvent.click(screen.getByRole("radio", { name: /Apple iPhone 13/ }));
+    fireEvent.click(screen.getByLabelText("Batería"));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(RATES_DELAY_MS);
     });
-    const rates = screen.getByRole("group", { name: "Tarifas de iPhone 13" });
+    // The declared symptom picks the recommended rate (Daniel, 2026-12-15).
+    const rates = screen.getByRole("group", { name: "Tarifa recomendada de iPhone 13" });
     // Only this model: «iPhone 13 Pro» is another one.
     const chips = within(rates).getAllByRole("button");
     expect(chips.map((c) => c.textContent)).toEqual([expect.stringMatching(/^Batería iPhone 13 · compatible59,00\s€$/)]);

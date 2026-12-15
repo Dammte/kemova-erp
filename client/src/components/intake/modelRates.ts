@@ -30,6 +30,34 @@ export function ratesOfModel(rows: RateRow[], brand: string, model: string): Mod
     .sort((a, b) => mainRank(a.name) - mainRank(b.name));
 }
 
+/** What each declared symptom is repaired with, as words of the rate's name. */
+const FAULT_RATE_WORDS: Record<string, string[]> = {
+  broken_screen: ["pantalla"],
+  battery: ["bateria"],
+  charging: ["carga", "conector"],
+  camera: ["camara"],
+  audio: ["altavoz", "auricular", "microfono", "sonido"],
+  signal: ["antena", "senal", "sim"],
+};
+
+/**
+ * The rates that fit the declared symptoms (Daniel, 2026-12-15: «no tiene
+ * sentido mostrar todas sino la que más aplique a la avería»). The rest are not
+ * lost: they wait behind «Ver otras tarifas». Without a matching symptom
+ * nothing is recommended and everything stays in «otras».
+ */
+export function splitRatesByFault(
+  rates: ModelRate[],
+  faults: string[],
+): { recommended: ModelRate[]; others: ModelRate[] } {
+  const words = faults.flatMap((f) => FAULT_RATE_WORDS[f] ?? []);
+  const fits = (r: ModelRate) => {
+    const name = sameName(r.name);
+    return words.some((w) => name.includes(w));
+  };
+  return { recommended: rates.filter(fits), others: rates.filter((r) => !fits(r)) };
+}
+
 /** Loads the rates of the device's model while it is being typed or chosen. */
 export function useModelRates(brand: string, model: string): ModelRate[] {
   const [rates, setRates] = useState<ModelRate[]>([]);
