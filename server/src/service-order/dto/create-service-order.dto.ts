@@ -35,6 +35,14 @@ const blankToUndefined = ({ value }) =>
 
 /** A line typed at intake: what will be done and what it costs. */
 export class OrderLineInputDto {
+  /**
+   * The rate it came from, when it was added with a tap on one. Only used to
+   * warn the owner when its part is out of stock; the line stays free text.
+   */
+  @IsOptional()
+  @IsUUID()
+  serviceId?: string;
+
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim() : value,
   )

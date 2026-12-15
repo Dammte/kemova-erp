@@ -79,6 +79,8 @@ export interface IntakeLine {
   description: string;
   /** Euros. */
   price: number;
+  /** The rate it came from, when added with a tap on one: lets the server warn about a missing part. */
+  serviceId?: string;
 }
 
 /** The service being written, before «Añadir» puts it on the list. */
@@ -90,10 +92,11 @@ export interface ServiceDraft {
 export const EMPTY_DRAFT: ServiceDraft = { description: "", price: null };
 
 let lineSeq = 0;
-export const newLine = (description: string, price: number): IntakeLine => ({
+export const newLine = (description: string, price: number, serviceId?: string): IntakeLine => ({
   key: `line-${++lineSeq}`,
   description: description.trim(),
   price,
+  ...(serviceId ? { serviceId } : {}),
 });
 
 /** The draft can go on the list: it says what is done and what it costs. */
@@ -428,7 +431,7 @@ export function intakePayload(s: IntakeState) {
       physicalCondition: orNull(s.physicalCondition),
       accessories: orNull(s.accessories),
       ...(s.observations.trim() ? { observations: s.observations.trim() } : {}),
-      ...(s.lines.length ? { lines: s.lines.map((l) => ({ description: l.description, unitPrice: l.price })) } : {}),
+      ...(s.lines.length ? { lines: s.lines.map((l) => ({ description: l.description, unitPrice: l.price, ...(l.serviceId ? { serviceId: l.serviceId } : {}) })) } : {}),
       ...(totalAdjustment(s) !== 0 ? { totalPrice: s.agreedTotal } : {}),
       ...(s.deposit ? { amountPaid: s.deposit, paymentMethod: s.method } : {}),
       ...(s.waivesQuote ? { waivesQuote: true } : {}),
