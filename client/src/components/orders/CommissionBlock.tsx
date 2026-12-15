@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button, MoneyInput, SegmentedControl, TextField } from "@/components/ui";
+import { Button, MoneyInput, SegmentedControl, Switch, TextField } from "@/components/ui";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import { amountLine, ruleLabel, type CommissionType, type OrderCommission } from "./orderCommission";
@@ -26,6 +26,9 @@ export function CommissionBlock({ order, onChanged }: { order: OrderDetail; onCh
   const [value, setValue] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // Daniel, 2026-12-15: an order the store runs for itself stays out of the accounts.
+  const [internal, setInternal] = useState(order.internalUse ?? false);
+  useEffect(() => setInternal(order.internalUse ?? false), [order.internalUse]);
   const url = `${API_URL}/service-orders/${order.id}/commission`;
 
   useEffect(() => {
@@ -62,6 +65,24 @@ export function CommissionBlock({ order, onChanged }: { order: OrderDetail; onCh
       setProblem("No se ha podido cambiar la comisión. Comprueba la conexión.");
     } finally {
       setSaving(false);
+    }
+  };
+  const setInternalUse = async (next: boolean) => {
+    setProblem(null);
+    try {
+      const res = await apiFetch(`${API_URL}/service-orders/${order.id}/internal-use`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ internalUse: next }),
+      });
+      if (!res.ok) {
+        setProblem(await errorMessage(res, "No se ha podido cambiar la marca."));
+        return;
+      }
+      setInternal(next);
+      onChanged?.();
+    } catch {
+      setProblem("No se ha podido cambiar la marca. Comprueba la conexión.");
     }
   };
   const startEditing = () => {
@@ -142,6 +163,12 @@ export function CommissionBlock({ order, onChanged }: { order: OrderDetail; onCh
           {data.locked && <p className={styles.muted}>{data.locked}</p>}
         </>
       )}
+      <Switch
+        label="Orden interna de la tienda"
+        help="No cuenta en su factura, su comisión ni en Finanzas."
+        checked={internal}
+        onChange={(v) => void setInternalUse(v)}
+      />
       {problem && (
         <span role="alert" className={styles.error}>
           {problem}

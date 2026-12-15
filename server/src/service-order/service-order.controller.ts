@@ -26,6 +26,7 @@ import { ListOrdersDto } from './dto/list-orders.dto';
 import { BulkStatusDto } from './dto/bulk-status.dto';
 import { OrderListService } from './order-list.service';
 import { OrderCommissionDto } from './dto/order-commission.dto';
+import { OrderInternalUseDto } from './dto/order-internal-use.dto';
 import { WorkshopStatusDto } from './dto/workshop-status.dto';
 import { ReceivedAtDto } from './dto/received-at.dto';
 import { HandoverDto } from './dto/handover.dto';
@@ -134,6 +135,20 @@ export class ServiceOrderController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.serviceOrderService.setCommission(id, dto, user);
+  }
+
+  /**
+   * Leaves a partner store's order out of the accounts (its invoice, its
+   * commission and Finanzas), or counts it again (owner only).
+   */
+  @Patch(':id/internal-use')
+  @Roles(UserRole.SUPER_ADMIN)
+  setInternalUse(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: OrderInternalUseDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.serviceOrderService.setInternalUse(id, dto.internalUse, user);
   }
 
   /** The workshop's own status of a partner store's order. */

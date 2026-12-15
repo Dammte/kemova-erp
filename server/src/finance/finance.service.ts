@@ -310,6 +310,7 @@ export class FinanceService {
     const invoiced = `FROM service_orders o
          JOIN stores s ON s.id = o."storeId" AND NOT s."isMain"
         WHERE o."deletedAt" IS NULL AND o."totalPrice" > 0
+          AND NOT o."internalUse"
           AND NOT EXISTS (
                 SELECT 1 FROM invoice_exclusions e
                   JOIN invoice_reports r ON r.id = e."reportId"
@@ -353,7 +354,7 @@ export class FinanceService {
       `SELECT ${madrid('o."deliveredAt"')} AS month, count(*)::text AS v
          FROM service_orders o
         WHERE o."deletedAt" IS NULL AND o.status = 'entregado'
-          AND o."warrantyOfId" IS NULL AND ${window('o."deliveredAt"')}
+          AND NOT o."internalUse" AND o."warrantyOfId" IS NULL AND ${window('o."deliveredAt"')}
         GROUP BY 1`,
     );
     const parts = await byMonth(

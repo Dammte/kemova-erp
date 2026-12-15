@@ -378,6 +378,13 @@ export class ServiceOrder {
   @Column({ type: 'varchar', length: 1000, nullable: true })
   workDone?: string | null;
 
+  /**
+   * Daniel, 2026-12-15: an order a store runs for its own account through the
+   * system. It never counts in the store's invoice, commission or Finanzas.
+   */
+  @Column({ type: 'boolean', default: false })
+  internalUse: boolean;
+
   /** Whether the receipt prints the work done; off unless asked for. */
   @Column({ type: 'boolean', default: false })
   workDoneOnReceipt: boolean;

@@ -1371,6 +1371,47 @@ export class ServiceOrderService {
   }
 
   /**
+   * Leaves a partner store's order out of the accounts, or counts it again
+   * (owner only). Not once its month's invoice is closed for Odoo.
+   */
+  async setInternalUse(
+    id: string,
+    internalUse: boolean,
+    actor: AuthUser,
+  ): Promise<{ id: string; internalUse: boolean }> {
+    const order = await this.findOne(id, actor);
+    const store = await this.dataSource
+      .getRepository(Store)
+      .findOneOrFail({ where: { id: order.storeId } });
+    if (store.isMain) {
+      throw new BadRequestException(
+        'Las órdenes del taller ya son propias: solo se marcan las de las tiendas',
+      );
+    }
+    if (order.internalUse === internalUse) return { id, internalUse };
+    const locked = await this.commissionLocked(order);
+    if (locked) {
+      throw new ConflictException(
+        locked.replace('cambiar la comisión', 'cambiar esta marca'),
+      );
+    }
+    await this.dataSource.transaction(async (m) => {
+      await m.getRepository(ServiceOrder).update(id, { internalUse });
+      await m.getRepository(ServiceHistory).save(
+        m.getRepository(ServiceHistory).create({
+          serviceOrderId: id,
+          performedBy: { id: actor.id } as User,
+          action: 'cuentas',
+          description: internalUse
+            ? 'Orden interna de la tienda: fuera de la factura, la comisión y las cuentas'
+            : 'Orden de nuevo dentro de las cuentas',
+        }),
+      );
+    });
+    return { id, internalUse };
+  }
+
+  /**
    * The closed invoice (ready for Odoo or registered) this order is billed
    * in, or null: its frozen lines name it and did not leave it out.
    */
