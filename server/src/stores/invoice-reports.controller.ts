@@ -28,13 +28,17 @@ import { InvoiceReportsService } from './invoice-reports.service';
 export class InvoiceReportsController {
   constructor(private readonly reports: InvoiceReportsService) {}
 
-  /** Every partner store's report for ?month=AAAA-MM (this month by default). */
+  /**
+   * Every partner store's report for ?month=AAAA-MM or ?month=AAAA-Www;
+   * without it, the current period of ?kind=month|week (this month).
+   */
   @Get()
   month(
     @Query('month') month: string | undefined,
+    @Query('kind') kind: string | undefined,
     @CurrentUser() actor: AuthUser,
   ) {
-    return this.reports.month(month, actor);
+    return this.reports.month(month, actor, kind === 'week' ? 'week' : 'month');
   }
 
   /** Every report opened so far, newest first. */

@@ -1,3 +1,4 @@
+import { parsePeriod } from './billing-period';
 import {
   BadRequestException,
   ConflictException,
@@ -246,12 +247,16 @@ export class StoresService {
     return this.monthOf(store, asked);
   }
 
-  /** The month's totals and lines, the pending balance and its settlement. */
-  private async monthOf(
-    store: Store,
-    asked: string,
-    m: EntityManager = this.stores.manager,
-  ): Promise<CommissionMonth> {
+  /**
+   * The store's finished orders between two dates (the first included, the
+   * second not), in Madrid time: what a period's invoice is made of.
+   */
+  private async linesBetween(
+    m: EntityManager,
+    storeId: string,
+    from: string,
+    to: string,
+  ) {
     const rows: {
       orderId: string;
       orderCode: string;
@@ -279,10 +284,46 @@ export class StoresService {
           AND NOT o."internalUse"
           AND o."totalPrice" > 0
           AND o."finishedAt" >= ($2::date)::timestamp AT TIME ZONE 'Europe/Madrid'
-          AND o."finishedAt" < (($2::date) + interval '1 month')::timestamp
-                                 AT TIME ZONE 'Europe/Madrid'
+          AND o."finishedAt" < ($3::date)::timestamp AT TIME ZONE 'Europe/Madrid'
         ORDER BY o."finishedAt", o.code`,
-      [store.id, `${asked}-01`],
+      [storeId, from, to],
+    );
+    return rows;
+  }
+
+  /**
+   * The lines of one billing period (a month AAAA-MM or an ISO week
+   * AAAA-Www) of a partner store. A store sees only its own.
+   */
+  async periodLines(id: string, key: string, actor: AuthUser) {
+    const store = await this.findOne(id, actor);
+    if (store.isMain) {
+      throw new BadRequestException('La tienda principal no lleva comisión');
+    }
+    const { from, to } = parsePeriod(key);
+    const rows = await this.linesBetween(
+      this.stores.manager,
+      store.id,
+      from,
+      to,
+    );
+    return rows.map((r) => ({
+      ...r,
+      commissionAmount: Number(r.commissionAmount).toFixed(2),
+    }));
+  }
+
+  /** The month's totals and lines, the pending balance and its settlement. */
+  private async monthOf(
+    store: Store,
+    asked: string,
+    m: EntityManager = this.stores.manager,
+  ): Promise<CommissionMonth> {
+    const rows = await this.linesBetween(
+      m,
+      store.id,
+      `${asked}-01`,
+      parsePeriod(asked).to,
     );
 
     // Postgres hands numerics back as text with the column's scale.
