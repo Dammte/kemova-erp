@@ -283,6 +283,29 @@ describe("ServicesPage", () => {
     within(screen.getByRole("row", { name: /iPhone 12/ })).getByText("No disponible");
   });
 
+  it("leaves only Pantalla and Batería on in one go, keeping general services (Daniel, 2026-12-15)", async () => {
+    const more = [
+      ...ROWS,
+      row("s5", "Conector de carga", "Carga", "49.00", { model: { id: "m1", name: "Galaxy A54", brand: "Samsung" } }),
+    ];
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url === "/api/services/catalog") return json(more);
+      if (url === "/api/services/availability") return json({ updated: 1 });
+      return json({}, 404);
+    });
+    render(<ServicesPage />);
+    await act(async () => {});
+    const bar = screen.getByRole("group", { name: "Dejar solo lo principal" });
+    fireEvent.click(within(bar).getByRole("button", { name: "Dejar solo Pantalla y Batería" }));
+    within(bar).getByText(/¿Desactivar la tarifa que no son/);
+    await act(async () => {
+      fireEvent.click(within(bar).getByRole("button", { name: "Sí, desactivar" }));
+    });
+    const [, init] = fetchMock.mock.calls.find(([u]) => u === "/api/services/availability") as [string, RequestInit];
+    // Only the model rate that is not screen or battery; «Revisión» has no model and stays.
+    expect(JSON.parse(init.body as string)).toEqual({ ids: ["s5"], available: false });
+  });
+
   it("offers no bulk change without a filter, so the whole list is never changed by mistake", async () => {
     fetchMock.mockImplementation(async (url: string) => (url === "/api/services/catalog" ? json(ROWS) : json({}, 404)));
     render(<ServicesPage />);

@@ -8,6 +8,7 @@ import { Button, Switch } from "@/components/ui";
 import { API_URL, apiFetch } from "@/lib/api";
 import { formatEur } from "@/lib/format";
 import { RatesTabs } from "@/components/rates/RatesTabs";
+import { mainRank } from "@/components/rates/rates";
 import { ServiceForm } from "./ServiceForm";
 import { useRatesCsv } from "@/components/rates/useRatesCsv";
 import { categoryCounts, defaultsAddedText, estimatesAddedText, filterCatalog, modelLabel, type CatalogRow } from "./services";
@@ -71,6 +72,7 @@ function Services() {
   const [limit, setLimit] = useState(PAGE);
   const [toggling, setToggling] = useState<string | null>(null);
   const [bulk, setBulk] = useState<boolean | null>(null);
+  const [minorAsk, setMinorAsk] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkDone, setBulkDone] = useState<string | null>(null);
   const [toggleProblem, setToggleProblem] = useState<string | null>(null);
@@ -199,6 +201,8 @@ function Services() {
   const filtered = Boolean(q.trim() || category || hideUnavailable || onlyEstimated);
   const toTurnOff = matching.filter((r) => r.available).map((r) => r.id);
   const toTurnOn = matching.filter((r) => !r.available).map((r) => r.id);
+  // Daniel, 2026-12-15: for now only the main repairs show; the model rates of the rest can be hidden in one go (general services stay).
+  const toHideMinor = rows ? rows.filter((r) => r.available && r.model && mainRank(r.name) >= 2).map((r) => r.id) : [];
 
   return (
     <div className={`${styles.page} ${openId ? styles.withCard : ""}`}>
@@ -299,6 +303,38 @@ function Services() {
             onChange={(on) => go({ orientativos: on ? "1" : null })}
           />
         </div>
+
+        {toHideMinor.length > 0 && (
+          <div className={styles.bulk} role="group" aria-label="Dejar solo lo principal">
+            {!minorAsk ? (
+              <>
+                <span className={styles.muted}>Ahora salen tarifas de más reparaciones que Pantalla y Batería.</span>
+                <Button size="sm" onClick={() => setMinorAsk(true)}>
+                  Dejar solo Pantalla y Batería
+                </Button>
+              </>
+            ) : (
+              <>
+                <span>
+                  ¿Desactivar {countText(toHideMinor.length)} que no son de pantalla ni batería? Dejan de salir al crear
+                  órdenes; no cambian precios ni las órdenes antiguas. Puedes volver a activarlas por categoría.
+                </span>
+                <Button
+                  variant="danger"
+                  size="sm"
+                  loading={bulkBusy}
+                  loadingText="Cambiando…"
+                  onClick={() => void applyBulk(false, toHideMinor).then(() => setMinorAsk(false))}
+                >
+                  Sí, desactivar
+                </Button>
+                <Button variant="ghost" size="sm" onClick={() => setMinorAsk(false)}>
+                  No
+                </Button>
+              </>
+            )}
+          </div>
+        )}
 
         {filtered && matching.length > 0 && (
           <div className={styles.bulk} role="group" aria-label="Cambiar las que se ven">
