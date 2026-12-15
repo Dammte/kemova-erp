@@ -77,11 +77,18 @@ export function ClientPicker({
           value={value.phoneNumber}
           onChange={(e) => set({ phoneNumber: e.target.value })}
         />
-        <TextField label="Email" type="email" value={value.email} onChange={(e) => set({ email: e.target.value })} />
         <DocumentField value={value} onChange={set} />
         <details className={`${styles.full} ${styles.billing}`}>
           <summary className={styles.moreSummary}>Datos de facturación · opcional</summary>
           <div className={styles.grid2}>
+            <TextField
+              className={styles.full}
+              label="Email"
+              type="email"
+              autoComplete="email"
+              value={value.email}
+              onChange={(e) => set({ email: e.target.value })}
+            />
             <TextField
               className={styles.full}
               label="Dirección"
