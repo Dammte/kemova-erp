@@ -25,12 +25,6 @@ export default function AppError({ error, reset }: { error: Error & { digest?: s
       eyebrow="Algo ha fallado"
       title="Kemova no ha podido terminar"
       lead={`No es culpa tuya. Lo último que guardaste sigue a salvo. Vuelve a intentarlo; si se repite, avisa al administrador y dile la hora: ${at}.`}
-      children={
-        <details className={errorStyles.details}>
-          <summary>Detalles técnicos (para el administrador)</summary>
-          <pre className={errorStyles.detailText}>{technicalDetails(error, at)}</pre>
-        </details>
-      }
       actions={
         <>
           <Button variant="primary" onClick={reset}>
@@ -41,6 +35,11 @@ export default function AppError({ error, reset }: { error: Error & { digest?: s
           </Button>
         </>
       }
-    />
+    >
+      <details className={errorStyles.details}>
+        <summary>Detalles técnicos (para el administrador)</summary>
+        <pre className={errorStyles.detailText}>{technicalDetails(error, at)}</pre>
+      </details>
+    </ErrorScreen>
   );
 }
