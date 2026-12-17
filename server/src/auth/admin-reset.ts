@@ -2,6 +2,7 @@ import { INestApplicationContext, Logger } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { DataSource } from 'typeorm';
 import { AuditService } from '../audit/audit.service';
+import { MIN_PASSWORD_LENGTH } from './auth.constants';
 import { PasswordService } from './password.service';
 
 const logger = new Logger('AdminReset');
@@ -29,10 +30,10 @@ export async function applyAdminReset(
     !email ||
     !password ||
     !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ||
-    password.length < 12
+    password.length < MIN_PASSWORD_LENGTH
   ) {
     throw new Error(
-      'ADMIN_RESET_EMAIL and ADMIN_RESET_PASSWORD (12+ characters) must both be set and valid',
+      `ADMIN_RESET_EMAIL and ADMIN_RESET_PASSWORD (${MIN_PASSWORD_LENGTH}+ characters) must both be set and valid`,
     );
   }
 

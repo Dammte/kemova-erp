@@ -21,8 +21,9 @@ function Harness() {
 describe("newPasswordProblem", () => {
   it("says what is missing, in order", () => {
     expect(newPasswordProblem("", "")).toBe("Escribe la contraseña nueva.");
-    expect(newPasswordProblem("corta", "")).toBe("Faltan 7 caracteres: el mínimo es 12.");
-    expect(newPasswordProblem("casi doce c", "")).toBe("Falta 1 carácter: el mínimo es 12.");
+    expect(newPasswordProblem("corta", "")).toBe("Faltan 3 caracteres: el mínimo es 8.");
+    expect(newPasswordProblem("siete c", "")).toBe("Falta 1 carácter: el mínimo es 8.");
+    expect(newPasswordProblem("ocho car", "")).toBe("Repite la contraseña nueva.");
     expect(newPasswordProblem("tres gatos azules", "")).toBe("Repite la contraseña nueva.");
     expect(newPasswordProblem("tres gatos azules", "tres gatos")).toBe(
       "Las dos contraseñas no coinciden.",
