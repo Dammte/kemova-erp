@@ -73,7 +73,7 @@ export function lastAccess(iso: string | null, now = new Date()): string {
 /**
  * A temporary password the partner hands over in person: 3 groups of 4
  * letters and digits without look-alikes (0/O, 1/l/I), easy to read aloud.
- * 12 symbols of 54 is about 69 bits; the server asks for 12 characters.
+ * 12 symbols of 54 is about 69 bits; stronger than the server's minimum (8).
  */
 export function temporaryPassword(random: (n: number) => Uint8Array = (n) => crypto.getRandomValues(new Uint8Array(n))): string {
   const alphabet = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";

@@ -1,6 +1,7 @@
 import { INestApplicationContext, Logger } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { AuditService } from '../audit/audit.service';
+import { MIN_PASSWORD_LENGTH } from './auth.constants';
 import { PasswordService } from './password.service';
 
 const logger = new Logger('InitialAdmin');
@@ -33,10 +34,10 @@ export async function ensureInitialAdmin(
     !password ||
     !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ||
     !/^[a-zA-Z0-9._-]{3,50}$/.test(username) ||
-    password.length < 12
+    password.length < MIN_PASSWORD_LENGTH
   ) {
     throw new Error(
-      'INITIAL_ADMIN_EMAIL, INITIAL_ADMIN_USERNAME, INITIAL_ADMIN_NAME and INITIAL_ADMIN_PASSWORD (12+ characters) must all be set and valid',
+      `INITIAL_ADMIN_EMAIL, INITIAL_ADMIN_USERNAME, INITIAL_ADMIN_NAME and INITIAL_ADMIN_PASSWORD (${MIN_PASSWORD_LENGTH}+ characters) must all be set and valid`,
     );
   }
 

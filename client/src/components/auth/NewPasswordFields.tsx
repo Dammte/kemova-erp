@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Button, TextField } from "@/components/ui";
 
 /** Same minimum as the server (MIN_PASSWORD_LENGTH). */
-export const MIN_PASSWORD_LENGTH = 12;
+export const MIN_PASSWORD_LENGTH = 8;
 
 /** What still stops the new password from being saved, said plainly. */
 export function newPasswordProblem(password: string, repeat: string): string | undefined {

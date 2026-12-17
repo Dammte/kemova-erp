@@ -329,6 +329,15 @@ describe('Authentication and sessions', () => {
       .set('Origin', ORIGIN)
       .send({ currentPassword: PASSWORD, newPassword: 'corta' });
     expect(short.status).toBe(400);
+    // Seven characters is still too short; the minimum is eight.
+    const seven = await t
+      .http()
+      .post('/api/auth/change-password')
+      .set('Cookie', laptop)
+      .set('Origin', ORIGIN)
+      .send({ currentPassword: PASSWORD, newPassword: 'abcdefg' });
+    expect(seven.status).toBe(400);
+    expect(JSON.stringify(seven.body)).toMatch(/al menos 8 caracteres/);
 
     const wrong = await t
       .http()
@@ -348,7 +357,8 @@ describe('Authentication and sessions', () => {
       .set('Origin', ORIGIN)
       .send({
         currentPassword: PASSWORD,
-        newPassword: 'Una-contraseña-nueva-larga',
+        // Exactly eight characters is accepted.
+        newPassword: 'Ocho-car',
       });
     expect(ok.status).toBe(204);
 
@@ -358,7 +368,7 @@ describe('Authentication and sessions', () => {
     expect(
       (await t.http().get('/api/clients').set('Cookie', phone)).status,
     ).toBe(401);
-    await t.login(u.email, 'Una-contraseña-nueva-larga');
+    await t.login(u.email, 'Ocho-car');
   });
 
   it('blocks state-changing requests from other origins (CSRF defence)', async () => {

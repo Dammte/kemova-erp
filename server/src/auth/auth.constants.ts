@@ -8,7 +8,8 @@ export const SESSION_TOUCH_MS = 5 * 60 * 1000;
 
 export const MAX_FAILED_LOGINS = 5;
 export const LOCKOUT_MS = 15 * 60 * 1000;
-export const MIN_PASSWORD_LENGTH = 12;
+/** Daniel, 2026-12-17: 8 characters or more (it was 12). */
+export const MIN_PASSWORD_LENGTH = 8;
 
 /**
  * `__Host-` cookies are only accepted over HTTPS, with Path=/ and no Domain,
