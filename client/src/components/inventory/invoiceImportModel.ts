@@ -66,6 +66,16 @@ export function parseCost(s: string): string | null {
   return /^\d{1,8}(\.\d{1,4})?$/.test(t) ? String(Number(t)) : null;
 }
 
+/** «6,00» → «6»; «» → null (none); two decimals at most. */
+export function parseShipping(s: string | undefined): string | null {
+  const t = (s ?? "").trim().replace(/\s|€/g, "").replace(",", ".");
+  return /^\d{1,8}(\.\d{1,2})?$/.test(t) ? String(Number(t)) : null;
+}
+
+/** Why the shipping typed cannot be used, or undefined when it is empty or fine. */
+export const shippingProblem = (s: string | undefined): string | undefined =>
+  (s ?? "").trim() === "" || parseShipping(s) !== null ? undefined : "Revisa el envío: es un importe con 2 decimales como máximo.";
+
 /** Why «Revisar entrada» is not available yet, or undefined when it is. */
 export function reviewBlocker(lines: ReviewLine[], duplicate: boolean, duplicateAccepted: boolean): string | undefined {
   if (lines.length === 0) return "No queda ninguna línea.";
@@ -80,7 +90,7 @@ export function reviewBlocker(lines: ReviewLine[], duplicate: boolean, duplicate
 
 /** The body of POST /api/purchase-invoices. */
 export function confirmBody(
-  head: { provider: string; number: string; invoiceDate: string | null },
+  head: { provider: string; number: string; invoiceDate: string | null; shipping?: string },
   lines: ReviewLine[],
   allowDuplicate: boolean,
 ) {
@@ -88,6 +98,7 @@ export function confirmBody(
     provider: head.provider.trim(),
     number: head.number.trim() || null,
     invoiceDate: head.invoiceDate,
+    ...(parseShipping(head.shipping) ? { shipping: parseShipping(head.shipping) } : {}),
     allowDuplicate,
     lines: lines.map((l) => ({
       description: l.description,
