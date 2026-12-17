@@ -38,6 +38,13 @@ export class PurchaseInvoice {
   @Column({ type: 'date', nullable: true })
   invoiceDate: string | null;
 
+  /**
+   * Carriage and other costs of the purchase that are not a part, before tax
+   * (Daniel, 2026-12-17). Counted with the parts in Finanzas, not in stock.
+   */
+  @Column({ type: 'decimal', precision: 12, scale: 2, default: 0 })
+  shipping: string;
+
   @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({
     name: 'createdById',

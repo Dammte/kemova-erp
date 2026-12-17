@@ -367,6 +367,17 @@ export class FinanceService {
               < $1::date + make_interval(months => $2::int)
         GROUP BY 1`,
     );
+    // Carriage and other costs of the same invoices that are not parts.
+    const shipping = await byMonth(
+      `SELECT to_char(coalesce(i."invoiceDate", (i."createdAt" AT TIME ZONE 'Europe/Madrid')::date), 'YYYY-MM') AS month,
+              sum(i.shipping)::text AS v
+         FROM purchase_invoices i
+        WHERE coalesce(i."invoiceDate", (i."createdAt" AT TIME ZONE 'Europe/Madrid')::date)
+              >= $1::date
+          AND coalesce(i."invoiceDate", (i."createdAt" AT TIME ZONE 'Europe/Madrid')::date)
+              < $1::date + make_interval(months => $2::int)
+        GROUP BY 1`,
+    );
     const marked = await byMonth(
       `SELECT ${madrid('m."createdAt"')} AS month,
               sum(CASE WHEN m.kind = 'out' THEN -m.amount ELSE m.amount END)::text AS v
@@ -383,7 +394,8 @@ export class FinanceService {
       const p = cents(partner.get(month)?.v) + cents(corrections.get(month)?.v);
       const gross = d + p;
       const income = Math.round((gross * 100) / (100 + VAT));
-      const partsNet = cents(parts.get(month)?.v);
+      const partsNet =
+        cents(parts.get(month)?.v) + cents(shipping.get(month)?.v);
       const mine = costs.filter((e) => e.month === month);
       const net = mine.reduce((n, e) => n + cents(e.amount), 0);
       const fixed = mine

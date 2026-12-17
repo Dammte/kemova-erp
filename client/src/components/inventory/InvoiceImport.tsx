@@ -9,6 +9,8 @@ import { formatEur } from "@/lib/format";
 import { formatDate } from "./inventory";
 import {
   confirmBody,
+  parseShipping,
+  shippingProblem,
   initialDecision,
   parseCost,
   parseQty,
@@ -30,6 +32,8 @@ interface Head {
   provider: string;
   number: string;
   invoiceDate: string | null;
+  /** Carriage or other costs that are not a part, before tax (typed). */
+  shipping?: string;
 }
 
 const money = (s: string) => s.replace(".", ",");
@@ -440,6 +444,17 @@ function HeadFields({ head, setHead }: { head: Head; setHead: (h: Head) => void 
         <input className={styles.cellInput} maxLength={40} value={head.number} onChange={(e) => setHead({ ...head, number: e.target.value })} />
       </label>
       <DatePicker label="Fecha" value={head.invoiceDate ?? ""} onChange={(d) => setHead({ ...head, invoiceDate: d || null })} />
+      <label>
+        Envío (sin IVA)
+        <input
+          className={styles.cellInput}
+          inputMode="decimal"
+          maxLength={12}
+          placeholder="0,00"
+          value={head.shipping ?? ""}
+          onChange={(e) => setHead({ ...head, shipping: e.target.value })}
+        />
+      </label>
     </div>
   );
 }
@@ -640,6 +655,8 @@ function Confirm({
   check?: { checked: boolean; setChecked: (v: boolean) => void };
 }) {
   const s = summary(lines);
+  const ship = Number(parseShipping(head.shipping) ?? 0);
+  const base = s.cost + ship;
   // The units of each line cover its part orders oldest first, as the server does.
   const covered = lines.flatMap((l) => {
     if (l.decision.to !== "part") return [];
@@ -661,8 +678,20 @@ function Confirm({
         <dd>{s.created}</dd>
         <dt>Unidades en total</dt>
         <dd>{s.units}</dd>
-        <dt>Coste total (sin IVA)</dt>
+        <dt>Coste de los repuestos (sin IVA)</dt>
         <dd>{formatEur(s.cost)}</dd>
+        {ship > 0 && (
+          <>
+            <dt>Envío (sin IVA)</dt>
+            <dd>{formatEur(ship)}</dd>
+          </>
+        )}
+        <dt>Base total</dt>
+        <dd>{formatEur(base)}</dd>
+        <dt>IVA 21 % (aprox.)</dt>
+        <dd>{formatEur(base * 0.21)}</dd>
+        <dt>Total con IVA (aprox.)</dt>
+        <dd>{formatEur(base * 1.21)}</dd>
       </dl>
       <p className={styles.muted}>El coste de cada repuesto pasa a ser la media ponderada entre lo que había y lo que entra.</p>
       {covered.map((w) => (
@@ -688,7 +717,9 @@ function Confirm({
         <Button
           variant="primary"
           loading={busy}
-          disabledReason={check && !check.checked ? "Marca antes que has comprobado el paquete" : undefined}
+          disabledReason={
+            shippingProblem(head.shipping) ?? (check && !check.checked ? "Marca antes que has comprobado el paquete" : undefined)
+          }
           onClick={onConfirm}
         >
           Confirmar entrada

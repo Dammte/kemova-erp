@@ -114,6 +114,12 @@ export class ConfirmInvoiceDto extends InvoiceHeadDto {
   @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Fecha de factura no válida' })
   invoiceDate?: string | null;
 
+  /** Carriage or other costs that are not a part, before tax. */
+  @Transform(money)
+  @IsOptional()
+  @Matches(/^\d{1,8}(\.\d{1,2})?$/, { message: 'Gastos de envío no válidos' })
+  shipping?: string;
+
   /** Enter it even though this supplier's invoice number was entered before. */
   @IsOptional()
   @IsBoolean()

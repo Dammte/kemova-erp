@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { InvoiceImport } from "./InvoiceImport";
-import { confirmBody, initialDecision, parseCost, reviewBlocker, tidyName, type ReviewLine } from "./invoiceImportModel";
+import { confirmBody, initialDecision, parseCost, parseShipping, reviewBlocker, shippingProblem, tidyName, type ReviewLine } from "./invoiceImportModel";
 
 const fetchMock = vi.fn();
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -65,6 +65,19 @@ async function readInvoice(preview: object = PREVIEW) {
 }
 
 describe("invoice import helpers", () => {
+  it("sends the shipping of a hand-typed invoice and rejects a malformed one", () => {
+    expect(parseShipping("6,00")).toBe("6");
+    expect(parseShipping("4,96")).toBe("4.96");
+    expect(parseShipping("")).toBeNull();
+    expect(parseShipping("4,963")).toBeNull();
+    expect(shippingProblem("")).toBeUndefined();
+    expect(shippingProblem("6,00")).toBeUndefined();
+    expect(shippingProblem("seis")).toMatch(/Revisa el envío/);
+    const head = { provider: "2SinMovil", number: "INV/2026/00350", invoiceDate: "2026-12-17", shipping: "4,96" };
+    expect(confirmBody(head, [], false)).toMatchObject({ provider: "2SinMovil", shipping: "4.96" });
+    expect(confirmBody({ ...head, shipping: "" }, [], false)).not.toHaveProperty("shipping");
+  });
+
   it("decides only sure matches and writes a tidy name for new parts", () => {
     const l = READ.lines[0];
     expect(initialDecision(l, { kind: "match", reason: "ref", part: BAT })).toEqual({ to: "part", part: BAT });
