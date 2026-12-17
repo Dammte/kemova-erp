@@ -67,3 +67,23 @@
     flex: 1 1 100%;
   }
 }
+
+/* «Detalles técnicos» of the failure screen: closed unless asked for. */
+.details {
+  font: var(--k-text-sm);
+  color: var(--k-text-muted);
+}
+
+.detailText {
+  margin: var(--k-space-2) 0 0;
+  padding: var(--k-space-3);
+  overflow-x: auto;
+  border: var(--k-border-w) solid var(--k-border);
+  border-radius: var(--k-radius-md);
+  background: var(--k-surface);
+  color: var(--k-text);
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  user-select: all;
+}

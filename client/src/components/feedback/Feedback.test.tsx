@@ -32,7 +32,11 @@ describe("error screens", () => {
     const reset = vi.fn();
     render(<AppError error={new Error("boom")} reset={reset} />);
     screen.getByText(/dile la hora: 18:42\.$/);
-    expect(screen.queryByText(/boom/)).toBeNull();
+    // The failure's details are for the administrator: inside a closed «Detalles técnicos».
+    const details = screen.getByText(/Detalles técnicos/).closest("details")!;
+    expect(details.open).toBe(false);
+    expect(details.textContent).toMatch(/Hora: 18:42/);
+    expect(details.textContent).toMatch(/Error: Error: boom/);
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
     expect(reset).toHaveBeenCalledOnce();
   });
