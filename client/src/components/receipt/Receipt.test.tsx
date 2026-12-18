@@ -98,7 +98,7 @@ describe("Receipt", () => {
     expect(text).toMatch(/Pendiente90,00\s€/);
     expect(text).toContain("Presupuesto válido durante 30 días");
     expect(text).toContain("Garantía de la reparación: 90 días");
-    expect(text).toContain("Código de desbloqueo: registrado (no se imprime).");
+    expect(text).not.toContain("no se imprime");
     expect(text).not.toContain("Nota interna");
     expect(text).not.toContain("12345678Z");
     // Leaving the device is the consent: no signature lines on paper.

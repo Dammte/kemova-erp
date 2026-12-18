@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { Check } from "lucide-react";
-import { STATUS_LABEL, StatusChip, type OrderStatus } from "@/components/ui";
+import { STATUS_ICON, STATUS_LABEL, StatusChip, type OrderStatus } from "@/components/ui";
 import styles from "./StatusMenu.module.css";
 
 /**
@@ -165,11 +165,12 @@ export function StatusMenu({
   );
 }
 
-/** A status in the menu: its colour as a dot, so it reads at a glance, and its name. */
+/** A status in the menu: its icon in the status colour, so it reads at a glance, and its name. */
 function Label({ status }: { status: OrderStatus }) {
+  const Icon = STATUS_ICON[status];
   return (
     <span className={styles.label}>
-      <span className={`${styles.dot} ${styles[`s_${status}`]}`} aria-hidden />
+      <Icon size={16} aria-hidden className={`${styles.icon} ${styles[`s_${status}`]}`} />
       {STATUS_LABEL[status]}
     </span>
   );

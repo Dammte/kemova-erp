@@ -11,14 +11,14 @@ describe("panelBar (design R5 B·5.4)", () => {
   it("gives each status its primary, two secondary actions and the rest under «Más»", () => {
     expect(panelBar("en_progreso", all)).toEqual({
       primary: "finish",
-      secondary: ["part", "notify"],
-      more: ["deliver", "charge", "links", "warranty", "cancel", "delete"],
+      secondary: ["part", "deliver"],
+      more: ["charge", "links", "warranty", "cancel", "delete"],
     });
-    expect(panelBar("pendiente_cliente", all).primary).toBe("notify");
+    expect(panelBar("pendiente_cliente", all).primary).toBe("finish");
     expect(panelBar("pendiente_piezas", all).primary).toBe("part");
     expect(panelBar("finalizado", all)).toMatchObject({
       primary: "deliver",
-      secondary: ["notify", "charge"],
+      secondary: ["charge", "reopen"],
     });
     expect(panelBar("entregado", all)).toMatchObject({
       primary: "print",
@@ -27,8 +27,8 @@ describe("panelBar (design R5 B·5.4)", () => {
   });
 
   it("moves up what is next when an action is not available", () => {
-    // A store orders no parts and a client without a phone gets no notice.
-    expect(panelBar("en_progreso", without("part", "notify"))).toMatchObject({
+    // A store orders no parts.
+    expect(panelBar("en_progreso", without("part"))).toMatchObject({
       primary: "finish",
       secondary: ["deliver", "charge"],
     });
@@ -37,7 +37,7 @@ describe("panelBar (design R5 B·5.4)", () => {
   it("keeps menu-only actions off the bar and «Eliminar orden…» last", () => {
     const bar = panelBar(
       "en_progreso",
-      without("part", "notify", "deliver", "charge"),
+      without("part", "deliver", "charge"),
     );
     expect(bar.secondary).toEqual([]);
     expect(bar.more.at(-1)).toBe("delete");

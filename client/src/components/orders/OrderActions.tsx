@@ -12,7 +12,6 @@ import {
   PhoneIncoming,
   Printer,
   RotateCcw,
-  Send,
   Trash2,
   Undo2,
 } from "lucide-react";
@@ -44,7 +43,6 @@ export function OrderActions({
   onChanged,
   onCharge,
   onRefund,
-  onNotify,
   menu,
   onDeleted,
   startDelivery = false,
@@ -56,8 +54,6 @@ export function OrderActions({
   onCharge?: () => void;
   /** Opens the refund form; offered while a charge can be given back. */
   onRefund?: () => void;
-  /** Opens the notice form (the client has a phone). */
-  onNotify?: () => void;
   /** Printing and quote links, under «Más». */
   menu?: ReactNode;
   /** After the order went to the trash: leave it, it can no longer be read. */
@@ -280,9 +276,6 @@ export function OrderActions({
         return partner ? !closed : status === "finalizado";
       case "charge":
         return Boolean(onCharge) && Number(order.balance) > 0 && status !== "cancelado";
-      case "notify":
-        // A store's finished device must be back before the client is told to come.
-        return Boolean(onNotify) && status !== "cancelado" && !(status === "finalizado" && away);
       case "part":
         return partner && (status === "en_progreso" || status === "pendiente_piezas");
       case "resume":
@@ -346,12 +339,6 @@ export function OrderActions({
         return (
           <Button key={a} variant={variant} icon={<Banknote size={16} aria-hidden />} onClick={onCharge}>
             Cobrar
-          </Button>
-        );
-      case "notify":
-        return (
-          <Button key={a} variant={variant} icon={<Send size={16} aria-hidden />} onClick={onNotify}>
-            Avisar al cliente
           </Button>
         );
       case "part":
@@ -463,7 +450,6 @@ export function OrderActions({
           finish: () => setStep("finish"),
           deliver: () => setStep("deliver"),
           charge: () => onCharge?.(),
-          notify: () => onNotify?.(),
           part: () => setStep("part"),
           resume: () => void patch({ status: "en_progreso" }),
           refund: () => onRefund?.(),
@@ -521,7 +507,6 @@ const MENU_LABEL: Partial<Record<PanelAction, string>> = {
   finish: "Finalizar…",
   deliver: "Entregar…",
   charge: "Cobrar",
-  notify: "Avisar al cliente",
   part: "Pedir pieza…",
   refund: "Devolver cobro…",
   reopen: "Reabrir orden…",

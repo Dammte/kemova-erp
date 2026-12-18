@@ -136,7 +136,6 @@ export function Receipt({
             ¿Cómo va tu reparación? {window.location.host}/localiza con tu código {order.code} y tu teléfono.
           </p>
         )}
-        {d?.unlockSecretType && <p>Código de desbloqueo: registrado (no se imprime).</p>}
       </section>
 
       {a4 && <p className={`${styles.small} ${styles.foot}`}>Documento de uso interno. No es una factura.</p>}

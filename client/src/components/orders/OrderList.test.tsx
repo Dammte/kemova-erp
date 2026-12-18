@@ -113,6 +113,15 @@ describe("OrderList", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("the «⋯» menu opens the order at its notes or at the WhatsApp notice (Daniel, 2026-12-18)", async () => {
+    await show();
+    const first = within(screen.getAllByRole("row")[1]);
+    fireEvent.click(first.getByRole("button", { name: "Acciones de MP-0142" }));
+    first.getByRole("button", { name: "Notificar por WhatsApp" });
+    fireEvent.click(first.getByRole("button", { name: "Notas" }));
+    expect(replace).toHaveBeenCalledWith("/ordenes?orden=o1", { scroll: false });
+  });
+
   it("each row has a «⋯» menu to print or open that order, apart from its box", async () => {
     await show();
     const first = within(screen.getAllByRole("row")[1]);
