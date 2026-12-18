@@ -34,6 +34,43 @@ export function supplierSearchUrl(s: SupplierData | undefined, text: string): st
   }
 }
 
+const norm = (t: string) =>
+  t
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
+/** Words that make another model of the same family («13» is not «13 pro»). */
+const VARIANTS = new Set(["pro", "mini", "plus", "max", "ultra", "lite", "fe", "neo", "se", "air", "go", "prime", "play", "edge", "fold", "flip", "turbo"]);
+
+/**
+ * Daniel, 2026-12-18: searching a part for an order must show that model's
+ * products, not everything of the brand. The search text is the model alone
+ * (the brand only adds noise) and the results are cut to the model.
+ */
+export function modelSearchText(brand: string | null | undefined, model: string | null | undefined): string {
+  const m = (model ?? "").trim();
+  if (m.length >= 3) return m;
+  return [brand, model].filter(Boolean).join(" ").trim();
+}
+
+/** Does a product name talk about this model (and not about its Pro/Mini/Plus sibling)? */
+export function matchesModel(productName: string, model: string): boolean {
+  const want = norm(model).split(" ").filter(Boolean);
+  if (want.length === 0) return true;
+  const have = norm(productName).split(" ");
+  const own = new Set(want);
+  for (let i = 0; i + want.length <= have.length; i++) {
+    if (!want.every((w, k) => have[i + k] === w)) continue;
+    const next = have[i + want.length];
+    if (next && VARIANTS.has(next) && !own.has(next)) continue;
+    return true;
+  }
+  return false;
+}
+
 interface Props {
   /** Fills the new part's form; the administrator still reviews and saves it. */
   onUse: (product: SupplierProduct, supplierName: string) => void;
@@ -43,6 +80,8 @@ interface Props {
   openLabel?: string;
   /** The search box's label, after «… en <proveedor>». */
   refLabel?: string;
+  /** The order's device model: results of other models are put aside. */
+  onlyModel?: string;
 }
 
 /**
@@ -55,7 +94,9 @@ export function SupplierLookup({
   initialRef = "",
   openLabel = "Rellenar desde el proveedor por su referencia",
   refLabel = "Referencia",
+  onlyModel,
 }: Props) {
+  const [showAll, setShowAll] = useState(false);
   const [open, setOpen] = useState(false);
   const [suppliers, setSuppliers] = useState<SupplierData[] | null>(null);
   const [supplierId, setSupplierId] = useState("");
@@ -90,6 +131,7 @@ export function SupplierLookup({
     setSearching(true);
     setProblem(null);
     setResults(null);
+    setShowAll(false);
     try {
       const res = await apiFetch(`${API_URL}/suppliers/${supplierId}/lookup?ref=${encodeURIComponent(r)}`);
       const body = (await res.json().catch(() => ({}))) as {
@@ -124,6 +166,9 @@ export function SupplierLookup({
     );
   }
 
+  const matching = onlyModel && results ? results.filter((p) => matchesModel(p.name, onlyModel)) : results;
+  const shown = showAll ? results : matching;
+  const hidden = results && matching ? results.length - matching.length : 0;
   const supplierName = suppliers?.find((s) => s.id === supplierId)?.name ?? "";
   return (
     <section className={styles.lookup} aria-label="Buscar en el proveedor">
@@ -171,10 +216,22 @@ export function SupplierLookup({
               Abrir esta búsqueda en la web de {supplierName} para añadirla al carrito
             </a>
           )}
-          {results?.length === 0 && <p className={styles.muted}>No aparece nada con esa referencia.</p>}
-          {results && results.length > 0 && (
+          {shown?.length === 0 && (
+            <p className={styles.muted}>
+              {hidden > 0 ? `Nada de ${onlyModel}.` : "No aparece nada con esa referencia."}
+            </p>
+          )}
+          {hidden > 0 && (
+            <p className={styles.muted}>
+              {showAll ? `Se muestran también ${hidden} de otros modelos.` : `Se han ocultado ${hidden} de otros modelos.`}{" "}
+              <button type="button" className={styles.linkButton} onClick={() => setShowAll((v) => !v)}>
+                {showAll ? "Ver solo este modelo" : "Mostrar todo"}
+              </button>
+            </p>
+          )}
+          {shown && shown.length > 0 && (
             <ul className={styles.lookupResults}>
-              {results.map((p) => (
+              {shown.map((p) => (
                 <li key={p.url}>
                   <div>
                     <strong>{p.name}</strong>
