@@ -253,4 +253,25 @@ describe('Facturación: a partner store month reviewed before Odoo', () => {
     );
     expect(ready.status).toBe(400);
   });
+  it('cancels a report in review, owner only, and frees the store', async () => {
+    const now = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Europe/Madrid',
+      year: 'numeric',
+      month: '2-digit',
+    }).format(new Date());
+    const opened = await send('post', sa, '/api/invoice-reports', {
+      storeId: vcId,
+      month: now,
+    });
+    const id = opened.body.id as string;
+    expect(
+      (await send('delete', vc, `/api/invoice-reports/${id}`)).status,
+    ).toBe(403);
+    const gone = await send('delete', sa, `/api/invoice-reports/${id}`);
+    expect(gone.status).toBe(200);
+    expect(gone.body.status).toBeNull();
+    expect(
+      (await send('delete', sa, `/api/invoice-reports/${id}`)).status,
+    ).toBe(404);
+  });
 });

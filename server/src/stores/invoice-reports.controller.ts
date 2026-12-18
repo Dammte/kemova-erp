@@ -113,6 +113,15 @@ export class InvoiceReportsController {
     return this.reports.reopen(id, actor);
   }
 
+  /** Throws away a report that is not in Odoo yet; its orders become pending. */
+  @Delete(':id')
+  cancel(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() actor: AuthUser,
+  ) {
+    return this.reports.cancel(id, actor);
+  }
+
   @Post(':id/registered')
   register(
     @Param('id', ParseUUIDPipe) id: string,
