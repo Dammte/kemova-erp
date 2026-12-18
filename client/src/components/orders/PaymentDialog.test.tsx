@@ -107,8 +107,9 @@ describe("PaymentDialog (design R4)", () => {
     const onChanged = vi.fn();
     render(<PaymentDialog row={ROW} onClose={() => {}} onChanged={onChanged} />);
     await act(async () => {});
-    fireEvent.click(screen.getByRole("button", { name: /^Cambiar el total · 149,00\s€$/ }));
     const field = screen.getByLabelText(/^Total de la orden/);
+    // The field is there from the start; «Guardar total» appears once it changes.
+    expect(screen.queryByRole("button", { name: "Guardar total" })).toBeNull();
     // Below what is already charged it is refused.
     fireEvent.change(field, { target: { value: "50" } });
     expect(screen.getAllByText(/no puede ser menor/).length).toBeGreaterThan(0);
