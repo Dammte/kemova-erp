@@ -219,6 +219,29 @@ describe("OrderPage", () => {
     expect(screen.queryByRole("button", { name: "Cambiar fecha" })).toBeNull();
   });
 
+  it("the workshop corrects the finish and delivery dates (Daniel, 2026-12-18)", async () => {
+    authUser = { id: "sa", role: "SUPER_ADMIN" };
+    writes["PATCH /api/service-orders/o1/work-dates"] = new Response("{}");
+    serve({
+      status: "entregado",
+      createdAt: "2026-10-20T10:00:00Z",
+      finishedAt: "2026-10-28T10:00:00Z",
+      deliveredAt: "2026-10-29T10:00:00Z",
+    } as Partial<OrderDetail>);
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: "Cambiar fechas" }));
+    fireEvent.change(screen.getByLabelText("Fecha de fin"), { target: { value: "2026-10-26T09:00" } });
+    fireEvent.change(screen.getByLabelText("Fecha de entrega"), { target: { value: "2026-10-27T11:30" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    });
+    const call = fetchMock.mock.calls.find(([u, i]) => u === "/api/service-orders/o1/work-dates" && i?.method === "PATCH");
+    expect(JSON.parse((call?.[1] as RequestInit).body as string)).toEqual({
+      finishedAt: new Date("2026-10-26T09:00").toISOString(),
+      deliveredAt: new Date("2026-10-27T11:30").toISOString(),
+    });
+  });
+
   it("the workshop marks a nearby store's device received and handed back, without a shipment", async () => {
     authUser = { id: "sa", role: "SUPER_ADMIN" };
     writes["POST /api/service-orders/o1/handover"] = new Response("{}");
