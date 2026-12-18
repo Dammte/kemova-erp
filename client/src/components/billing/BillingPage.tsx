@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import {
   Button,
   DocChip,
+  MoneyInput,
   MonthPicker,
   Page,
   PageHeader,
@@ -355,6 +356,8 @@ function Report({
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [leaving, setLeaving] = useState<string | null>(null);
+  /** The order whose commission is being edited from here (Daniel, 2026-12-18). */
+  const [commissioning, setCommissioning] = useState<string | null>(null);
   const [reason, setReason] = useState<
     (typeof LEAVE_OUT_REASONS)[number] | null
   >(null);
@@ -461,6 +464,18 @@ function Report({
                   asking={leaving === l.orderId}
                   columns={columns}
                   onAsk={() => ask(l)}
+                  commissioning={commissioning === l.orderId}
+                  onCommission={() => setCommissioning(l.orderId)}
+                  commissionForm={
+                    <CommissionEditor
+                      line={l}
+                      onCancel={() => setCommissioning(null)}
+                      onSaved={() => {
+                        setCommissioning(null);
+                        onChange(r);
+                      }}
+                    />
+                  }
                   onRemoveAdjustment={() =>
                     void call(
                       `${base}/adjustments/${l.orderId}`,
@@ -771,12 +786,117 @@ function OrderLink({ line: l }: { line: ReportLine }) {
   );
 }
 
+/**
+ * Daniel, 2026-12-18: the commission of one order, changed from the invoice.
+ * It is the order's own commission (the same as in its panel): the invoice
+ * recalculates at once. «Usar la de la tienda» takes the order's own off.
+ */
+function CommissionEditor({
+  line: l,
+  onCancel,
+  onSaved,
+}: {
+  line: ReportLine;
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const [type, setType] = useState<"fixed" | "percent">("fixed");
+  const [value, setValue] = useState<number | null>(Number(l.commissionAmount));
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const tooHigh = type === "percent" && (value ?? 0) > 100;
+  const save = async (body: { type: "fixed" | "percent" | null; value?: number }) => {
+    setSaving(true);
+    setProblem(null);
+    try {
+      const res = await apiFetch(`${API_URL}/service-orders/${l.orderId}/commission`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) {
+        setProblem(await errorMessage(res, "No se ha podido cambiar la comisión."));
+        return;
+      }
+      onSaved();
+    } catch {
+      setProblem("No se ha podido cambiar la comisión. Comprueba la conexión.");
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <form
+      className={styles.leave}
+      aria-label={`Comisión de ${l.orderCode}`}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (value === null || tooHigh) return;
+        void save({ type, value });
+      }}
+    >
+      <SegmentedControl
+        label={`Comisión de ${l.orderCode}`}
+        name={`commission-type-${l.orderId}`}
+        options={[
+          { value: "fixed", label: "Importe fijo" },
+          { value: "percent", label: "Porcentaje" },
+        ]}
+        value={type}
+        onChange={setType}
+      />
+      {type === "fixed" ? (
+        <MoneyInput label="Importe por esta orden" value={value} onChange={setValue} />
+      ) : (
+        <TextField
+          label="Porcentaje del precio"
+          inputMode="decimal"
+          suffix="%"
+          value={value === null ? "" : String(value).replace(".", ",")}
+          onChange={(e) => {
+            const n = Number(e.target.value.replace(",", "."));
+            setValue(e.target.value.trim() === "" || Number.isNaN(n) ? null : n);
+          }}
+          error={tooHigh ? "Como mucho 100 %" : undefined}
+        />
+      )}
+      <p className={styles.muted}>
+        Vale solo para esta orden y se ve también en su ficha. La factura se recalcula al guardar.
+      </p>
+      {problem && (
+        <p role="alert" className={styles.error}>
+          {problem}
+        </p>
+      )}
+      <div className={styles.leaveActions}>
+        <Button size="sm" variant="ghost" onClick={onCancel}>
+          Volver
+        </Button>
+        <Button size="sm" variant="ghost" loading={saving} onClick={() => void save({ type: null })}>
+          Usar la de la tienda
+        </Button>
+        <Button
+          size="sm"
+          type="submit"
+          loading={saving}
+          disabledReason={value === null ? "Escribe el importe." : tooHigh ? "Como mucho 100 %." : undefined}
+        >
+          Guardar comisión
+        </Button>
+      </div>
+    </form>
+  );
+}
+
 function LineRows({
   line: l,
   review,
   asking,
   columns,
   onAsk,
+  commissioning,
+  onCommission,
+  commissionForm,
   onRemoveAdjustment,
   form,
 }: {
@@ -785,6 +905,9 @@ function LineRows({
   asking: boolean;
   columns: number;
   onAsk: () => void;
+  commissioning: boolean;
+  onCommission: () => void;
+  commissionForm: ReactNode;
   onRemoveAdjustment: () => void;
   form: ReactNode;
 }) {
@@ -836,10 +959,25 @@ function LineRows({
               >
                 Quitar…
               </button>
+            )}{" "}
+            {!asking && !commissioning && (
+              <button
+                type="button"
+                className={styles.link}
+                aria-label={`Cambiar la comisión de ${l.orderCode}`}
+                onClick={onCommission}
+              >
+                Comisión…
+              </button>
             )}
           </td>
         )}
       </tr>
+      {commissioning && (
+        <tr className={styles.asking}>
+          <td colSpan={columns}>{commissionForm}</td>
+        </tr>
+      )}
       {asking && (
         <tr className={styles.asking}>
           <td colSpan={columns}>{form}</td>
