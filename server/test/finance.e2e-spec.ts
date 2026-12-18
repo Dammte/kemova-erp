@@ -209,4 +209,43 @@ describe('Finanzas: costs and the profit of each month', () => {
   it('is only for the owner', async () => {
     expect((await t.http().get('/api/finance/summary')).status).toBe(401);
   });
+
+  it('changes a fixed cost and a month of it, which stays in its month (Daniel, 2026-12-18)', async () => {
+    const r = await send('post', '/api/finance/recurring', {
+      concept: 'Software',
+      category: 'tools',
+      amount: 10,
+      vatPct: 21,
+      startMonth: before,
+    });
+    const changed = await send('patch', `/api/finance/recurring/${r.body.id}`, {
+      amount: 12.5,
+      dayOfMonth: 5,
+      concept: 'Software de taller',
+    });
+    expect(changed.body).toMatchObject({
+      amount: '12.50',
+      dayOfMonth: 5,
+      concept: 'Software de taller',
+    });
+    const [m] = (
+      await get(`/api/finance/expenses?month=${before}`)
+    ).body.filter((e: { concept: string }) => e.concept.startsWith('Software'));
+    // The month already noted keeps what it had, and can be changed on its own.
+    expect(m.amount).toBe('10.00');
+    const day = `${before}-15`;
+    const edited = await send('patch', `/api/finance/expenses/${m.id}`, {
+      amount: 11,
+      date: day,
+    });
+    expect(edited.body).toMatchObject({
+      amount: '11.00',
+      date: day,
+      month: before,
+    });
+    const out = await send('patch', `/api/finance/expenses/${m.id}`, {
+      date: `${now}-02`,
+    });
+    expect(out.status).toBe(400);
+  });
 });

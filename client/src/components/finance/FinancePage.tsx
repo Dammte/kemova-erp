@@ -363,6 +363,7 @@ function Expenses({
   const [rows, setRows] = useState<Expense[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -408,27 +409,50 @@ function Expenses({
         <p className={styles.muted}>Ningún gasto este mes.</p>
       ) : (
         <ul className={styles.list}>
-          {rows.map((e) => (
-            <li key={e.id} className={styles.row}>
-              <span>
-                <strong>{e.concept}</strong>
-                <span className={styles.hint}>
-                  {CATEGORY_LABEL[e.category]}
-                  {e.recurringId ? " · fijo" : ""} · {formatEur(e.amount)} + IVA{" "}
-                  {e.vatPct} %
-                </span>
-              </span>
-              <span className={styles.num}>{formatEur(withVat(e))}</span>
-              <label className={styles.paid}>
-                <input
-                  type="checkbox"
-                  checked={e.status === "paid"}
-                  onChange={() => void toggle(e)}
+          {rows.map((e) =>
+            editingId === e.id ? (
+              <li key={e.id}>
+                <ExpenseForm
+                  kind="one-off"
+                  month={month}
+                  editing={e}
+                  onCancel={() => setEditingId(null)}
+                  onSaved={() => {
+                    setEditingId(null);
+                    onChange();
+                  }}
                 />
-                {e.status === "paid" ? "Pagado" : "Pendiente"}
-              </label>
-            </li>
-          ))}
+              </li>
+            ) : (
+              <li key={e.id} className={styles.row}>
+                <span>
+                  <strong>{e.concept}</strong>
+                  <span className={styles.hint}>
+                    {CATEGORY_LABEL[e.category]}
+                    {e.recurringId ? " · fijo" : ""} · {shortDay(e.date)} ·{" "}
+                    {formatEur(e.amount)} + IVA {e.vatPct} %
+                  </span>
+                </span>
+                <span className={styles.num}>{formatEur(withVat(e))}</span>
+                <label className={styles.paid}>
+                  <input
+                    type="checkbox"
+                    checked={e.status === "paid"}
+                    onChange={() => void toggle(e)}
+                  />
+                  {e.status === "paid" ? "Pagado" : "Pendiente"}
+                </label>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  aria-label={`Cambiar ${e.concept}`}
+                  onClick={() => setEditingId(e.id)}
+                >
+                  Cambiar
+                </Button>
+              </li>
+            ),
+          )}
         </ul>
       )}
       {problem && (
@@ -457,10 +481,14 @@ function Expenses({
   );
 }
 
+/** «2026-12-05» as «05/12». */
+const shortDay = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+
 /** The costs that come back each month. */
 function Recurring({ onChange }: { onChange: () => void }) {
   const [rows, setRows] = useState<RecurringExpense[] | null>(null);
   const [adding, setAdding] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
   const now = currentMonth();
 
@@ -490,30 +518,56 @@ function Recurring({ onChange }: { onChange: () => void }) {
       </h2>
       <p className={styles.muted}>
         Cada mes se apuntan solos como «pendiente»; tú marcas cuándo los pagas.
+        Lo que cambies aquí vale para los meses que aún no se han apuntado; los
+        ya apuntados se cambian en «Gastos de» su mes.
       </p>
       {rows && active.length === 0 && (
         <p className={styles.muted}>Aún no hay gastos fijos.</p>
       )}
       {active.length > 0 && (
         <ul className={styles.list}>
-          {active.map((r) => (
-            <li key={r.id} className={styles.row}>
-              <span>
-                <strong>{r.concept}</strong>
-                <span className={styles.hint}>
-                  {CATEGORY_LABEL[r.category]} · día {r.dayOfMonth} · desde{" "}
-                  {shortMonth(r.startMonth)}
-                  {r.endMonth ? ` hasta ${shortMonth(r.endMonth)}` : ""}
+          {active.map((r) =>
+            editingId === r.id ? (
+              <li key={r.id}>
+                <ExpenseForm
+                  kind="recurring"
+                  month={now}
+                  editing={r}
+                  onCancel={() => setEditingId(null)}
+                  onSaved={() => {
+                    setEditingId(null);
+                    setReload((n) => n + 1);
+                    onChange();
+                  }}
+                />
+              </li>
+            ) : (
+              <li key={r.id} className={styles.row}>
+                <span>
+                  <strong>{r.concept}</strong>
+                  <span className={styles.hint}>
+                    {CATEGORY_LABEL[r.category]} · día {r.dayOfMonth} · desde{" "}
+                    {shortMonth(r.startMonth)}
+                    {r.endMonth ? ` hasta ${shortMonth(r.endMonth)}` : ""}
+                  </span>
                 </span>
-              </span>
-              <span className={styles.num}>
-                {formatEur(r.amount)} + IVA {r.vatPct} %
-              </span>
-              <Button size="sm" variant="ghost" onClick={() => void stop(r)}>
-                Dejar de apuntarlo
-              </Button>
-            </li>
-          ))}
+                <span className={styles.num}>
+                  {formatEur(r.amount)} + IVA {r.vatPct} %
+                </span>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  aria-label={`Cambiar ${r.concept}`}
+                  onClick={() => setEditingId(r.id)}
+                >
+                  Cambiar
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => void stop(r)}>
+                  Dejar de apuntarlo
+                </Button>
+              </li>
+            ),
+          )}
         </ul>
       )}
       {adding ? (
@@ -543,25 +597,37 @@ function ExpenseForm({
   month,
   onCancel,
   onSaved,
+  editing,
 }: {
   kind: "one-off" | "recurring";
   month: string;
   onCancel: () => void;
   onSaved: () => void;
+  /**
+   * Daniel, 2026-12-18: an expense or fixed cost already created is
+   * changed with the same form, starting from what it has.
+   */
+  editing?: Expense | RecurringExpense;
 }) {
   const recurring = kind === "recurring";
-  const [concept, setConcept] = useState("");
+  const one = !recurring ? (editing as Expense | undefined) : undefined;
+  const fixed = recurring
+    ? (editing as RecurringExpense | undefined)
+    : undefined;
+  const [concept, setConcept] = useState(editing?.concept ?? "");
   const [category, setCategory] = useState<ExpenseCategory>(
-    recurring ? "rent" : "tools",
+    editing?.category ?? (recurring ? "rent" : "tools"),
   );
-  const [amount, setAmount] = useState<number | null>(null);
-  const [vatPct, setVatPct] = useState(21);
+  const [amount, setAmount] = useState<number | null>(
+    editing ? Number(editing.amount) : null,
+  );
+  const [vatPct, setVatPct] = useState(editing?.vatPct ?? 21);
   const [date, setDate] = useState(
-    month === currentMonth() ? today() : `${month}-01`,
+    one?.date ?? (month === currentMonth() ? today() : `${month}-01`),
   );
-  const [paid, setPaid] = useState(!recurring);
-  const [startMonth, setStartMonth] = useState(month);
-  const [day, setDay] = useState("1");
+  const [paid, setPaid] = useState(one ? one.status === "paid" : !recurring);
+  const [startMonth, setStartMonth] = useState(fixed?.startMonth ?? month);
+  const [day, setDay] = useState(String(fixed?.dayOfMonth ?? 1));
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -595,9 +661,9 @@ function ExpenseForm({
         };
     try {
       const res = await apiFetch(
-        `${URL_FINANCE}/${recurring ? "recurring" : "expenses"}`,
+        `${URL_FINANCE}/${recurring ? "recurring" : "expenses"}${editing ? `/${editing.id}` : ""}`,
         {
-          method: "POST",
+          method: editing ? "PATCH" : "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body),
         },
@@ -618,7 +684,15 @@ function ExpenseForm({
     <form
       className={styles.form}
       onSubmit={save}
-      aria-label={recurring ? "Nuevo gasto fijo" : "Nuevo gasto"}
+      aria-label={
+        editing
+          ? recurring
+            ? "Cambiar el gasto fijo"
+            : "Cambiar el gasto"
+          : recurring
+            ? "Nuevo gasto fijo"
+            : "Nuevo gasto"
+      }
     >
       <TextField
         label="Concepto"
@@ -673,6 +747,9 @@ function ExpenseForm({
             <input
               type="date"
               value={date}
+              // A month of a fixed cost stays in its month: that is how it is told apart.
+              min={one?.recurringId ? `${one.month}-01` : undefined}
+              max={one?.recurringId ? `${one.month}-31` : undefined}
               onChange={(e) => e.target.value && setDate(e.target.value)}
             />
           </label>
