@@ -876,7 +876,7 @@ describe("OrderPanel part orders", () => {
     fireEvent.click(screen.getByRole("button", { name: "Buscar la pieza en la web del proveedor" }));
     await act(async () => {});
     const box = screen.getByLabelText("Buscar en RPhone B2B") as HTMLInputElement;
-    expect(box.value).toBe("Apple iPhone 13");
+    expect(box.value).toBe("iPhone 13");
     fireEvent.change(box, { target: { value: "pantalla iphone 13" } });
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Buscar" }));

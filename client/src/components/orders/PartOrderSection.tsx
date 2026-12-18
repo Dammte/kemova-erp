@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { X } from "lucide-react";
 import { Button, DatePicker } from "@/components/ui";
-import { SupplierLookup, type SupplierProduct } from "@/components/inventory/SupplierLookup";
+import { SupplierLookup, modelSearchText, type SupplierProduct } from "@/components/inventory/SupplierLookup";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import styles from "./OrderPanel.module.css";
 
@@ -306,7 +306,8 @@ export function PartOrderForm({
           )}
           <SupplierLookup
             onUse={useWeb}
-            initialRef={query.trim() || [device?.brand, device?.model].filter(Boolean).join(" ")}
+            initialRef={query.trim() || modelSearchText(device?.brand, device?.model)}
+            onlyModel={device?.model?.trim() || undefined}
             openLabel="Buscar la pieza en la web del proveedor"
             refLabel="Buscar"
           />
