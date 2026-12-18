@@ -480,6 +480,23 @@ export class InvoiceReportsService {
     return this.view(report.storeId, report.month, actor);
   }
 
+  /**
+   * Cancels a report (Daniel, 2026-12-18) so the store can be invoiced another
+   * way (week, order). Its left-out orders and corrections go with it; one
+   * already invoiced in Odoo stays, to be fixed there.
+   */
+  async cancel(id: string, actor: AuthUser) {
+    const report = await this.reports.findOneBy({ id });
+    if (!report) throw new NotFoundException('Informe no encontrado');
+    if (report.status === InvoiceReportStatus.REGISTERED) {
+      throw new ConflictException(
+        'Ya está facturado en Odoo: corrígelo allí con una factura rectificativa',
+      );
+    }
+    await this.reports.delete({ id });
+    return this.view(report.storeId, report.month, actor);
+  }
+
   /** Invoiced in Odoo: keeps the number Odoo gave it. */
   async register(id: string, odooRef: string, actor: AuthUser) {
     if (!odooRef.trim()) {

@@ -369,6 +369,7 @@ function Report({
   const [fixAmount, setFixAmount] = useState("");
   const status = r.status ?? "none";
   const review = r.status === "review";
+  const [confirmCancel, setConfirmCancel] = useState(false);
   const included = r.lines.filter((l) => !l.excluded);
   const excluded = r.lines.filter((l) => l.excluded);
   const totals = invoiceTotals(r);
@@ -720,6 +721,24 @@ function Report({
       )}
 
       <div className={styles.actions}>
+        {(review || r.status === "ready") && (
+          <Button
+            variant="ghost"
+            loading={busy}
+            onClick={() => {
+              if (!confirmCancel) return setConfirmCancel(true);
+              void call(
+                base,
+                { method: "DELETE" },
+                "No se ha podido cancelar la revisión.",
+              ).then((ok) => !ok && setConfirmCancel(false));
+            }}
+          >
+            {confirmCancel
+              ? "Confirmar: se pierden lo quitado y las correcciones"
+              : "Cancelar revisión"}
+          </Button>
+        )}
         {r.status === "ready" && (
           <Button
             variant="ghost"
