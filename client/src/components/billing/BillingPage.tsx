@@ -22,6 +22,8 @@ import {
   LEAVE_OUT_REASONS,
   STATUS_LABEL,
   STATUS_TONE,
+  invoiceSummary,
+  type InvoiceSummary,
   invoiceTotals,
   currentWeek,
   isOrderKey,
@@ -584,37 +586,74 @@ function Report({
           >
             Quitadas de esta factura · {excluded.length}
           </h3>
-          <ul className={styles.removedList}>
-            {excluded.map((l) => (
-              <li key={l.orderId}>
-                <span>
-                  {l.orderCode} · {day(l.finishedAt)} · <OrderLink line={l} />
-                </span>
-                {l.excluded?.reason && (
-                  <span className={styles.reason}>
-                    Motivo: {l.excluded.reason}
-                  </span>
-                )}
-                <s className={num.num}>{formatEur(l.toKenova)}</s>
-                {review && (
-                  <button
-                    type="button"
-                    className={styles.link}
-                    disabled={busy}
-                    onClick={() =>
-                      void call(
-                        `${base}/exclusions/${l.orderId}`,
-                        { method: "DELETE" },
-                        "No se ha podido volver a incluir.",
-                      )
-                    }
-                  >
-                    Volver a incluir
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
+          <div className={styles.tableWrap}>
+            <table
+              className={num.table}
+              aria-label={`Órdenes quitadas de la factura de ${r.store.name}`}
+            >
+              <thead>
+                <tr>
+                  <th scope="col">Orden</th>
+                  <th scope="col">Finalizada</th>
+                  <th scope="col">Equipo</th>
+                  <th scope="col" className={num.num}>
+                    Precio
+                  </th>
+                  <th scope="col" className={num.num}>
+                    Comisión
+                  </th>
+                  <th scope="col" className={num.num}>
+                    Línea factura
+                  </th>
+                  {review && (
+                    <th scope="col">
+                      <span className={styles.srOnly}>Volver a incluir</span>
+                    </th>
+                  )}
+                </tr>
+              </thead>
+              <tbody>
+                {excluded.map((l) => (
+                  <tr key={l.orderId}>
+                    <td>{l.orderCode}</td>
+                    <td>{day(l.finishedAt)}</td>
+                    <td>
+                      <OrderLink line={l} />
+                      {l.excluded?.reason && (
+                        <span className={styles.reason}>
+                          {" "}
+                          · Motivo: {l.excluded.reason}
+                        </span>
+                      )}
+                    </td>
+                    <td className={num.num}>{formatEur(l.price)}</td>
+                    <td className={num.num}>{formatEur(l.commissionAmount)}</td>
+                    <td className={num.num}>
+                      <s>{formatEur(l.toKenova)}</s>
+                    </td>
+                    {review && (
+                      <td>
+                        <button
+                          type="button"
+                          className={styles.link}
+                          disabled={busy}
+                          onClick={() =>
+                            void call(
+                              `${base}/exclusions/${l.orderId}`,
+                              { method: "DELETE" },
+                              "No se ha podido volver a incluir.",
+                            )
+                          }
+                        >
+                          Volver a incluir
+                        </button>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       )}
 
@@ -634,6 +673,8 @@ function Report({
           </div>
         </dl>
       )}
+
+      {r.lines.length > 0 && <SummaryBlock report={r} />}
 
       {review && (
         <p className={styles.muted}>
@@ -768,6 +809,56 @@ function OrderLink({ line: l }: { line: ReportLine }) {
     >
       {l.device ?? "Ver orden"}
     </Link>
+  );
+}
+
+/**
+ * Daniel, 2026-12-18: at the bottom, for looking at and not for acting: the
+ * invoice broken down, what was left out and the two together.
+ */
+function SummaryBlock({ report: r }: { report: InvoiceReport }) {
+  const x = invoiceSummary(r);
+  const rows: { label: string; v: InvoiceSummary["billed"] }[] = [
+    { label: "Facturado", v: x.billed },
+    ...(x.left.orders > 0 ? [{ label: "Quitado de la factura", v: x.left }] : []),
+    ...(x.left.orders > 0 ? [{ label: "Con lo quitado incluido", v: x.all }] : []),
+  ];
+  return (
+    <section className={styles.removed} aria-label="Resumen de la factura">
+      <h3 className={styles.removedTitle}>Resumen de la factura</h3>
+      <div className={styles.tableWrap}>
+        <table className={num.table} aria-label="Resumen de la factura">
+          <thead>
+            <tr>
+              <th scope="col"> </th>
+              <th scope="col" className={num.num}>
+                Órdenes
+              </th>
+              <th scope="col" className={num.num}>
+                Precio cobrado
+              </th>
+              <th scope="col" className={num.num}>
+                Comisiones
+              </th>
+              <th scope="col" className={num.num}>
+                Línea de factura
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ label, v }) => (
+              <tr key={label}>
+                <th scope="row">{label}</th>
+                <td className={num.num}>{v.orders}</td>
+                <td className={num.num}>{cents(v.price)}</td>
+                <td className={num.num}>{cents(v.commission)}</td>
+                <td className={num.num}>{cents(v.total)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 }
 
