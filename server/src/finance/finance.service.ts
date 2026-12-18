@@ -238,6 +238,13 @@ export class FinanceService {
     if (dto.vatPct !== undefined) e.vatPct = dto.vatPct;
     if (dto.note !== undefined) e.note = dto.note?.trim() || null;
     if (dto.date !== undefined) {
+      // A month of a fixed cost stays in its month: that is how it is told
+      // apart (and not created again).
+      if (e.recurringId && dto.date.slice(0, 7) !== e.month) {
+        throw new BadRequestException(
+          'Es un mes de un gasto fijo: la fecha tiene que seguir dentro de ese mes',
+        );
+      }
       e.date = dto.date;
       e.month = dto.date.slice(0, 7);
     }
