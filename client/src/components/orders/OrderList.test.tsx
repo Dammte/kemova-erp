@@ -113,6 +113,21 @@ describe("OrderList", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("sorts from the column headers, one way and then the other (Daniel, 2026-12-18)", async () => {
+    await show();
+    const header = screen.getByRole("columnheader", { name: /Cliente/ });
+    expect(header.getAttribute("aria-sort")).toBe("none");
+    fireEvent.click(within(header).getByRole("button"));
+    expect(replace).toHaveBeenLastCalledWith("/ordenes?ordenar=cliente", { scroll: false });
+  });
+
+  it("hides the statuses ticked, none by default (Daniel, 2026-12-18)", async () => {
+    await show();
+    fireEvent.click(screen.getByRole("button", { name: "Ocultar estados" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Cancelado" }));
+    expect(replace).toHaveBeenLastCalledWith("/ordenes?ocultar=cancelado", { scroll: false });
+  });
+
   it("each row has a «⋯» menu to print or open that order, apart from its box", async () => {
     await show();
     const first = within(screen.getAllByRole("row")[1]);
@@ -485,9 +500,15 @@ describe("list query", () => {
       q: "",
       view: [],
       store: null,
+      hide: [],
       sort: "newest",
       page: 1,
     });
+    // Column sorts and hidden statuses (Daniel, 2026-12-18).
+    const col = readQuery(new URLSearchParams("ordenar=cliente-desc&ocultar=cancelado,nope,entregado"));
+    expect([col.sort, col.hide]).toEqual(["client_desc", ["cancelado", "entregado"]]);
+    expect(queryString(col)).toBe("ocultar=cancelado%2Centregado&ordenar=cliente-desc");
+    expect(queryString(col, true)).toBe("hide=cancelado%2Centregado&sort=client_desc");
     const q = readQuery(new URLSearchParams("tab=cancelado&q=ana&vista=uncollected&page=4"));
     expect(queryString(q)).toBe("tab=cancelado&q=ana&vista=uncollected&page=4");
     expect(queryString(q, true)).toBe("tab=cancelado&q=ana&view=uncollected&page=4");
