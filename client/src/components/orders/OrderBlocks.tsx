@@ -301,6 +301,112 @@ export function EntryDate({
   );
 }
 
+/**
+ * Daniel, 2026-12-18: the finish and delivery moments are the click's by
+ * default, but can be corrected when the work was recorded later. The
+ * workshop moves the finish date; the order's own store the delivery date.
+ */
+export function WorkDates({
+  order,
+  canEdit,
+  onChanged,
+}: {
+  order: OrderDetail;
+  canEdit: boolean;
+  onChanged?: () => void;
+}) {
+  const { user } = useAuth();
+  const [editing, setEditing] = useState(false);
+  const [finished, setFinished] = useState("");
+  const [delivered, setDelivered] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  if (!order.finishedAt) return null;
+  const mayFinish = user?.role === "SUPER_ADMIN";
+  const mayDeliver = Boolean(order.deliveredAt);
+  const now = toLocalInput(new Date().toISOString());
+  const open = () => {
+    setFinished(toLocalInput(order.finishedAt!));
+    setDelivered(order.deliveredAt ? toLocalInput(order.deliveredAt) : "");
+    setProblem(null);
+    setEditing(true);
+  };
+  const save = async () => {
+    const body: { finishedAt?: string; deliveredAt?: string } = {};
+    if (mayFinish && finished && toLocalInput(order.finishedAt!) !== finished) {
+      body.finishedAt = new Date(finished).toISOString();
+    }
+    if (mayDeliver && delivered && toLocalInput(order.deliveredAt!) !== delivered) {
+      body.deliveredAt = new Date(delivered).toISOString();
+    }
+    if (!body.finishedAt && !body.deliveredAt) {
+      setEditing(false);
+      return;
+    }
+    setSaving(true);
+    setProblem(null);
+    try {
+      const res = await apiFetch(`${API_URL}/service-orders/${order.id}/work-dates`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) setProblem(await errorMessage(res, "No se han podido cambiar las fechas."));
+      else {
+        setEditing(false);
+        onChanged?.();
+      }
+    } catch {
+      setProblem("No se han podido cambiar. Comprueba la conexión.");
+    } finally {
+      setSaving(false);
+    }
+  };
+  if (!editing) {
+    return (
+      <p className={styles.sub}>
+        Finalizada {formatDateTime(order.finishedAt)}
+        {order.deliveredAt && ` · Entregada ${formatDateTime(order.deliveredAt)}`}
+        {canEdit && onChanged && (mayFinish || mayDeliver) && (
+          <>
+            {" "}
+            <Button variant="ghost" size="sm" onClick={open}>
+              Cambiar fechas
+            </Button>
+          </>
+        )}
+      </p>
+    );
+  }
+  return (
+    <div className={styles.sub}>
+      {mayFinish && (
+        <label>
+          Fecha de fin{" "}
+          <input type="datetime-local" value={finished} max={now} onChange={(e) => setFinished(e.target.value)} />
+        </label>
+      )}{" "}
+      {mayDeliver && (
+        <label>
+          Fecha de entrega{" "}
+          <input type="datetime-local" value={delivered} max={now} onChange={(e) => setDelivered(e.target.value)} />
+        </label>
+      )}{" "}
+      <Button variant="primary" size="sm" loading={saving} onClick={() => void save()}>
+        Guardar
+      </Button>{" "}
+      <Button variant="ghost" size="sm" onClick={() => setEditing(false)}>
+        Cancelar
+      </Button>
+      {problem && (
+        <p role="alert" className={styles.error}>
+          {problem}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function Message({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className={styles.message} role="alert">
@@ -375,7 +481,7 @@ function StatusWhatsApp({ order, phone }: { order: OrderDetail; phone: string })
   const message = useStatusMessage(order);
   const href = (message && whatsappLink(phone, message)) || whatsappHref(phone);
   return (
-    <a href={href} target="_blank" rel="noreferrer" className={styles.action}>
+    <a href={href} target="_blank" rel="noreferrer" className={`${styles.action} ${styles.whatsapp}`}>
       <MessageCircle size={14} aria-hidden />
       WhatsApp
     </a>

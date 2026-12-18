@@ -1,6 +1,6 @@
 export { Button } from "./Button";
 export type { ButtonProps, ButtonSize, ButtonVariant } from "./Button";
-export { StatusChip, STATUS_LABEL } from "./StatusChip";
+export { StatusChip, STATUS_LABEL, STATUS_ICON } from "./StatusChip";
 export type { OrderStatus } from "./StatusChip";
 export { TextField } from "./TextField";
 export type { TextFieldProps } from "./TextField";

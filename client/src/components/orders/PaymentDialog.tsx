@@ -52,23 +52,16 @@ function Pending({ order }: { order: OrderDetail }) {
 function TotalEditor({ order, onSaved }: { order: OrderDetail; onSaved: () => void }) {
   const total = Number(order.totalPrice ?? 0);
   const paid = Number(order.amountPaid ?? 0);
-  const [editing, setEditing] = useState(false);
   const [value, setValue] = useState<number | null>(total);
   const [problem, setProblem] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   if (order.status === "entregado" || order.status === "cancelado") return null;
-  if (!editing) {
-    return (
-      <p className={styles.pendingContext}>
-        <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(true)}>
-          Cambiar el total · {formatEur(total)}
-        </Button>
-      </p>
-    );
-  }
+  // Daniel, 2026-12-18: the total is a field you can see and type in, not a
+  // button to find first. «Guardar total» only offers itself once it changes.
+  const changed = value !== null && Math.round(value * 100) !== Math.round(total * 100);
   const low = value !== null && value < paid;
   const save = async () => {
-    if (value === null || low) return;
+    if (value === null || low || !changed) return;
     setSaving(true);
     setProblem(null);
     try {
@@ -82,7 +75,6 @@ function TotalEditor({ order, onSaved }: { order: OrderDetail; onSaved: () => vo
         setSaving(false);
         return;
       }
-      setEditing(false);
       setSaving(false);
       onSaved();
     } catch {
@@ -103,26 +95,27 @@ function TotalEditor({ order, onSaved }: { order: OrderDetail; onSaved: () => vo
         value={value}
         onChange={setValue}
         error={low ? `Ya se han cobrado ${formatEur(paid)}; el total no puede ser menor.` : undefined}
-        autoFocus
       />
       {problem && (
         <p className={styles.dialogError} role="alert">
           {problem}
         </p>
       )}
-      <p className={styles.chargedActions}>
-        <Button type="button" variant="ghost" onClick={() => setEditing(false)}>
-          Cancelar
-        </Button>
-        <Button
-          type="submit"
-          variant="primary"
-          loading={saving}
-          disabledReason={value === null ? "Escribe el nuevo total." : low ? "El total no puede ser menor que lo cobrado." : undefined}
-        >
-          Guardar total
-        </Button>
-      </p>
+      {changed && (
+        <p className={styles.chargedActions}>
+          <Button type="button" variant="ghost" onClick={() => setValue(total)}>
+            Deshacer
+          </Button>
+          <Button
+            type="submit"
+            variant="primary"
+            loading={saving}
+            disabledReason={low ? "El total no puede ser menor que lo cobrado." : undefined}
+          >
+            Guardar total
+          </Button>
+        </p>
+      )}
     </form>
   );
 }

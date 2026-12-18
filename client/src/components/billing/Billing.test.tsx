@@ -229,6 +229,18 @@ describe("BillingPage", () => {
     expect(
       within(removed).getByRole("button", { name: "Volver a incluir" }),
     ).toBeTruthy();
+    // The order left out keeps its hypothetical breakdown, and the summary at the bottom
+    // adds both up (Daniel, 2026-12-18).
+    const leftRow = within(removed).getByRole("row", { name: /MD-0002/ });
+    expect(leftRow.textContent).toMatch(/30,00\s€.*20,00\s€.*10,00\s€/);
+    const summary = within(card).getByRole("table", { name: "Resumen de la factura" });
+    const cellsOf = (label: string) =>
+      Array.from(within(summary).getByRole("row", { name: new RegExp(label) }).querySelectorAll("td")).map(
+        (c) => c.textContent?.replace(/\s/g, " "),
+      );
+    expect(cellsOf("^Facturado")).toEqual(["1", "119,00 €", "20,00 €", "99,00 €"]);
+    expect(cellsOf("^Quitado")).toEqual(["1", "30,00 €", "20,00 €", "10,00 €"]);
+    expect(cellsOf("^Con lo quitado")).toEqual(["2", "149,00 €", "40,00 €", "109,00 €"]);
     // Only MD-0001 is invoiced: 99,00 € with VAT, 81,82 € base.
     const totals = within(card).getByLabelText("Pie de la factura");
     expect(totals.textContent).toContain("81,82");

@@ -79,7 +79,13 @@ import {
   workshopStatusProblem,
   type Handover,
 } from './workshop-status';
-import { madridDateTime, receivedAtProblem } from './received-at';
+import {
+  madridDateTime,
+  receivedAtProblem,
+  workDatesProblem,
+} from './received-at';
+import { WorkDatesDto } from './dto/work-dates.dto';
+import { covers } from '../stores/billing-period';
 import type { BulkStatusDto } from './dto/bulk-status.dto';
 import {
   describeDeviceEdits,
@@ -1291,6 +1297,108 @@ export class ServiceOrderService {
         );
       });
     }
+    return this.findOne(id);
+  }
+
+  /**
+   * Daniel, 2026-12-18: the finish and delivery dates default to the moment
+   * of the click and can be corrected afterwards. The finish date decides
+   * which invoice period the order falls in, so it is not moved while that
+   * period (the old one or the new one) is closed for Odoo.
+   */
+  async setWorkDates(
+    id: string,
+    dto: WorkDatesDto,
+    actor: AuthUser,
+  ): Promise<ServiceOrder> {
+    const order = await this.findOne(id, actor, 'write');
+    const own = scopedStoreId(actor);
+    const finishedAt = dto.finishedAt ? new Date(dto.finishedAt) : undefined;
+    const deliveredAt = dto.deliveredAt ? new Date(dto.deliveredAt) : undefined;
+    if (!finishedAt && !deliveredAt) {
+      throw new BadRequestException('Indica la fecha de fin o la de entrega');
+    }
+    if (finishedAt) {
+      if (!order.finishedAt) {
+        throw new BadRequestException('La orden aún no está finalizada');
+      }
+      // A partner store never finishes: the workshop's date is the workshop's.
+      if (own && !(await this.isMainStore(own))) {
+        throw new ForbiddenException(
+          'Solo el taller puede cambiar la fecha de fin',
+        );
+      }
+    }
+    if (deliveredAt) {
+      if (!order.deliveredAt) {
+        throw new BadRequestException('La orden aún no está entregada');
+      }
+      if (own && order.storeId !== own && !(await this.isMainStore(own))) {
+        throw new ForbiddenException(
+          'Solo su tienda puede cambiar la fecha de entrega',
+        );
+      }
+    }
+    const problem = workDatesProblem(
+      { finishedAt, deliveredAt },
+      order,
+      new Date(),
+    );
+    if (problem) throw new BadRequestException(problem);
+    const moves =
+      (finishedAt && finishedAt.getTime() !== order.finishedAt?.getTime()) ||
+      (deliveredAt && deliveredAt.getTime() !== order.deliveredAt?.getTime());
+    if (!moves) return this.findOne(id);
+
+    if (finishedAt && finishedAt.getTime() !== order.finishedAt?.getTime()) {
+      const day = (d: Date) =>
+        new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'Europe/Madrid',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+        }).format(d);
+      const closed = await this.dataSource.getRepository(InvoiceReport).find({
+        where: {
+          storeId: order.storeId,
+          status: In([
+            InvoiceReportStatus.READY,
+            InvoiceReportStatus.REGISTERED,
+          ]),
+        },
+      });
+      const days = [day(order.finishedAt!), day(finishedAt)];
+      const hit = closed.find((r) =>
+        r.month.startsWith('O-') ? false : days.some((d) => covers(r.month, d)),
+      );
+      if (hit || (await this.invoicedIn(id))) {
+        throw new ConflictException(
+          `Esta orden entra en una factura (${hit?.month ?? 'ya cerrada'}) que ya está lista para Odoo: vuelve esa factura a revisión para cambiar la fecha de fin.`,
+        );
+      }
+    }
+    await this.dataSource.transaction(async (m) => {
+      await m.getRepository(ServiceOrder).update(id, {
+        ...(finishedAt ? { finishedAt } : {}),
+        ...(deliveredAt ? { deliveredAt } : {}),
+      });
+      const note = [
+        finishedAt &&
+          `Fin: ${madridDateTime(order.finishedAt!)} → ${madridDateTime(finishedAt)}`,
+        deliveredAt &&
+          `Entrega: ${madridDateTime(order.deliveredAt!)} → ${madridDateTime(deliveredAt)}`,
+      ]
+        .filter(Boolean)
+        .join(' · ');
+      await m.getRepository(ServiceHistory).save(
+        m.getRepository(ServiceHistory).create({
+          serviceOrderId: id,
+          performedBy: { id: actor.id } as User,
+          action: 'fechas_trabajo',
+          description: `Fechas corregidas. ${note}`,
+        }),
+      );
+    });
     return this.findOne(id);
   }
 

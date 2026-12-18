@@ -270,6 +270,91 @@ describe("FinancePage", () => {
     expect(rows[4].textContent).toContain("2.000,00");
   });
 
+  it("changes a cost already created: its amount and its date (Daniel, 2026-12-18)", async () => {
+    const rent = {
+      id: "e1",
+      concept: "Alquiler",
+      category: "rent",
+      date: "2026-12-01",
+      month: "2026-12",
+      amount: "400.00",
+      vatPct: 21,
+      status: "pending",
+      paidOn: null,
+      recurringId: "r1",
+      note: null,
+    };
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (init?.method === "PATCH") return new Response("{}");
+      if (url.includes("/summary"))
+        return new Response(
+          JSON.stringify({ from: "2026-01", to: "2026-12", months: [], totals: TOTALS }),
+        );
+      if (url.includes("/expenses")) return new Response(JSON.stringify([rent]));
+      return new Response("[]");
+    });
+    render(<FinancePage />);
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("button", { name: "Cambiar Alquiler" }));
+    const form = screen.getByRole("form", { name: "Cambiar el gasto" });
+    expect((within(form).getByRole("textbox", { name: "Concepto" }) as HTMLInputElement).value).toBe("Alquiler");
+    fireEvent.change(within(form).getByRole("textbox", { name: /^Importe sin IVA/ }), {
+      target: { value: "420" },
+    });
+    fireEvent.change(within(form).getByLabelText("Fecha"), { target: { value: "2026-12-05" } });
+    await act(async () => {
+      fireEvent.click(within(form).getByRole("button", { name: "Guardar" }));
+    });
+    const patch = fetchMock.mock.calls.find((c) => (c[1] as RequestInit | undefined)?.method === "PATCH");
+    expect(String(patch?.[0])).toMatch(/\/finance\/expenses\/e1$/);
+    expect(JSON.parse(String((patch?.[1] as RequestInit).body))).toMatchObject({
+      amount: 420,
+      date: "2026-12-05",
+      concept: "Alquiler",
+    });
+  });
+
+  it("changes a fixed cost, which stays out of the months already noted", async () => {
+    const fixed = {
+      id: "r1",
+      concept: "Gestoría",
+      category: "advisor",
+      amount: "50.00",
+      vatPct: 21,
+      dayOfMonth: 1,
+      startMonth: "2026-11",
+      endMonth: null,
+    };
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (init?.method === "PATCH") return new Response("{}");
+      if (url.includes("/summary"))
+        return new Response(
+          JSON.stringify({ from: "2026-01", to: "2026-12", months: [], totals: TOTALS }),
+        );
+      if (url.includes("/recurring")) return new Response(JSON.stringify([fixed]));
+      return new Response("[]");
+    });
+    render(<FinancePage />);
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("button", { name: "Cambiar Gestoría" }));
+    const form = screen.getByRole("form", { name: "Cambiar el gasto fijo" });
+    fireEvent.change(within(form).getByRole("textbox", { name: /^Importe sin IVA/ }), {
+      target: { value: "60" },
+    });
+    fireEvent.change(within(form).getByRole("textbox", { name: "Día del mes" }), { target: { value: "5" } });
+    await act(async () => {
+      fireEvent.click(within(form).getByRole("button", { name: "Guardar" }));
+    });
+    const patch = fetchMock.mock.calls.find((c) => (c[1] as RequestInit | undefined)?.method === "PATCH");
+    expect(String(patch?.[0])).toMatch(/\/finance\/recurring\/r1$/);
+    expect(JSON.parse(String((patch?.[1] as RequestInit).body))).toMatchObject({
+      concept: "Gestoría",
+      amount: 60,
+      dayOfMonth: 5,
+      startMonth: "2026-11",
+    });
+  });
+
   it("adds a recurring cost", async () => {
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
       if (init?.method === "POST") return new Response("{}", { status: 201 });

@@ -5,7 +5,6 @@ export type PanelAction =
   | "finish"
   | "deliver"
   | "charge"
-  | "notify"
   | "part"
   | "resume"
   | "refund"
@@ -26,7 +25,6 @@ const ORDER: Record<OrderStatus, readonly PanelAction[]> = {
   en_progreso: [
     "finish",
     "part",
-    "notify",
     "deliver",
     "charge",
     "links",
@@ -35,7 +33,6 @@ const ORDER: Record<OrderStatus, readonly PanelAction[]> = {
     "delete",
   ],
   pendiente_cliente: [
-    "notify",
     "finish",
     "charge",
     "resume",
@@ -48,7 +45,6 @@ const ORDER: Record<OrderStatus, readonly PanelAction[]> = {
   ],
   pendiente_piezas: [
     "part",
-    "notify",
     "finish",
     "resume",
     "charge",
@@ -60,7 +56,6 @@ const ORDER: Record<OrderStatus, readonly PanelAction[]> = {
   ],
   finalizado: [
     "deliver",
-    "notify",
     "charge",
     "links",
     "warranty",

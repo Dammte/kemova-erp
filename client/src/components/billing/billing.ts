@@ -184,6 +184,42 @@ export function invoiceTotals(r: InvoiceReport): {
 }
 
 /**
+ * Daniel, 2026-12-18: the numbers under the invoice, for looking at: what is
+ * billed, what was left out, and both together (what the invoice would be if
+ * nothing were left out). Corrections count in the invoice total only: they
+ * are not orders. Everything in cents.
+ */
+export interface InvoiceSummary {
+  billed: { orders: number; price: number; commission: number; total: number };
+  left: { orders: number; price: number; commission: number; total: number };
+  /** Billed and left out together. */
+  all: { orders: number; price: number; commission: number; total: number };
+}
+
+export function invoiceSummary(r: InvoiceReport): InvoiceSummary {
+  const sum = (lines: ReportLine[]) => ({
+    orders: lines.filter((l) => !l.adjustment).length,
+    price: lines.filter((l) => !l.adjustment).reduce((a, l) => a + Math.round(Number(l.price) * 100), 0),
+    commission: lines
+      .filter((l) => !l.adjustment)
+      .reduce((a, l) => a + Math.round(Number(l.commissionAmount) * 100), 0),
+    total: lines.reduce((a, l) => a + Math.round(Number(l.toKenova) * 100), 0),
+  });
+  const billed = sum(r.lines.filter((l) => !l.excluded));
+  const left = sum(r.lines.filter((l) => l.excluded));
+  return {
+    billed,
+    left,
+    all: {
+      orders: billed.orders + left.orders,
+      price: billed.price + left.price,
+      commission: billed.commission + left.commission,
+      total: billed.total + left.total,
+    },
+  };
+}
+
+/**
  * The report as a sheet to copy into Odoo: one row per invoiced order with
  * its base and VAT (rounded per line, as Odoo does), and the total.
  */

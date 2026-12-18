@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
-import { Euro, Maximize2, MoreHorizontal, Printer, Tag, Truck } from "lucide-react";
+import { Euro, Maximize2, MessageCircle, MoreHorizontal, NotebookPen, Printer, Tag, Truck } from "lucide-react";
 import { shipmentFromOrders } from "@/components/shipments/shipments";
 import menu from "./StatusMenu.module.css";
 import styles from "./RowMenu.module.css";
@@ -14,13 +14,17 @@ interface Props {
   href: string;
   /** Opens the payment dialog of this order. */
   onPay?: () => void;
+  /** Opens the panel at the notice form (the client has a phone). */
+  onNotify?: () => void;
+  /** Opens the panel at the notes. */
+  onNotes?: () => void;
 }
 
 /**
  * Daniel, 2026-12-01: what is done to one order from the list, printing
  * first, without ticking its box. The box stays for doing it to several.
  */
-export function RowMenu({ id, code, href, onPay }: Props) {
+export function RowMenu({ id, code, href, onPay, onNotify, onNotes }: Props) {
   const [open, setOpen] = useState(false);
   const menuId = useId();
   const wrap = useRef<HTMLDivElement>(null);
@@ -67,6 +71,18 @@ export function RowMenu({ id, code, href, onPay }: Props) {
             <button type="button" className={`${menu.item} ${styles.item}`} onClick={onPay}>
               <Euro size={16} aria-hidden />
               Cobrar
+            </button>
+          )}
+          {onNotify && (
+            <button type="button" className={`${menu.item} ${styles.item}`} onClick={onNotify}>
+              <MessageCircle size={16} aria-hidden />
+              Notificar por WhatsApp
+            </button>
+          )}
+          {onNotes && (
+            <button type="button" className={`${menu.item} ${styles.item}`} onClick={onNotes}>
+              <NotebookPen size={16} aria-hidden />
+              Notas
             </button>
           )}
           <Link href={shipmentFromOrders([id])} className={`${menu.item} ${styles.item}`}>

@@ -160,7 +160,7 @@ describe("OrderPanel", () => {
     await open();
     screen.getByRole("dialog", { name: "Orden MP-0142" });
     // Design R5 B·5.4: one primary, two secondary, the rest under «Más».
-    expect(bar()).toEqual(["Finalizar…", "Pedir pieza…", "Avisar al cliente", "Más"]);
+    expect(bar()).toEqual(["Finalizar…", "Pedir pieza…", "Entregar…", "Más"]);
     expect(screen.getByRole("button", { name: "Finalizar…" }).className).toMatch(/primary/);
     const titles = screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
     expect(titles).toEqual(["Cliente", "Equipo", "Dinero", "Avería declarada"]);
@@ -179,7 +179,7 @@ describe("OrderPanel", () => {
     // Daniel, 2026-12-10: a partner store waits for the workshop to finish it.
     role = "STORE_ADMIN";
     await open();
-    expect(bar()).toEqual(["Avisar al cliente", "Cobrar", "Más"]);
+    expect(bar()).toEqual(["Cobrar", "Más"]);
     screen.getByText("Móvil · Apple iPhone 13");
     expect(screen.getByText("IMEI …521337").getAttribute("title")).toBe("356789104521337");
     screen.getByText("Lucía Fernández");
@@ -259,9 +259,9 @@ describe("OrderPanel", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it("a finished order leads with «Entregar…», then «Avisar al cliente» and «Cobrar»", async () => {
+  it("a finished order leads with «Entregar…», then «Cobrar»", async () => {
     await open({ status: "finalizado", finishedAt: "2026-10-30T10:00:00Z" });
-    expect(bar()).toEqual(["Entregar…", "Avisar al cliente", "Cobrar", "Más"]);
+    expect(bar()).toEqual(["Entregar…", "Cobrar", "Reabrir orden…", "Más"]);
     more();
     screen.getByRole("button", { name: "Reabrir orden…" });
     screen.getByRole("button", { name: "Cancelar orden…" });
@@ -270,7 +270,6 @@ describe("OrderPanel", () => {
   it("shows where a store's device is and waits for it to be back before handing it over", async () => {
     await open({ status: "finalizado", finishedAt: "2026-10-30T10:00:00Z", location: "at_workshop" });
     screen.getByLabelText("Ubicación: En el taller");
-    expect(screen.queryByRole("button", { name: "Avisar al cliente" })).toBeNull();
     const deliver = screen.getByRole("button", { name: "Entregar…" });
     expect(deliver.hasAttribute("disabled")).toBe(true);
     screen.getByText("El equipo aún no ha vuelto a la tienda (En el taller)");
@@ -278,7 +277,6 @@ describe("OrderPanel", () => {
 
     await open({ status: "finalizado", finishedAt: "2026-10-30T10:00:00Z", location: "ready_at_store" });
     screen.getByLabelText("Ubicación: En tienda (listo para entregar)");
-    screen.getByRole("button", { name: "Avisar al cliente" });
     expect(screen.getByRole("button", { name: "Entregar…" }).hasAttribute("disabled")).toBe(false);
   });
 
@@ -878,7 +876,7 @@ describe("OrderPanel part orders", () => {
     fireEvent.click(screen.getByRole("button", { name: "Buscar la pieza en la web del proveedor" }));
     await act(async () => {});
     const box = screen.getByLabelText("Buscar en RPhone B2B") as HTMLInputElement;
-    expect(box.value).toBe("Apple iPhone 13");
+    expect(box.value).toBe("iPhone 13");
     fireEvent.change(box, { target: { value: "pantalla iphone 13" } });
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Buscar" }));
@@ -1119,7 +1117,8 @@ describe("order helpers", () => {
       extra({ status: "finalizado", finishedAt: new Date().toISOString() });
       render(<OrderPanel id="o1" code="MP-0142" fullHref="/serviceOrders/o1" onClose={onClose} onChanged={onChanged} />);
       await act(async () => {});
-      fireEvent.click(screen.getByRole("button", { name: "Avisar al cliente" }));
+      fireEvent.click(screen.getByRole("tab", { name: /Notas y avisos/ }));
+      fireEvent.click(screen.getByRole("button", { name: "Enviar aviso" }));
       await act(async () => {});
       expect(fetchMock.mock.calls.map((c) => c[0])).toContain("/api/message-templates?storeId=st1");
       expect(screen.getByRole("radio", { name: /Listo para recoger · sugerida/ })).toHaveProperty("checked", true);
