@@ -37,7 +37,22 @@ export type OrderView =
  * How the list is ordered (Daniel, 2026-12-10): newest first by default, to
  * see what comes in each day; oldest first; or most urgent first.
  */
-export const ORDER_SORTS = ['newest', 'oldest', 'priority'] as const;
+export const ORDER_SORTS = [
+  'newest',
+  'oldest',
+  'priority',
+  // Daniel, 2026-12-18: the column headers sort too, each way.
+  'code',
+  'code_desc',
+  'client',
+  'client_desc',
+  'device',
+  'device_desc',
+  'status',
+  'status_desc',
+  'total',
+  'total_desc',
+] as const;
 export type OrderSort = (typeof ORDER_SORTS)[number];
 
 export class ListOrdersDto {
@@ -74,6 +89,21 @@ export class ListOrdersDto {
   @IsOptional()
   @IsIn(ORDER_SORTS)
   sort: OrderSort = 'newest';
+
+  /**
+   * Daniel, 2026-12-18: statuses left out of the list (e.g. hide the
+   * cancelled ones in «Todas»). Nothing is hidden by default.
+   */
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string'
+      ? value.split(',').filter(Boolean)
+      : Array.isArray(value)
+        ? value
+        : value,
+  )
+  @IsIn(Object.values(ServiceStatus), { each: true })
+  hide?: ServiceStatus[];
 
   /** Only this store's orders, among the ones the actor sees. */
   @IsOptional()

@@ -67,12 +67,74 @@ export interface OrderListPage {
  * How the list is ordered (Daniel, 2026-12-10): newest first by default, to
  * see what comes in each day. The address uses the Spanish name (?ordenar=).
  */
-export type OrderSort = "newest" | "oldest" | "priority";
+export type OrderSort =
+  | "newest"
+  | "oldest"
+  | "priority"
+  | "code"
+  | "code_desc"
+  | "client"
+  | "client_desc"
+  | "device"
+  | "device_desc"
+  | "status"
+  | "status_desc"
+  | "total"
+  | "total_desc";
+/** What the «Ordenar» menu offers. */
 export const SORTS: { sort: OrderSort; param: string; label: string }[] = [
   { sort: "newest", param: "recientes", label: "Más recientes" },
   { sort: "oldest", param: "antiguas", label: "Más antiguas" },
   { sort: "priority", param: "urgencia", label: "Por urgencia" },
 ];
+
+/**
+ * Daniel, 2026-12-18: the column headers sort too. Each column has its two
+ * ways; the date column is the entry date (newest or oldest first).
+ */
+export type SortColumn = "code" | "client" | "device" | "status" | "total" | "date";
+export const COLUMN_SORTS: Record<SortColumn, { asc: OrderSort; desc: OrderSort; label: string }> = {
+  code: { asc: "code", desc: "code_desc", label: "Nº" },
+  client: { asc: "client", desc: "client_desc", label: "Cliente" },
+  device: { asc: "device", desc: "device_desc", label: "Equipo" },
+  status: { asc: "status", desc: "status_desc", label: "Estado" },
+  total: { asc: "total", desc: "total_desc", label: "Total" },
+  date: { asc: "oldest", desc: "newest", label: "Entrada" },
+};
+
+const SORT_PARAMS: Record<OrderSort, string> = {
+  newest: "recientes",
+  oldest: "antiguas",
+  priority: "urgencia",
+  code: "numero",
+  code_desc: "numero-desc",
+  client: "cliente",
+  client_desc: "cliente-desc",
+  device: "equipo",
+  device_desc: "equipo-desc",
+  status: "estado",
+  status_desc: "estado-desc",
+  total: "total",
+  total_desc: "total-desc",
+};
+
+/** The column a sort belongs to, and which way it goes. */
+export function sortColumn(sort: OrderSort): { column: SortColumn; desc: boolean } | null {
+  for (const [column, v] of Object.entries(COLUMN_SORTS)) {
+    if (v.asc === sort) return { column: column as SortColumn, desc: false };
+    if (v.desc === sort) return { column: column as SortColumn, desc: true };
+  }
+  return null;
+}
+
+/** Clicking a header: first its ascending way, again the other one. */
+export function nextSort(current: OrderSort, column: SortColumn): OrderSort {
+  const c = COLUMN_SORTS[column];
+  // The date column starts with the newest, as the list does.
+  const first = column === "date" ? c.desc : c.asc;
+  const second = column === "date" ? c.asc : c.desc;
+  return current === first ? second : first;
+}
 
 export interface ListQuery {
   tab: OrderTab;
@@ -81,6 +143,8 @@ export interface ListQuery {
   view: OrderView[];
   /** Only this store's orders (?tienda=). */
   store: string | null;
+  /** Statuses left out of the list (?ocultar=); none by default. */
+  hide: OrderStatus[];
   sort: OrderSort;
   page: number;
 }
@@ -156,20 +220,22 @@ export function readQuery(params: URLSearchParams): ListQuery {
     // ?debt=true is the older link to «Con saldo».
     view: views.length ? [...new Set(views)] : params.get("debt") === "true" ? ["debt"] : [],
     store: params.get("tienda") || null,
-    sort: SORTS.find((s) => s.param === params.get("ordenar"))?.sort ?? "newest",
+    hide: (params.get("ocultar") ?? "").split(",").filter((v) => v in STATUS_LABEL) as OrderStatus[],
+    sort: (Object.keys(SORT_PARAMS) as OrderSort[]).find((k) => SORT_PARAMS[k] === params.get("ordenar")) ?? "newest",
     page: Number.isInteger(page) && page > 1 ? page : 1,
   };
 }
 
 /** Query string for both the address bar and the API; defaults are left out. */
-export function queryString({ tab, q, view, store, sort, page }: ListQuery, api = false): string {
+export function queryString({ tab, q, view, store, hide, sort, page }: ListQuery, api = false): string {
   const params = new URLSearchParams();
   if (tab !== "open") params.set("tab", tab);
   if (q.trim()) params.set("q", q.trim());
   // The address speaks Spanish; the API keeps its own names.
   if (view.length) params.set(api ? "view" : "vista", view.join(","));
   if (store) params.set(api ? "store" : "tienda", store);
-  if (sort !== "newest") params.set(api ? "sort" : "ordenar", api ? sort : SORTS.find((s) => s.sort === sort)!.param);
+  if (hide.length) params.set(api ? "hide" : "ocultar", hide.join(","));
+  if (sort !== "newest") params.set(api ? "sort" : "ordenar", api ? sort : SORT_PARAMS[sort]);
   if (page > 1) params.set("page", String(page));
   return params.toString();
 }

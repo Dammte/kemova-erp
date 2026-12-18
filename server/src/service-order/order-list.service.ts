@@ -151,6 +151,10 @@ export class OrderListService {
     const tab = query.tab ?? 'open';
     if (tab === 'open') qb.andWhere('o.status IN (:...open)', { open: OPEN });
     else if (tab !== 'all') qb.andWhere('o.status = :tab', { tab });
+    if (query.hide?.length)
+      qb.andWhere('o.status NOT IN (:...hidden)', {
+        hidden: [...new Set(query.hide)],
+      });
     const picked = query.view ?? (query.debt ? ['debt' as const] : []);
     for (const view of new Set(picked)) qb.andWhere(VIEW_SQL[view]);
 
@@ -178,16 +182,37 @@ export class OrderListService {
     }
 
     const sort = query.sort ?? 'newest';
+    const desc = sort === 'newest' || sort.endsWith('_desc');
+    const dir = desc ? 'DESC' : 'ASC';
     if (sort === 'priority') {
       // Most urgent first, then the oldest.
       qb.orderBy(
         `CASE o.priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END`,
       ).addOrderBy('o.createdAt', 'ASC');
+    } else if (sort.startsWith('code')) {
+      qb.orderBy('o.code', dir);
+    } else if (sort.startsWith('client')) {
+      qb.orderBy('lower(c."firstName")', dir).addOrderBy(
+        'lower(c."lastName")',
+        dir,
+      );
+    } else if (sort.startsWith('device')) {
+      qb.orderBy('lower(coalesce(b.name, d.brand))', dir).addOrderBy(
+        'lower(d.model)',
+        dir,
+      );
+    } else if (sort.startsWith('status')) {
+      qb.orderBy(
+        `CASE o.status WHEN 'en_progreso' THEN 0 WHEN 'pendiente_cliente' THEN 1 WHEN 'pendiente_piezas' THEN 2 WHEN 'finalizado' THEN 3 WHEN 'entregado' THEN 4 ELSE 5 END`,
+        dir,
+      ).addOrderBy('o.createdAt', 'DESC');
+    } else if (sort.startsWith('total')) {
+      qb.orderBy('o."totalPrice"', dir).addOrderBy('o.createdAt', 'DESC');
     } else {
       qb.orderBy('o.createdAt', sort === 'oldest' ? 'ASC' : 'DESC');
     }
     // Ties are broken by id, so pages never repeat or skip an order.
-    qb.addOrderBy('o.id', sort === 'oldest' ? 'ASC' : 'DESC');
+    qb.addOrderBy('o.id', desc ? 'DESC' : 'ASC');
 
     const total = await qb.clone().getCount();
     const raw = await qb

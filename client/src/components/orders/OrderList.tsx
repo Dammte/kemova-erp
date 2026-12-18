@@ -28,6 +28,7 @@ import { QUICK_STATUSES, STORE_QUICK_STATUSES, StatusMenu } from "./StatusMenu";
 import { FinishDialog } from "./FinishDialog";
 import { PaymentDialog } from "./PaymentDialog";
 import { RowMenu } from "./RowMenu";
+import { HideStatuses, SortHeader } from "./OrderListControls";
 import { WORKSHOP_LABEL, awayReason, finishBlocked } from "./orderDetail";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { shipmentFromOrders } from "@/components/shipments/shipments";
@@ -236,7 +237,7 @@ export default function OrderList() {
   const clearFilters = () => {
     sentQ.current = "";
     setDraft("");
-    go({ q: "", view: [], store: null });
+    go({ q: "", view: [], store: null, hide: [] });
   };
 
   const [finishing, setFinishing] = useState<OrderRow | null>(null);
@@ -288,7 +289,8 @@ export default function OrderList() {
   };
   // A partner store sets only En progreso, Cancelado and Entregado (Daniel, 2026-12-10).
   const storeOnly = user?.role === "STORE_ADMIN";
-  const filtered = Boolean(query.q.trim()) || query.view.length > 0 || Boolean(query.store);
+  const filtered =
+    Boolean(query.q.trim()) || query.view.length > 0 || Boolean(query.store) || query.hide.length > 0;
 
   return (
     <div className={styles.page}>
@@ -338,10 +340,15 @@ export default function OrderList() {
           label="Ordenar"
           hideLabel
           className={styles.sortPick}
-          options={SORTS.map(({ sort, label }) => ({ value: sort, label }))}
+          options={[
+            ...SORTS.map(({ sort, label }) => ({ value: sort, label })),
+            // A column sorted from its header has no entry of its own in the menu.
+            ...(SORTS.some((x) => x.sort === query.sort) ? [] : [{ value: query.sort, label: "Por columna" }]),
+          ]}
           value={query.sort}
           onChange={(sort) => go({ sort })}
         />
+        <HideStatuses hidden={query.hide} onChange={(hide) => go({ hide })} />
         {/* Design R3 3.1: quick views of what needs doing today. */}
         <QuickFilters
           label="Vistas rápidas"
@@ -405,16 +412,24 @@ export default function OrderList() {
                     onChange={() => setPicked(allPicked ? new Set() : new Set(rows.map((r) => r.id)))}
                   />
                 </th>
-                <th scope="col">Nº</th>
-                <th scope="col">Cliente</th>
-                <th scope="col">Equipo · avería</th>
-                <th scope="col">Estado</th>
-                <th scope="col" className={styles.num}>
-                  Total · saldo
-                </th>
-                <th scope="col" className={styles.num}>
-                  Días · entrada
-                </th>
+                <SortHeader column="code" label="Nº" sort={query.sort} onSort={(sort) => go({ sort })} />
+                <SortHeader column="client" label="Cliente" sort={query.sort} onSort={(sort) => go({ sort })} />
+                <SortHeader column="device" label="Equipo · avería" sort={query.sort} onSort={(sort) => go({ sort })} />
+                <SortHeader column="status" label="Estado" sort={query.sort} onSort={(sort) => go({ sort })} />
+                <SortHeader
+                  column="total"
+                  label="Total · saldo"
+                  className={styles.num}
+                  sort={query.sort}
+                  onSort={(sort) => go({ sort })}
+                />
+                <SortHeader
+                  column="date"
+                  label="Días · entrada"
+                  className={styles.num}
+                  sort={query.sort}
+                  onSort={(sort) => go({ sort })}
+                />
                 <th scope="col" className={styles.rowActions}>
                   <span className={styles.srOnly}>Acciones</span>
                 </th>

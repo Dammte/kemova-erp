@@ -175,6 +175,33 @@ describe('Order list', () => {
     });
   });
 
+  it('sorts by the column headers, each way (Daniel, 2026-12-18)', async () => {
+    const first = async (q: string) => (await list(q)).body.rows[0].code;
+    const last = async (q: string) => (await list(q)).body.rows.at(-1)!.code;
+    expect(await first('?sort=client_desc')).toBe(urgent.code); // Lucía after Iker
+    expect(await last('?sort=client')).toBe(urgent.code);
+    expect(await first('?sort=total_desc')).toBe(urgent.code); // 129 €
+    expect(await last('?sort=total')).toBe(urgent.code);
+    expect(await last('?sort=status')).toBe(finished.code); // finalizado after en_progreso
+    expect(await first('?sort=status_desc')).toBe(finished.code);
+    expect(
+      (await list('?sort=code')).body.rows.map((r: { code: string }) => r.code),
+    ).toEqual(
+      [oldMedium, newMedium, urgent, finished].map((o) => o.code).sort(),
+    );
+    expect((await list('?sort=device')).status).toBe(200);
+  });
+
+  it('hides the statuses it is told to and nothing by default (Daniel, 2026-12-18)', async () => {
+    const all = (await list('?tab=all')).body;
+    expect(all.total).toBe(5);
+    const hidden = (await list('?tab=all&hide=entregado,finalizado')).body;
+    expect(codes(hidden).sort()).toEqual(
+      [oldMedium, newMedium, urgent].map((o) => o.code).sort(),
+    );
+    expect((await list('?hide=nope')).status).toBe(400);
+  });
+
   it('gives each row what the list shows', async () => {
     const rows = (await list('?sort=priority')).body.rows;
     expect(rows[0]).toMatchObject({
