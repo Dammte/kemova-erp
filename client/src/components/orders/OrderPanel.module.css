@@ -324,6 +324,15 @@
 .action:hover {
   background: var(--k-subtle);
 }
+/* Daniel, 2026-12-18: the WhatsApp button of the client box in green. */
+.action.whatsapp {
+  border-color: var(--k-success-border);
+  background: var(--k-success-subtle);
+  color: var(--k-success);
+}
+.action.whatsapp:hover {
+  background: var(--k-success-border);
+}
 .action:focus-visible {
   outline: none;
   box-shadow: var(--k-focus-ring);

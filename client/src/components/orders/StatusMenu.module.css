@@ -77,23 +77,26 @@
   align-items: center;
   gap: var(--k-space-2);
 }
-.dot {
-  width: 8px;
-  height: 8px;
-  border-radius: var(--k-radius-full);
+.icon {
   flex-shrink: 0;
 }
 .s_en_progreso {
-  background: var(--k-status-en-progreso);
+  color: var(--k-status-en-progreso);
 }
 .s_pendiente_cliente {
-  background: var(--k-status-pendiente-cliente);
+  color: var(--k-status-pendiente-cliente);
 }
 .s_pendiente_piezas {
-  background: var(--k-status-pendiente-piezas);
+  color: var(--k-status-pendiente-piezas);
 }
 .s_finalizado {
-  background: var(--k-status-finalizado);
+  color: var(--k-status-finalizado);
+}
+.s_entregado {
+  color: var(--k-status-entregado);
+}
+.s_cancelado {
+  color: var(--k-status-cancelado);
 }
 
 .hint {

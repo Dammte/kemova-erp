@@ -44,6 +44,7 @@ export default function OrderPanel({
   onChanged,
   justCreated = false,
   startDelivery = false,
+  startOn,
 }: {
   id: string;
   /** The number from the list, shown while the order loads. */
@@ -57,6 +58,8 @@ export default function OrderPanel({
   justCreated?: boolean;
   /** Opened from «Entregado…» in the list: straight to the delivery. */
   startDelivery?: boolean;
+  /** Opened from the row menu: straight to the notes, or to the notice form. */
+  startOn?: "notas" | "aviso";
 }) {
   const { data, error, retry } = useOrder(id);
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -156,6 +159,7 @@ export default function OrderPanel({
               {...data}
               onChanged={changed}
               startDelivery={startDelivery}
+              startOn={startOn}
               onDeleted={() => {
                 onChanged?.();
                 onClose();
@@ -183,11 +187,17 @@ function Sections({
   notices,
   onChanged,
   startDelivery,
+  startOn,
   onDeleted,
-}: LoadedOrder & { onChanged: () => void; startDelivery: boolean; onDeleted: () => void }) {
-  const [tab, setTab] = useState<Tab>("trabajo");
+}: LoadedOrder & {
+  onChanged: () => void;
+  startDelivery: boolean;
+  startOn?: "notas" | "aviso";
+  onDeleted: () => void;
+}) {
+  const [tab, setTab] = useState<Tab>(startOn ? "notas" : "trabajo");
   const [money, setMoney] = useState<MoneyStep>("idle");
-  const [noticing, setNoticing] = useState(false);
+  const [noticing, setNoticing] = useState(startOn === "aviso" && Boolean(order.client.phoneNumber));
   const tabsId = useId();
   const counts: Partial<Record<Tab, number>> = { pagos: payments.length, notas: notes.length + notices.length };
 
@@ -211,14 +221,6 @@ function Sections({
           setTab("pagos");
           setMoney("refund");
         }}
-        onNotify={
-          order.client.phoneNumber
-            ? () => {
-                setTab("notas");
-                setNoticing(true);
-              }
-            : undefined
-        }
         menu={<MenuLinks order={order} />}
       />
 

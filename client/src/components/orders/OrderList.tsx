@@ -243,6 +243,8 @@ export default function OrderList() {
   /** The order opened from «Entregado…»: its panel starts at the delivery. */
   const [delivering, setDelivering] = useState<string | null>(null);
   const [paying, setPaying] = useState<OrderRow | null>(null);
+  /** The order opened from the row menu at its notes or notice form. */
+  const [startOn, setStartOn] = useState<{ id: string; on: "notas" | "aviso" } | null>(null);
   const { user } = useAuth();
   const rows = data?.rows ?? [];
 
@@ -433,6 +435,14 @@ export default function OrderList() {
                     openOrder(row.id);
                   }}
                   onPay={() => setPaying(row)}
+                  onNotify={() => {
+                    setStartOn({ id: row.id, on: "aviso" });
+                    openOrder(row.id);
+                  }}
+                  onNotes={() => {
+                    setStartOn({ id: row.id, on: "notas" });
+                    openOrder(row.id);
+                  }}
                   finishBlocked={finishBlocked(row.location, user?.role)}
                   storeOnly={storeOnly}
                   picked={picked.has(row.id)}
@@ -485,8 +495,10 @@ export default function OrderList() {
           fullHref={orderHref(openId)}
           justCreated={params.get("creada") === "1"}
           startDelivery={delivering === openId}
+          startOn={startOn?.id === openId ? startOn.on : undefined}
           onClose={() => {
             setDelivering(null);
+            setStartOn(null);
             closeOrder(openId);
           }}
           onChanged={retry}
@@ -529,6 +541,8 @@ function Row({
   onFinish,
   onDeliver,
   onPay,
+  onNotify,
+  onNotes,
   finishBlocked: blocked,
   storeOnly,
   picked,
@@ -554,6 +568,10 @@ function Row({
   onDeliver: () => void;
   /** Total · saldo: the payment dialog opens over the list. */
   onPay: () => void;
+  /** «Notificar por WhatsApp» in the row menu. */
+  onNotify: () => void;
+  /** «Notas» in the row menu. */
+  onNotes: () => void;
 }) {
   const faults = row.faults.map((f) => FAULT_LABEL[f] ?? f).join(", ");
   // Design R3: the services go after the fault, counted when there are several.
@@ -629,7 +647,10 @@ function Row({
         <span className={styles.entry}>{entryDay(row.createdAt)}</span>
       </td>
       <td className={styles.rowActions}>
-        <RowMenu id={row.id} code={row.code} href={orderHref(row.id)} onPay={onPay} />
+        <RowMenu id={row.id} code={row.code} href={orderHref(row.id)} onPay={onPay}
+          onNotify={row.phoneNumber ? onNotify : undefined}
+          onNotes={onNotes}
+        />
       </td>
     </tr>
   );
