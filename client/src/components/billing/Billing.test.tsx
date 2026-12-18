@@ -158,6 +158,26 @@ describe("BillingPage", () => {
     vi.unstubAllGlobals();
   });
 
+  it("changes the commission of one order from the invoice (Daniel, 2026-12-18)", async () => {
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/history")) return new Response("[]");
+      if (init?.method === "PATCH") return new Response("{}");
+      return new Response(JSON.stringify([REPORT]));
+    });
+    render(<BillingPage />);
+    await act(async () => {});
+    const card = screen.getByRole("region", { name: "Facturación de Medina" });
+    fireEvent.click(within(card).getByRole("button", { name: "Cambiar la comisión de MD-0001" }));
+    const form = within(card).getByRole("form", { name: "Comisión de MD-0001" });
+    fireEvent.change(within(form).getByLabelText(/Importe por esta orden/), { target: { value: "5" } });
+    await act(async () => {
+      fireEvent.click(within(form).getByRole("button", { name: "Guardar comisión" }));
+    });
+    const patch = fetchMock.mock.calls.find((c) => (c[1] as RequestInit | undefined)?.method === "PATCH")!;
+    expect(String(patch[0])).toMatch(/\/service-orders\/o1\/commission$/);
+    expect(JSON.parse(String((patch[1] as RequestInit).body))).toEqual({ type: "fixed", value: 5 });
+  });
+
   it("leaves an order out with a reason and then marks the month ready", async () => {
     // The server's state: each change is what the next load returns.
     let state: InvoiceReport = REPORT;
