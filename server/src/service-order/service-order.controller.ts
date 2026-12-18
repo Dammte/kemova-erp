@@ -29,6 +29,7 @@ import { OrderCommissionDto } from './dto/order-commission.dto';
 import { OrderInternalUseDto } from './dto/order-internal-use.dto';
 import { WorkshopStatusDto } from './dto/workshop-status.dto';
 import { ReceivedAtDto } from './dto/received-at.dto';
+import { WorkDatesDto } from './dto/work-dates.dto';
 import { HandoverDto } from './dto/handover.dto';
 
 @Controller('service-orders')
@@ -114,6 +115,16 @@ export class ServiceOrderController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.serviceOrderService.setReceivedAt(id, dto.receivedAt, user);
+  }
+
+  /** When the order was finished and delivered, to correct what was recorded late. */
+  @Patch(':id/work-dates')
+  setWorkDates(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: WorkDatesDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.serviceOrderService.setWorkDates(id, dto, user);
   }
 
   /** A partner store's commission on this order: the store's or its own. */

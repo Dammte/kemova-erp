@@ -26,6 +26,7 @@ import {
   PaymentsBlock,
   WorkBlock,
   EntryDate,
+  WorkDates,
   historyEntries,
   useOrder,
   type HistoryKind,
@@ -173,6 +174,7 @@ function Loaded({ order, payments, notes, notices, onChanged }: LoadedOrder & { 
           </p>
         )}
         <EntryDate order={order} canEdit={!foreign} onChanged={onChanged} />
+        <WorkDates order={order} canEdit={!foreign} onChanged={onChanged} />
         {!readOnly && (
           <OrderActions
             order={order}
