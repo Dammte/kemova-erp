@@ -375,7 +375,7 @@ function StatusWhatsApp({ order, phone }: { order: OrderDetail; phone: string })
   const message = useStatusMessage(order);
   const href = (message && whatsappLink(phone, message)) || whatsappHref(phone);
   return (
-    <a href={href} target="_blank" rel="noreferrer" className={styles.action}>
+    <a href={href} target="_blank" rel="noreferrer" className={`${styles.action} ${styles.whatsapp}`}>
       <MessageCircle size={14} aria-hidden />
       WhatsApp
     </a>

@@ -195,14 +195,6 @@ function Loaded({ order, payments, notes, notices, onChanged }: LoadedOrder & { 
                     show("orden-dinero");
                   }
             }
-            onNotify={
-              order.client.phoneNumber
-                ? () => {
-                    setNoticing(true);
-                    show("orden-notas");
-                  }
-                : undefined
-            }
             menu={<MenuLinks order={order} />}
           />
         )}

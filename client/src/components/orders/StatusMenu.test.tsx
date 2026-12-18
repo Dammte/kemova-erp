@@ -32,6 +32,13 @@ describe("StatusMenu", () => {
     expect(screen.queryByText("Cambiar estado de MP-0142")).toBeNull();
   });
 
+  it("shows an icon, in its colour, beside each status of the menu (Daniel, 2026-12-18)", () => {
+    menu("en_progreso");
+    fireEvent.click(screen.getByRole("button", { name: "En progreso: cambiar estado de MP-0142" }));
+    const item = screen.getByRole("button", { name: "Pendiente de piezas" });
+    expect(item.querySelector("svg")).not.toBeNull();
+  });
+
   it("offers «Entregado» beside the other statuses, before finishing too (Daniel, 2026-12-06)", () => {
     const onDeliver = vi.fn();
     const { rerender } = render(
