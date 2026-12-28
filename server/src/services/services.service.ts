@@ -319,7 +319,7 @@ export class ServicesService implements OnApplicationBootstrap {
       (await m.query(
         `SELECT id, "modelId", coalesce(category, name) AS category, quality, price,
                 "labourMinutes", "estimatedTime", description, "estimatedPrice", available,
-                "partRef", "partCost"
+                "partRef", "partCost", "partCostManual"
            FROM services WHERE "modelId" IS NOT NULL`,
       )) as (Omit<ExistingRate, 'partCost'> & {
         price: string;
@@ -400,7 +400,12 @@ export class ServicesService implements OnApplicationBootstrap {
         ),
         { chunk: 500 },
       );
+      const manual = new Set(
+        existing.filter((r) => r.partCostManual).map((r) => r.id),
+      );
       for (const { id, line: l } of plan.update) {
+        // A part cost the owner typed by hand is not overwritten.
+        const keepCost = manual.has(id);
         await repo.update(id, {
           category: l.category,
           quality: l.quality,
@@ -410,8 +415,9 @@ export class ServicesService implements OnApplicationBootstrap {
           ...(l.labourMinutes !== null && { labourMinutes: l.labourMinutes }),
           ...(l.estimatedTime !== null && { estimatedTime: l.estimatedTime }),
           ...(l.note !== null && { description: l.note }),
-          ...(l.partRef !== null && { partRef: l.partRef }),
-          ...(l.partCost !== null && { partCost: l.partCost.toFixed(2) }),
+          ...(!keepCost && l.partRef !== null && { partRef: l.partRef }),
+          ...(!keepCost &&
+            l.partCost !== null && { partCost: l.partCost.toFixed(2) }),
         });
       }
       if (plan.hide.length) {
