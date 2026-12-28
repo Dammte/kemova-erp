@@ -1,11 +1,21 @@
 {
-  "moduleFileExtensions": ["js", "json", "ts"],
+  "moduleFileExtensions": [
+    "js",
+    "json",
+    "ts"
+  ],
   "rootDir": ".",
   "testEnvironment": "node",
   "testRegex": ".e2e-spec.ts$",
-  "setupFiles": ["<rootDir>/utils/env.ts"],
+  "setupFiles": [
+    "<rootDir>/utils/env.ts"
+  ],
   "testTimeout": 60000,
   "transform": {
+    "node_modules/(parse5|parse5-htmlparser2-tree-adapter|parse5-parser-stream|entities|domhandler|domelementtype)/.+\\.js$": "<rootDir>/../jest-esm-transform.js",
     "^.+\\.(t|j)s$": "ts-jest"
-  }
+  },
+  "transformIgnorePatterns": [
+    "/node_modules/(?!(parse5|parse5-htmlparser2-tree-adapter|parse5-parser-stream|entities|domhandler|domelementtype)/)"
+  ]
 }
