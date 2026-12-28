@@ -90,6 +90,7 @@
     "rootDir": "src",
     "testRegex": ".*\\.spec\\.ts$",
     "transform": {
+      "node_modules/(parse5|parse5-htmlparser2-tree-adapter|parse5-parser-stream|entities|domhandler|domelementtype)/.+\\.js$": "<rootDir>/../jest-esm-transform.js",
       "^.+\\.(t|j)s$": "ts-jest"
     },
     "collectCoverageFrom": [
@@ -99,9 +100,18 @@
     "testEnvironment": "node",
     "moduleNameMapper": {
       "^src/(.*)$": "<rootDir>/$1"
-    }
+    },
+    "transformIgnorePatterns": [
+      "/node_modules/(?!(parse5|parse5-htmlparser2-tree-adapter|parse5-parser-stream|entities|domhandler|domelementtype)/)"
+    ]
   },
   "overrides": {
-    "multer": "^2.5.0"
+    "multer": "^2.5.0",
+    "parse5": "^8.1.1",
+    "parse5-parser-stream": "^8.0.0",
+    "parse5-htmlparser2-tree-adapter": "^8.0.2"
+  },
+  "engines": {
+    "node": ">=22.12.0"
   }
 }
