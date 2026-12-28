@@ -149,16 +149,16 @@ describe('Rate import and export («Importar tarifas»)', () => {
     expect(res.headers['content-type']).toContain('text/csv');
     const csv = res.text;
     expect(csv.split('\n')[0]).toBe(
-      `\uFEFF${HEADER};orientativo;ref_pieza;coste_pieza;disponible`,
+      `\uFEFF${HEADER};orientativo;ref_pieza;coste_pieza;disponible;mercado_min;mercado_max;mercado_mediana;mercado_fiabilidad;mercado_fecha`,
     );
     expect(csv).toContain(
-      'Apple;iPhone 13;movil;Pantalla;original;139,00;45;1 h;PT3108;;;;sí\n',
+      'Apple;iPhone 13;movil;Pantalla;original;139,00;45;1 h;PT3108;;;;sí;;;;;\n',
     );
     const again = (await upload(sa, csv)).body as Result;
     expect(again.problems).toEqual([]);
     // Estimated rates go out marked «sí» and come back still estimated.
     expect(csv).toMatch(
-      /;Conector de carga;;\d+,00;\d+;[^;\n]*;[^;\n]*;sí;;;(sí|no)\n/,
+      /;Conector de carga;;\d+,00;\d+;[^;\n]*;[^;\n]*;sí;;;(sí|no);;;;;\n/,
     );
     expect(again).toMatchObject({ created: 0, updated: 0, hidden: 0 });
     expect(again.unchanged).toBe(again.rows);
@@ -177,7 +177,7 @@ describe('Rate import and export («Importar tarifas»)', () => {
     expect(off.status).toBe(200);
 
     const csv = (await get(sa, '/api/services/export')).text;
-    expect(csv).toContain(';original;139,00;45;1 h;PT3108;;;;no\n');
+    expect(csv).toContain(';original;139,00;45;1 h;PT3108;;;;no;;;;;\n');
     // The export loads back unchanged, and without the column nothing turns on.
     const again = (await upload(sa, csv, true)).body as Result;
     expect(again).toMatchObject({ updated: 0, unchanged: again.rows });

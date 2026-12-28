@@ -1,4 +1,5 @@
 import {
+  parseDate,
   parseEuros,
   parseQuality,
   parseRates,
@@ -152,6 +153,36 @@ describe('rate import', () => {
     expect(problems[0].message).toMatch(/solo hay dos calidades/);
   });
 
+  it('reads the public market prices of a rate, and says what is wrong in them', () => {
+    const head = `${HEADER};mercado_min;mercado_max;mercado_mediana;mercado_fiabilidad;mercado_fecha`;
+    const { lines, problems } = parseRates(
+      [
+        head,
+        'Apple;iPhone 13;movil;Batería;;59;;;;49;65;51,50;Orientativa;15/12/2026',
+        'Apple;iPhone 13;movil;Pantalla;;99;;;;;;;;',
+        'Apple;iPhone 13;movil;Cámara trasera;;99;;;;70;60;;;',
+        'Apple;iPhone 13;movil;Altavoz;;99;;;;;;;dudosa;',
+        'Apple;iPhone 13;movil;Auricular;;99;;;;;;;;31/02/2026',
+      ].join('\n'),
+    );
+    expect(lines[0].market).toEqual({
+      min: 49,
+      max: 65,
+      median: 51.5,
+      evidence: 'orientativa',
+      checkedAt: '2026-12-15',
+    });
+    // Without any market cell the line has no guide, so an import never clears one.
+    expect(lines[1].market).toBeNull();
+    expect(problems.map((p) => [p.line, p.message])).toEqual([
+      [4, expect.stringMatching(/mínimo de mercado es mayor/)],
+      [5, expect.stringMatching(/Fiabilidad del mercado/)],
+      [6, expect.stringMatching(/Fecha del mercado/)],
+    ]);
+    expect(parseDate('2026-12-15')).toBe('2026-12-15');
+    expect(parseDate('5/1/2027')).toBe('2027-01-05');
+  });
+
   it('never overwrites a part cost the owner typed by hand', () => {
     const head = `${HEADER};orientativo;ref_pieza;coste_pieza`;
     const plan = (manual: boolean) =>
@@ -199,11 +230,11 @@ describe('rate import', () => {
     ]);
     expect(
       csv.startsWith(
-        `\uFEFF${HEADER};orientativo;ref_pieza;coste_pieza;disponible\n`,
+        `\uFEFF${HEADER};orientativo;ref_pieza;coste_pieza;disponible;mercado_min;mercado_max;mercado_mediana;mercado_fiabilidad;mercado_fecha\n`,
       ),
     ).toBe(true);
     expect(csv).toContain(
-      'Apple;iPhone 13;movil;Cámara;oled_flexible;139,00;45;1 h;"PT3108; coste 37,15";sí;PT3108;37,15;sí',
+      'Apple;iPhone 13;movil;Cámara;oled_flexible;139,00;45;1 h;"PT3108; coste 37,15";sí;PT3108;37,15;sí;;;;;',
     );
     expect(parseRates(csv).lines[0]).toMatchObject({
       price: 139,
