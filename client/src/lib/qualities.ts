@@ -5,6 +5,7 @@
 export const QUALITIES = [
   "compatible",
   "compatible_premium",
+  "oled",
   "oled_flexible",
   "remanufacturada",
   "original",
@@ -17,6 +18,7 @@ export type PartQuality = (typeof QUALITIES)[number];
 export const QUALITY_LABEL: Record<PartQuality, string> = {
   compatible: "Compatible",
   compatible_premium: "Compatible premium",
+  oled: "Oled",
   oled_flexible: "OLED flexible",
   remanufacturada: "Original remanufacturada",
   original: "Original",
@@ -27,6 +29,7 @@ export const QUALITY_LABEL: Record<PartQuality, string> = {
 export const QUALITY_HINT: Record<PartQuality, string> = {
   compatible: "Pieza compatible económica (en pantallas OLED, LCD o Incell)",
   compatible_premium: "Compatible de gama alta (OLED rígido, batería premium)",
+  oled: "Pantalla Oled no original (en modelos LCD de fábrica, la LCD)",
   oled_flexible: "OLED flexible (soft OLED), casi como la original",
   remanufacturada: "Panel original con cristal nuevo",
   original: "Pieza original del fabricante, normalmente de desmontaje",
@@ -39,6 +42,19 @@ export const qualityRank = (q: string | null | undefined): number => {
   return i < 0 ? -1 : i;
 };
 
-/** «Compatible», or the raw value if an older client meets a new one. */
-export const qualityLabel = (q: string | null | undefined): string =>
-  q ? (QUALITY_LABEL[q as PartQuality] ?? q) : "";
+/** What a model's screen is from the factory; its first screen quality is named after it. */
+export type ScreenType = "oled" | "lcd";
+
+/**
+ * «Compatible», or the raw value if an older client meets a new one. A screen
+ * of the first quality is «LCD» on a model that is LCD from the factory.
+ */
+export const qualityLabel = (q: string | null | undefined, screenType?: ScreenType | null): string =>
+  q === "oled" && screenType === "lcd" ? "LCD" : q ? (QUALITY_LABEL[q as PartQuality] ?? q) : "";
+
+/** Screens are offered in these two qualities only (Daniel, 2026-12-28). */
+export const SCREEN_QUALITIES: PartQuality[] = ["oled", "original"];
+
+/** «Pantalla»: the repair whose quality is limited to the two above. */
+export const isScreenRepair = (category: string | null | undefined): boolean =>
+  (category ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase() === "pantalla";

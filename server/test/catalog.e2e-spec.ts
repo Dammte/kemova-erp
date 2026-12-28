@@ -5,6 +5,7 @@ interface Row {
   name: string;
   brand: { id: string; name: string } | null;
   deviceType: string | null;
+  screenType: string;
   active: boolean;
   devices: number;
   rates: number;
@@ -137,6 +138,25 @@ describe('Catálogo de modelos (R2 3.8)', () => {
       deviceType: 'nevera',
     });
     expect(bad.status).toBe(400);
+  });
+
+  it('says whether a model is OLED or LCD from the factory', async () => {
+    expect((await row(iphone12))?.screenType).toBe('oled');
+    const res = await send('patch', sa, `/api/catalog/models/${iphone12}`, {
+      screenType: 'lcd',
+    });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ screenType: 'lcd' });
+    expect(
+      (
+        await send('patch', sa, `/api/catalog/models/${iphone12}`, {
+          screenType: 'plasma',
+        })
+      ).status,
+    ).toBe(400);
+    await send('patch', sa, `/api/catalog/models/${iphone12}`, {
+      screenType: 'oled',
+    });
   });
 
   it('a rename that would make a duplicate says to merge instead', async () => {

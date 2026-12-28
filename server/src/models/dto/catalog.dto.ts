@@ -10,7 +10,9 @@ import {
 } from 'class-validator';
 import {
   MODEL_DEVICE_TYPES,
+  MODEL_SCREEN_TYPES,
   type ModelDeviceType,
+  type ModelScreenType,
 } from '../entities/model.entity';
 
 /** PATCH /api/catalog/models/:id: rename, set the type, withdraw or restore. */
@@ -27,6 +29,10 @@ export class UpdateCatalogModelDto {
   @IsOptional()
   @IsIn(MODEL_DEVICE_TYPES, { message: 'Tipo de equipo no válido' })
   deviceType?: ModelDeviceType;
+
+  @IsOptional()
+  @IsIn(MODEL_SCREEN_TYPES, { message: 'Tipo de pantalla no válido' })
+  screenType?: ModelScreenType;
 
   @IsOptional()
   @IsBoolean()

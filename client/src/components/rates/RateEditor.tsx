@@ -7,7 +7,7 @@ import { formatEur } from "@/lib/format";
 import { VAT, marginOf, marginText, partCost, suggestPrice, type PartCosts, type PricingRule } from "./pricing";
 import styles from "./Rates.module.css";
 
-import { QUALITIES, QUALITY_LABEL, type PartQuality } from "@/lib/qualities";
+import { QUALITIES, SCREEN_QUALITIES, isScreenRepair, qualityLabel, type PartQuality, type ScreenType } from "@/lib/qualities";
 
 type Quality = PartQuality | null;
 
@@ -26,16 +26,25 @@ interface ServiceDetail {
 interface Option {
   id: string;
   label: string;
+  /** What the model's screen is from the factory. */
+  screenType?: ScreenType;
 }
 interface PartOption extends Option {
   /** Cost of one unit before VAT, when known. */
   cost: { cost: number; today: boolean } | null;
 }
 
-const QUALITY_CHOICES: [Quality, string][] = [
-  [null, "Sin calidad"],
-  ...QUALITIES.map((q) => [q, QUALITY_LABEL[q]] as [Quality, string]),
-];
+/**
+ * The qualities to offer: screens only have Oled (LCD on a model that is LCD
+ * from the factory) and Original; the old one a rate still has stays visible
+ * so it can be changed, never chosen again (Daniel, 2026-12-28).
+ */
+export function qualityChoices(category: string | null, current: Quality, screenType?: ScreenType): [Quality, string][] {
+  const label = (q: PartQuality) => qualityLabel(q, screenType);
+  if (!isScreenRepair(category)) return [[null, "Sin calidad"], ...QUALITIES.filter((q) => q !== "oled").map((q) => [q, label(q)] as [Quality, string])];
+  const old = current && !SCREEN_QUALITIES.includes(current) ? ([[current, `${label(current)} (antigua)`]] as [Quality, string][]) : [];
+  return [[null, "Sin calidad"], ...SCREEN_QUALITIES.map((q) => [q, label(q)] as [Quality, string]), ...old];
+}
 
 async function getJson<T>(url: string): Promise<T> {
   const res = await apiFetch(url);
@@ -69,7 +78,7 @@ export function generalMinutes(
 
 /** Models as "Samsung Galaxy A54", sorted, for the select. */
 export function modelOptions(
-  models: { id: string; name: string; brandId?: string | null; active?: boolean }[],
+  models: { id: string; name: string; brandId?: string | null; active?: boolean; screenType?: ScreenType }[],
   brands: { id: string; name: string }[],
   /** Kept even if withdrawn: the model the rate already has. */
   current: string | null = null,
@@ -78,7 +87,7 @@ export function modelOptions(
   return models
     // Design R2 3.8: a withdrawn model is not offered any more.
     .filter((m) => m.active !== false || m.id === current)
-    .map((m) => ({ id: m.id, label: [m.brandId ? brand.get(m.brandId) : null, m.name].filter(Boolean).join(" ") }))
+    .map((m) => ({ id: m.id, screenType: m.screenType, label: [m.brandId ? brand.get(m.brandId) : null, m.name].filter(Boolean).join(" ") }))
     .sort((a, b) => a.label.localeCompare(b.label, "es"));
 }
 
@@ -100,7 +109,7 @@ export function RateEditor({ id, onSaved, onCancel }: { id: string; onSaved: () 
     let live = true;
     Promise.all([
       getJson<ServiceDetail>(`${API_URL}/services/${id}`),
-      getJson<{ id: string; name: string; brandId?: string | null; active?: boolean }[]>(`${API_URL}/models`),
+      getJson<{ id: string; name: string; brandId?: string | null; active?: boolean; screenType?: ScreenType }[]>(`${API_URL}/models`),
       getJson<{ id: string; name: string }[]>(`${API_URL}/brands`),
       getJson<({ id: string; sku: string; name: string } & PartCosts)[]>(`${API_URL}/inventory`).catch(
         () => [],
@@ -277,7 +286,7 @@ export function RateEditor({ id, onSaved, onCancel }: { id: string; onSaved: () 
       <fieldset className={styles.qualities}>
         <legend className={styles.fieldLabel}>Calidad de la pieza</legend>
         <div className={styles.chips}>
-          {QUALITY_CHOICES.map(([q, label]) => (
+          {qualityChoices(form.category, form.quality, models.find((m) => m.id === form.modelId)?.screenType).map(([q, label]) => (
             <label key={label} className={styles.chip}>
               <input type="radio" name={`quality-${id}`} checked={form.quality === q} onChange={() => set({ quality: q })} />
               {label}

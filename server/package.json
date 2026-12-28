@@ -28,6 +28,7 @@
     "user:create-super-admin:prod": "node dist/scripts/create-super-admin.js",
     "supplier:catalog": "ts-node -r tsconfig-paths/register src/scripts/supplier-catalog.ts",
     "supplier:catalog:prod": "node dist/scripts/supplier-catalog.js",
+    "screens:consolidate": "node dist/scripts/screens-consolidate.js",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {

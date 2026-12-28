@@ -89,7 +89,7 @@ describe('Costs and margins are owner-only', () => {
         price: 99,
         available: true,
         modelId: model,
-        quality: 'compatible',
+        quality: 'oled',
         inventoryId: part,
         labourMinutes: SECRET_MINUTES,
       })

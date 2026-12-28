@@ -16,7 +16,11 @@ import {
   MergeModelsDto,
   UpdateCatalogModelDto,
 } from './dto/catalog.dto';
-import { Model, type ModelDeviceType } from './entities/model.entity';
+import {
+  Model,
+  type ModelDeviceType,
+  type ModelScreenType,
+} from './entities/model.entity';
 
 /** GET /api/catalog/models: one row of «Marcas y modelos». */
 export interface CatalogModel {
@@ -24,6 +28,7 @@ export interface CatalogModel {
   name: string;
   brand: { id: string; name: string } | null;
   deviceType: ModelDeviceType | null;
+  screenType: ModelScreenType;
   active: boolean;
   /** Devices whose brand and model read exactly like this one. */
   devices: number;
@@ -95,6 +100,7 @@ export class CatalogService {
         name: m.name,
         brand: m.brand ? { id: m.brand.id, name: m.brand.name } : null,
         deviceType: m.deviceType,
+        screenType: m.screenType,
         active: m.active,
         devices: m.brand
           ? (deviceCount.get(`${m.brand.name}\u0000${m.name}`) ?? 0)
@@ -138,6 +144,8 @@ export class CatalogService {
           name,
           brandId: brand.id,
           deviceType: dto.deviceType ?? null,
+          // Tablets are LCD from the factory (the owner can change it).
+          screenType: dto.deviceType === 'tablet' ? 'lcd' : 'oled',
         }),
       );
       await this.audit.record(
@@ -165,6 +173,7 @@ export class CatalogService {
       const before = {
         name: model.name,
         deviceType: model.deviceType,
+        screenType: model.screenType,
         active: model.active,
       };
       if (dto.name !== undefined) {
@@ -185,6 +194,7 @@ export class CatalogService {
         }
       }
       if (dto.deviceType !== undefined) model.deviceType = dto.deviceType;
+      if (dto.screenType !== undefined) model.screenType = dto.screenType;
       if (dto.active !== undefined) model.active = dto.active;
       await m.getRepository(Model).save(model);
       await this.audit.record(
@@ -198,6 +208,7 @@ export class CatalogService {
             after: {
               name: model.name,
               deviceType: model.deviceType,
+              screenType: model.screenType,
               active: model.active,
             },
           },

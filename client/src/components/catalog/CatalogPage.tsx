@@ -19,6 +19,10 @@ import {
 import styles from "./Catalog.module.css";
 
 const TYPE_OPTIONS = DEVICE_TYPES.map(([value, label]) => ({ value, label }));
+const SCREEN_OPTIONS = [
+  { value: "oled" as const, label: "Pantalla Oled" },
+  { value: "lcd" as const, label: "Pantalla LCD" },
+];
 const TYPE_TILES = DEVICE_TYPES.map(([value, label]) => ({ value, label, icon: typeIcon(value, 24) }));
 
 /** Design R2 3.8: partners only, like the menu entry. */
@@ -278,6 +282,16 @@ function Catalog() {
                       value={row.deviceType ?? null}
                       onChange={(deviceType) =>
                         void patch(row, { deviceType }, "No se ha podido cambiar el tipo.")
+                      }
+                    />
+                    <Select
+                      label={`Pantalla de ${row.name}`}
+                      hideLabel
+                      className={styles.typePick}
+                      options={SCREEN_OPTIONS}
+                      value={row.screenType}
+                      onChange={(screenType) =>
+                        void patch(row, { screenType }, "No se ha podido cambiar el tipo de pantalla.")
                       }
                     />
                   </td>

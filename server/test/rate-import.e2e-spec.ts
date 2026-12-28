@@ -62,10 +62,10 @@ describe('Rate import and export («Importar tarifas»)', () => {
 
   const FILE = [
     HEADER,
-    'Apple;iPhone 13;movil;Pantalla;Compatible;89;45;1 h;Incell PT2024',
-    'Apple;iPhone 13;movil;Pantalla;OLED flexible;139;45;1 h;PT3108',
+    'Apple;iPhone 13;movil;Pantalla;Oled;89;45;1 h;Incell PT2024',
+    'Apple;iPhone 13;movil;Pantalla;Original;139;45;1 h;PT3108',
     'Apple;iPhone 13;movil;Batería;Compatible;59;30;;',
-    'Apple;iPhone 17e;movil;Pantalla;Compatible;149;;;',
+    'Apple;iPhone 17e;movil;Pantalla;Oled;149;;;',
     'Nothing;Phone (2a);movil;Pantalla;;119;;;',
   ].join('\n');
 
@@ -90,7 +90,7 @@ describe('Rate import and export («Importar tarifas»)', () => {
     const screen = (await ratesOf('iPhone 13')).find(
       (r) => r.category === 'Pantalla',
     );
-    expect(screen).toMatchObject({ estimated: true, quality: 'compatible' });
+    expect(screen).toMatchObject({ estimated: true, quality: 'oled' });
   });
 
   it('refuses a file with problems, saying which lines', async () => {
@@ -114,8 +114,8 @@ describe('Rate import and export («Importar tarifas»)', () => {
       .map((r) => [r.quality, r.price, r.estimated, r.available]);
     expect(screens).toEqual(
       expect.arrayContaining([
-        ['compatible', '89.00', false, true],
-        ['oled_flexible', '139.00', false, true],
+        ['oled', '89.00', false, true],
+        ['original', '139.00', false, true],
       ]),
     );
     // The estimated battery without quality became the compatible one.
@@ -152,7 +152,7 @@ describe('Rate import and export («Importar tarifas»)', () => {
       `\uFEFF${HEADER};orientativo;ref_pieza;coste_pieza;disponible`,
     );
     expect(csv).toContain(
-      'Apple;iPhone 13;movil;Pantalla;oled_flexible;139,00;45;1 h;PT3108;;;;sí\n',
+      'Apple;iPhone 13;movil;Pantalla;original;139,00;45;1 h;PT3108;;;;sí\n',
     );
     const again = (await upload(sa, csv)).body as Result;
     expect(again.problems).toEqual([]);
@@ -166,7 +166,7 @@ describe('Rate import and export («Importar tarifas»)', () => {
 
   it('keeps a rate turned off by hand off when the file is loaded again', async () => {
     const [oled] = (await ratesOf('iPhone 13')).filter(
-      (r) => r.quality === 'oled_flexible',
+      (r) => r.quality === 'original',
     );
     const off = await t
       .http()
@@ -177,7 +177,7 @@ describe('Rate import and export («Importar tarifas»)', () => {
     expect(off.status).toBe(200);
 
     const csv = (await get(sa, '/api/services/export')).text;
-    expect(csv).toContain(';oled_flexible;139,00;45;1 h;PT3108;;;;no\n');
+    expect(csv).toContain(';original;139,00;45;1 h;PT3108;;;;no\n');
     // The export loads back unchanged, and without the column nothing turns on.
     const again = (await upload(sa, csv, true)).body as Result;
     expect(again).toMatchObject({ updated: 0, unchanged: again.rows });
@@ -186,7 +186,7 @@ describe('Rate import and export («Importar tarifas»)', () => {
         sa,
         [
           HEADER,
-          'Apple;iPhone 13;movil;Pantalla;OLED flexible;139;45;1 h;PT3108',
+          'Apple;iPhone 13;movil;Pantalla;Original;139;45;1 h;PT3108',
         ].join('\n'),
         true,
       )
@@ -201,7 +201,7 @@ describe('Rate import and export («Importar tarifas»)', () => {
         sa,
         [
           `${HEADER};orientativo;ref_pieza;coste_pieza;disponible`,
-          'Apple;iPhone 13;movil;Pantalla;OLED flexible;139;45;1 h;PT3108;;;;sí',
+          'Apple;iPhone 13;movil;Pantalla;Original;139;45;1 h;PT3108;;;;sí',
         ].join('\n'),
         true,
       )

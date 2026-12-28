@@ -1,5 +1,5 @@
 import { formatEur } from "@/lib/format";
-import { qualityLabel, qualityRank, type PartQuality } from "@/lib/qualities";
+import { qualityLabel, qualityRank, type PartQuality, type ScreenType } from "@/lib/qualities";
 
 /** GET /api/services/rates: one price list entry. */
 export interface RateRow {
@@ -11,7 +11,7 @@ export interface RateRow {
   estimated?: boolean;
   estimatedTime: string | null;
   quality: PartQuality | null;
-  model: { id: string; name: string; brand: string | null } | null;
+  model: { id: string; name: string; brand: string | null; screenType?: ScreenType } | null;
   /** Only for partners; null when hidden or no part is linked. */
   stock: { units: number; low: boolean } | null;
   /** Only for the owner: what is left after VAT and the part; null without a cost. */
@@ -134,7 +134,7 @@ export function whatsappText(g: RateGroup, choice: Choice, validDays = 30): stri
   const intro = g.model ? `Hola, te paso el precio para tu ${g.model.name}` : "Hola, te paso el precio";
   let price: string;
   let quoted: (RateRow | null)[];
-  const withPart = (r: RateRow) => `${money(r)}${r.quality ? ` con pieza ${qualityLabel(r.quality).toLowerCase()}` : ""}`;
+  const withPart = (r: RateRow) => `${money(r)}${r.quality ? ` con pieza ${qualityLabel(r.quality, r.model?.screenType).toLowerCase()}` : ""}`;
   if (choice === "all" && g.options.length > 1) {
     price = orList(g.options.map(withPart));
     quoted = g.options;

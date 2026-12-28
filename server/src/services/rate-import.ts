@@ -3,6 +3,7 @@ import {
   type ServiceQuality,
 } from './entities/service.entity';
 import { DEFAULT_SERVICES } from './default-services';
+import { qualityAllowed, SCREEN_QUALITIES_MESSAGE } from './screen-qualities';
 import type { ModelDeviceType } from '../models/entities/model.entity';
 
 /**
@@ -67,6 +68,8 @@ const QUALITY_WORDS: Record<string, ServiceQuality> = {
   compatible: 'compatible',
   compatiblepremium: 'compatible_premium',
   premium: 'compatible_premium',
+  oled: 'oled',
+  lcd: 'oled',
   oledflexible: 'oled_flexible',
   softoled: 'oled_flexible',
   remanufacturada: 'remanufacturada',
@@ -180,6 +183,15 @@ export function parseRates(text: string): {
     const quality = parseQuality(get('calidad'));
     if (quality === undefined) {
       bad(`Calidad desconocida: «${get('calidad')}»`);
+      continue;
+    }
+    // Screens come in Oled (LCD) and Original only; the old qualities may
+    // stay in a file only as a rate turned off («disponible» = no).
+    if (
+      !qualityAllowed(category, quality) &&
+      keyOf(get('disponible')) !== 'no'
+    ) {
+      bad(`${SCREEN_QUALITIES_MESSAGE} Calidad: «${get('calidad')}»`);
       continue;
     }
     const price = parseEuros(get('precio'));
