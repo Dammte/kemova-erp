@@ -15,7 +15,7 @@ export interface EstimatedRepair {
   labourMinutes: number;
   estimatedTime: string;
   /** The part quality, when the price depends on it. */
-  quality: 'compatible' | null;
+  quality: 'oled' | 'compatible' | null;
   price: Record<Tier, number>;
 }
 
@@ -24,10 +24,10 @@ export const PHONE_REPAIRS: readonly EstimatedRepair[] = [
   {
     category: 'Pantalla',
     name: 'Cambio de pantalla',
-    description: 'Pantalla y táctil compatibles',
+    description: 'Pantalla y táctil',
     labourMinutes: 45,
     estimatedTime: '1-2 h',
-    quality: 'compatible',
+    quality: 'oled',
     price: { budget: 69, mid: 99, high: 149, premium: 249 },
   },
   {
@@ -76,7 +76,7 @@ export const TABLET_REPAIRS: readonly EstimatedRepair[] = [
     description: 'Cristal táctil o pantalla completa, según el modelo',
     labourMinutes: 60,
     estimatedTime: '24-48 h',
-    quality: 'compatible',
+    quality: 'oled',
     price: { budget: 79, mid: 119, high: 179, premium: 299 },
   },
   {

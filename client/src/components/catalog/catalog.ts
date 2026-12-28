@@ -15,6 +15,8 @@ export interface CatalogModel {
   name: string;
   brand: { id: string; name: string } | null;
   deviceType: DeviceType | null;
+  /** Oled, or LCD when the model is LCD from the factory. */
+  screenType: "oled" | "lcd";
   active: boolean;
   devices: number;
   rates: number;

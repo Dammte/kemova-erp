@@ -1,0 +1,30 @@
+import { describe, expect, it } from "vitest";
+import { isScreenRepair, qualityLabel } from "./qualities";
+import { qualityChoices } from "@/components/rates/RateEditor";
+
+describe("screen qualities", () => {
+  it("names the first screen quality after the model's screen", () => {
+    expect(qualityLabel("oled", "oled")).toBe("Oled");
+    expect(qualityLabel("oled")).toBe("Oled");
+    expect(qualityLabel("oled", "lcd")).toBe("LCD");
+    expect(qualityLabel("original", "lcd")).toBe("Original");
+    expect(qualityLabel(null)).toBe("");
+  });
+
+  it("recognises the screen repair, not «pantalla + batería»", () => {
+    expect(isScreenRepair("Pantalla")).toBe(true);
+    expect(isScreenRepair(" pantalla ")).toBe(true);
+    expect(isScreenRepair("Pantalla + batería")).toBe(false);
+    expect(isScreenRepair(null)).toBe(false);
+  });
+
+  it("offers a screen only Oled (or LCD) and Original, and keeps an old one visible", () => {
+    expect(qualityChoices("Pantalla", null).map(([, l]) => l)).toEqual(["Sin calidad", "Oled", "Original"]);
+    expect(qualityChoices("Pantalla", null, "lcd").map(([, l]) => l)).toEqual(["Sin calidad", "LCD", "Original"]);
+    expect(qualityChoices("Pantalla", "compatible").map(([, l]) => l)).toEqual(["Sin calidad", "Oled", "Original", "Compatible (antigua)"]);
+    const battery = qualityChoices("Batería", null).map(([q]) => q);
+    expect(battery).toContain("compatible");
+    expect(battery).toContain("service_pack");
+    expect(battery).not.toContain("oled");
+  });
+});

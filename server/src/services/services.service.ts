@@ -12,6 +12,12 @@ import {
   SERVICE_PRIVATE_COLUMNS,
   type MarketEvidence,
 } from './entities/service.entity';
+import type { ModelScreenType } from '../models/entities/model.entity';
+import {
+  LEGACY_SCREEN_QUALITIES,
+  qualityAllowed,
+  SCREEN_QUALITIES_MESSAGE,
+} from './screen-qualities';
 import { CreateServiceDto } from './dto/create-service.dto';
 import { UpdateServiceDto } from './dto/update-service.dto';
 import { foldSql, likeTerms } from '../common/text-search';
@@ -72,7 +78,12 @@ export interface RateRow {
   estimated: boolean;
   estimatedTime: string | null;
   quality: Service['quality'];
-  model: { id: string; name: string; brand: string | null } | null;
+  model: {
+    id: string;
+    name: string;
+    brand: string | null;
+    screenType: ModelScreenType;
+  } | null;
   /** Only for SUPER_ADMIN; null when hidden or when no part is linked. */
   stock: { units: number; low: boolean } | null;
   /**
@@ -98,7 +109,12 @@ export interface CatalogRow {
   quality: Service['quality'];
   /** Bench minutes behind the suggested price. */
   labourMinutes: number | null;
-  model: { id: string; name: string; brand: string | null } | null;
+  model: {
+    id: string;
+    name: string;
+    brand: string | null;
+    screenType: ModelScreenType;
+  } | null;
   /** Only for SUPER_ADMIN, like the inventory (decision 5). */
   part: { id: string; sku: string; name: string } | null;
 }
@@ -166,6 +182,15 @@ export class ServicesService implements OnApplicationBootstrap {
   }
 
   async create(createServiceDto: CreateServiceDto): Promise<Service> {
+    if (
+      createServiceDto.available !== false &&
+      !qualityAllowed(
+        createServiceDto.category ?? createServiceDto.name,
+        createServiceDto.quality ?? null,
+      )
+    ) {
+      throw new BadRequestException(SCREEN_QUALITIES_MESSAGE);
+    }
     try {
       const { partCost, ...rest } = withMarket(createServiceDto);
       const newService = this.servicesRepository.create({
@@ -612,6 +637,7 @@ export class ServicesService implements OnApplicationBootstrap {
               id: s.model.id,
               name: s.model.name,
               brand: s.model.brand?.name ?? null,
+              screenType: s.model.screenType,
             }
           : null,
         stock: part
@@ -665,6 +691,7 @@ export class ServicesService implements OnApplicationBootstrap {
             id: s.model.id,
             name: s.model.name,
             brand: s.model.brand?.name ?? null,
+            screenType: s.model.screenType,
           }
         : null,
       part:
@@ -686,6 +713,27 @@ export class ServicesService implements OnApplicationBootstrap {
     updateServiceDto: UpdateServiceDto,
   ): Promise<Service> {
     const service = await this.findOne(id, true);
+
+    // A screen may not be given an old quality, nor an old one be offered again.
+    const quality =
+      updateServiceDto.quality !== undefined
+        ? updateServiceDto.quality
+        : service.quality;
+    const available = updateServiceDto.available ?? service.available;
+    const changes =
+      quality !== service.quality ||
+      (available && !service.available) ||
+      updateServiceDto.category !== undefined;
+    if (
+      available &&
+      changes &&
+      !qualityAllowed(
+        updateServiceDto.category ?? service.category ?? service.name,
+        quality,
+      )
+    ) {
+      throw new BadRequestException(SCREEN_QUALITIES_MESSAGE);
+    }
 
     try {
       // Setting the price of an estimated rate makes it a real one.
@@ -745,6 +793,13 @@ export class ServicesService implements OnApplicationBootstrap {
       .set({ available })
       .whereInIds([...new Set(ids)])
       .andWhere('available <> :available', { available })
+      // An old screen quality is not offered again (screen-qualities.ts).
+      .andWhere(
+        available
+          ? `NOT (lower(coalesce(category, name)) = 'pantalla' AND quality IN (:...legacy))`
+          : '1 = 1',
+        { legacy: LEGACY_SCREEN_QUALITIES },
+      )
       .execute();
     return { updated: res.affected ?? 0 };
   }

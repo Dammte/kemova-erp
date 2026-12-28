@@ -40,6 +40,7 @@ const model = (
   name,
   brand: APPLE,
   deviceType: "movil",
+  screenType: "oled",
   active: true,
   devices: 0,
   rates: 0,

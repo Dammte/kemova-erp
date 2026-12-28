@@ -30,11 +30,13 @@ import { Inventory } from '../../inventory/entities/inventory.entity';
  * OLED phones); «compatible_premium» a better aftermarket one (hard OLED, a
  * premium battery); «oled_flexible» a soft OLED; «remanufacturada» an original
  * panel with new glass; «original» a genuine part (often pulled); and
- * «service_pack» a new genuine part from the maker's channel.
+ * «service_pack» a new genuine part from the maker's channel. Screens only
+ * use «oled» and «original» (Daniel, 2026-12-28; see screen-qualities.ts).
  */
 export const SERVICE_QUALITIES = [
   'compatible',
   'compatible_premium',
+  'oled',
   'oled_flexible',
   'remanufacturada',
   'original',

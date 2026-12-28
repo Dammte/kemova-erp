@@ -255,6 +255,64 @@ describe('Price list (tarifas)', () => {
     });
   });
 
+  it('offers screens in two qualities only: Oled and Original', async () => {
+    const screen = (quality: string | null, extra: object = {}) =>
+      send('post', sa, '/api/services', {
+        name: 'Cambio de pantalla',
+        category: 'Pantalla',
+        description: '',
+        price: 99,
+        quality,
+        ...extra,
+      });
+    const refused = await screen('compatible');
+    expect(refused.status).toBe(400);
+    expect(JSON.stringify(refused.body.message)).toContain(
+      'solo hay dos calidades',
+    );
+    expect((await screen('service_pack')).status).toBe(400);
+    expect((await screen('oled')).status).toBe(201);
+    expect((await screen('original')).status).toBe(201);
+    // Another repair keeps every quality, and an old screen may exist turned off.
+    expect(
+      (
+        await send('post', sa, '/api/services', {
+          name: 'Batería X',
+          category: 'Batería',
+          description: '',
+          price: 59,
+          quality: 'compatible_premium',
+        })
+      ).status,
+    ).toBe(201);
+    const hidden = await screen('compatible', { available: false });
+    expect(hidden.status).toBe(201);
+    // It cannot be offered again, neither by editing nor in bulk.
+    expect(
+      (
+        await send('patch', sa, `/api/services/${hidden.body.id}`, {
+          available: true,
+        })
+      ).status,
+    ).toBe(400);
+    await send('patch', sa, '/api/services/availability', {
+      ids: [hidden.body.id],
+      available: true,
+    });
+    expect(
+      (await t.http().get(`/api/services/${hidden.body.id}`).set('Cookie', sa))
+        .body.available,
+    ).toBe(false);
+    // Its price can still be corrected while it stays off.
+    expect(
+      (
+        await send('patch', sa, `/api/services/${hidden.body.id}`, {
+          price: 105,
+        })
+      ).status,
+    ).toBe(200);
+  });
+
   it('keeps the public market prices of a rate for the owner only', async () => {
     const list = (await t.http().get('/api/services').set('Cookie', sa))
       .body as { id: string; name: string; quality: string | null }[];

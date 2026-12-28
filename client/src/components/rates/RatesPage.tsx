@@ -8,7 +8,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { API_URL, apiFetch } from "@/lib/api";
 import { formatEur } from "@/lib/format";
 import { formatMoneyInput, parseMoney } from "@/lib/money";
-import { QUALITY_LABEL } from "@/lib/qualities";
+import { QUALITY_LABEL, qualityLabel } from "@/lib/qualities";
 import {
   breakdownLines,
   buildMatrix,
@@ -184,7 +184,7 @@ function Breakdown({ rows }: { rows: RateRow[] }) {
   const [chosen, setChosen] = useState(priced[0]?.id ?? "");
   const row = priced.find((r) => r.id === chosen) ?? priced[0];
   if (!row?.breakdown) return null;
-  const quality = row.quality ? ` · ${QUALITY_LABEL[row.quality]}` : "";
+  const quality = row.quality ? ` · ${qualityLabel(row.quality, row.model?.screenType)}` : "";
   return (
     <section className={styles.breakdown} aria-labelledby={`desglose-${row.id}`}>
       <h3 id={`desglose-${row.id}`} className={styles.breakdownTitle}>
@@ -194,7 +194,7 @@ function Breakdown({ rows }: { rows: RateRow[] }) {
       {priced.length > 1 && (
         <SegmentedControl
           label="Calidad del desglose"
-          options={priced.map((r) => ({ value: r.id, label: r.quality ? QUALITY_LABEL[r.quality] : "Precio" }))}
+          options={priced.map((r) => ({ value: r.id, label: r.quality ? qualityLabel(r.quality, r.model?.screenType) : "Precio" }))}
           value={row.id}
           onChange={setChosen}
         />
@@ -246,7 +246,7 @@ function RateCard({
         ) : (
           g.options.map((r) => (
             <div key={r.id}>
-              <dt>{r.quality ? QUALITY_LABEL[r.quality] : "Precio"}</dt>
+              <dt>{r.quality ? qualityLabel(r.quality, r.model?.screenType) : "Precio"}</dt>
               <dd>
                 <Price row={r} onEdit={onEdit} />
               </dd>
@@ -474,7 +474,7 @@ export function RatesPage() {
                                 {stock.units > 0 ? `stock ${stock.units}` : "sin stock"}
                               </span>
                             ) : fallback && rate?.quality ? (
-                              <span className={styles.muted}>solo {QUALITY_LABEL[rate.quality].toLowerCase()}</span>
+                              <span className={styles.muted}>solo {qualityLabel(rate.quality, rate.model?.screenType).toLowerCase()}</span>
                             ) : quality === "desde" && g.options.length > 1 ? (
                               <span className={styles.muted}>{g.options.length} calidades</span>
                             ) : null}

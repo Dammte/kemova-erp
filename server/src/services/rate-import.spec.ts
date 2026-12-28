@@ -30,18 +30,18 @@ describe('rate import', () => {
     const { lines, problems } = parseRates(
       [
         `\uFEFF${HEADER}`,
-        'Apple;iPhone 13;movil;Pantalla;Compatible;89;45;1 h;Incell PT2024',
-        'Apple;iPhone 13;movil;Pantalla;china;89;;;',
+        'Apple;iPhone 13;movil;Cámara;Compatible;89;45;1 h;Incell PT2024',
+        'Apple;iPhone 13;movil;Cámara;china;89;;;',
         'Apple;;movil;Batería;;59;;;',
         'Apple;iPhone 13;movil;Batería;;0;;;',
-        'Apple;iPad 9;reloj;Pantalla;;99;;;',
+        'Apple;iPad 9;reloj;Cámara;;99;;;',
         '',
       ].join('\r\n'),
     );
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatchObject({
       line: 2,
-      category: 'Pantalla',
+      category: 'Cámara',
       quality: 'compatible',
       price: 89,
       labourMinutes: 45,
@@ -56,7 +56,7 @@ describe('rate import', () => {
   const rate = (over: Partial<ExistingRate>): ExistingRate => ({
     id: 'r',
     modelId: 'm13',
-    category: 'Pantalla',
+    category: 'Cámara',
     quality: 'compatible',
     price: 99,
     labourMinutes: 45,
@@ -71,13 +71,13 @@ describe('rate import', () => {
     const { lines } = parseRates(
       [
         HEADER,
-        'Apple;iPhone 13;movil;Pantalla;Compatible;89;;;',
-        'Apple;iPhone 13;movil;Pantalla;OLED flexible;139;;;',
+        'Apple;iPhone 13;movil;Cámara;Compatible;89;;;',
+        'Apple;iPhone 13;movil;Cámara;OLED flexible;139;;;',
         'Apple;iPhone 13;movil;Batería;Compatible;59;;;',
         'Apple;iPhone 13;movil;Batería;Original;99;;;',
-        'Apple;iPhone 17e;movil;Pantalla;Compatible;149;;;',
-        'Nothing;Phone (2a);movil;Pantalla;;119;;;',
-        'Apple;iPhone 13;movil;Pantalla;compatible;90;;;',
+        'Apple;iPhone 17e;movil;Cámara;Compatible;149;;;',
+        'Nothing;Phone (2a);movil;Cámara;;119;;;',
+        'Apple;iPhone 13;movil;Cámara;compatible;90;;;',
       ].join('\n'),
     );
     const plan = planImport(
@@ -118,9 +118,7 @@ describe('rate import', () => {
 
   it('hides the estimated rates of a repair the file prices with other qualities', () => {
     const { lines } = parseRates(
-      [HEADER, 'Apple;iPhone 13;movil;Pantalla;OLED flexible;139;;;'].join(
-        '\n',
-      ),
+      [HEADER, 'Apple;iPhone 13;movil;Cámara;OLED flexible;139;;;'].join('\n'),
     );
     const plan = planImport(
       lines,
@@ -130,6 +128,29 @@ describe('rate import', () => {
     );
     expect(plan.create).toHaveLength(1);
     expect(plan.hide).toEqual(['screen']);
+  });
+
+  it('accepts only Oled (or LCD) and Original for screens, and old ones only when turned off', () => {
+    const head = `${HEADER};orientativo;ref_pieza;coste_pieza;disponible`;
+    const { lines, problems } = parseRates(
+      [
+        head,
+        'Apple;iPhone 11;movil;Pantalla;LCD;89;;;;;;;',
+        'Apple;iPhone 11;movil;Pantalla;Original;139;;;;;;;',
+        'Apple;iPhone 11;movil;Pantalla;Compatible;79;;;;;;;',
+        'Apple;iPhone 11;movil;Pantalla;Service Pack;149;;;;;;;sí',
+        'Apple;iPhone 11;movil;Pantalla;Compatible;79;;;;;;;no',
+        'Apple;iPhone 11;movil;Batería;Compatible;59;;;;;;;',
+      ].join('\n'),
+    );
+    expect(lines.map((l) => [l.line, l.quality])).toEqual([
+      [2, 'oled'],
+      [3, 'original'],
+      [6, 'compatible'],
+      [7, 'compatible'],
+    ]);
+    expect(problems.map((p) => p.line)).toEqual([4, 5]);
+    expect(problems[0].message).toMatch(/solo hay dos calidades/);
   });
 
   it('reads the public market prices of a rate, and says what is wrong in them', () => {
@@ -167,10 +188,9 @@ describe('rate import', () => {
     const plan = (manual: boolean) =>
       planImport(
         parseRates(
-          [
-            head,
-            'Apple;iPhone 13;movil;Pantalla;Compatible;89;;;;;PT9;40',
-          ].join('\n'),
+          [head, 'Apple;iPhone 13;movil;Cámara;Compatible;89;;;;;PT9;40'].join(
+            '\n',
+          ),
         ).lines,
         [{ id: 'b1', name: 'Apple' }],
         [{ id: 'm13', brandId: 'b1', name: 'iPhone 13' }],
@@ -197,7 +217,7 @@ describe('rate import', () => {
         brand: 'Apple',
         model: 'iPhone 13',
         deviceType: 'movil',
-        category: 'Pantalla',
+        category: 'Cámara',
         quality: 'oled_flexible',
         price: 139,
         labourMinutes: 45,
@@ -214,7 +234,7 @@ describe('rate import', () => {
       ),
     ).toBe(true);
     expect(csv).toContain(
-      'Apple;iPhone 13;movil;Pantalla;oled_flexible;139,00;45;1 h;"PT3108; coste 37,15";sí;PT3108;37,15;sí;;;;;',
+      'Apple;iPhone 13;movil;Cámara;oled_flexible;139,00;45;1 h;"PT3108; coste 37,15";sí;PT3108;37,15;sí;;;;;',
     );
     expect(parseRates(csv).lines[0]).toMatchObject({
       price: 139,
@@ -229,7 +249,7 @@ describe('rate import', () => {
     const { lines, problems } = parseRates(
       [
         head,
-        'Apple;iPhone 13;movil;Pantalla;OLED flexible;139;45;;;;PT3108;37,15',
+        'Apple;iPhone 13;movil;Cámara;OLED flexible;139;45;;;;PT3108;37,15',
         'Apple;iPhone 13;movil;Batería;;59;;;;;;',
         'Apple;iPhone 13;movil;Conector de carga;;59;;;;;BT1;mucho',
       ].join('\n'),
@@ -277,29 +297,28 @@ describe('rate import', () => {
       );
     // Without the column, or empty: the same price leaves it as it is.
     expect(
-      plan('Apple;iPhone 13;movil;Pantalla;Compatible;89;;;').unchanged,
+      plan('Apple;iPhone 13;movil;Cámara;Compatible;89;;;').unchanged,
     ).toBe(1);
     const head = `${HEADER};orientativo;ref_pieza;coste_pieza;disponible`;
     expect(
-      plan('Apple;iPhone 13;movil;Pantalla;Compatible;89;;;;;;;', head)
-        .unchanged,
+      plan('Apple;iPhone 13;movil;Cámara;Compatible;89;;;;;;;', head).unchanged,
     ).toBe(1);
     // A new price changes it, still turned off.
     const priced = plan(
-      'Apple;iPhone 13;movil;Pantalla;Compatible;95;;;;;;;',
+      'Apple;iPhone 13;movil;Cámara;Compatible;95;;;;;;;',
       head,
     );
     expect(priced.update[0].line.available).toBeNull();
     // «sí» turns it on, «no» turns an offered one off.
     expect(
-      plan('Apple;iPhone 13;movil;Pantalla;Compatible;89;;;;;;;sí', head)
+      plan('Apple;iPhone 13;movil;Cámara;Compatible;89;;;;;;;sí', head)
         .update[0].line.available,
     ).toBe(true);
     const { lines, problems } = parseRates(
       [
         head,
         'Apple;iPhone 13;movil;Batería;;59;;;;;;;no',
-        'Apple;iPhone 13;movil;Pantalla;;59;;;;;;;quizá',
+        'Apple;iPhone 13;movil;Cámara;;59;;;;;;;quizá',
       ].join('\n'),
     );
     expect(lines.map((l) => l.available)).toEqual([false]);
@@ -312,7 +331,7 @@ describe('rate import', () => {
         brand: 'Apple',
         model: 'iPhone 13',
         deviceType: 'movil',
-        category: 'Pantalla',
+        category: 'Cámara',
         quality: null,
         price: 89,
         labourMinutes: null,
