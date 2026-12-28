@@ -23,6 +23,7 @@ import type { SupplierData } from "./suppliers";
 import stores from "../stores/Stores.module.css";
 import own from "./Suppliers.module.css";
 import { SuppliersTabs } from "./SuppliersTabs";
+import { ManualOrderForm } from "./ManualOrderForm";
 
 const styles = { ...stores, ...own };
 
@@ -53,6 +54,7 @@ function Orders() {
   const supplierId = params.get("proveedor") ?? "";
   const state = (params.get("estado") ?? "") as OrderState | "";
   const open = params.get("pedido");
+  const creating = params.get("nuevo") === "1";
   const [q, setQ] = useState(params.get("q") ?? "");
 
   const [suppliers, setSuppliers] = useState<SupplierData[] | null>(null);
@@ -135,6 +137,17 @@ function Orders() {
         </div>
         <SuppliersTabs current="pedidos" pending={data?.counts.PENDIENTE} suppliers={suppliers?.length} />
 
+        <div className={styles.syncRow}>
+          <Button
+            size="sm"
+            variant="secondary"
+            disabledReason={suppliers && !suppliers.some((s) => s.active) ? "Crea antes un proveedor" : undefined}
+            onClick={() => go({ nuevo: "1", pedido: null })}
+          >
+            Nuevo pedido
+          </Button>
+        </div>
+
         <Sync
           supplier={syncing}
           many={withWeb.length > 1 && !supplierId}
@@ -188,7 +201,7 @@ function Orders() {
         ) : data.items.length === 0 ? (
           <p className={styles.muted}>
             {all === 0 && !search
-              ? "Todavía no hay pedidos. Pulsa «Sincronizar ahora» para leer el historial de su web."
+              ? "Todavía no hay pedidos. Pulsa «Nuevo pedido» para escribir uno, o «Sincronizar ahora» para leer el historial de su web."
               : "Ningún pedido coincide con la búsqueda."}
           </p>
         ) : (
@@ -240,7 +253,18 @@ function Orders() {
         )}
       </section>
 
-      {open && <OrderCard key={open} id={open} onClose={() => go({ pedido: null })} onChanged={() => setReload((r) => r + 1)} />}
+      {creating && suppliers && (
+        <ManualOrderForm
+          suppliers={suppliers.filter((s) => s.active)}
+          defaultSupplierId={supplierId}
+          onClose={() => go({ nuevo: null })}
+          onCreated={(o) => {
+            setReload((r) => r + 1);
+            go({ nuevo: null, pedido: o.id });
+          }}
+        />
+      )}
+      {open && !creating && <OrderCard key={open} id={open} onClose={() => go({ pedido: null })} onChanged={() => setReload((r) => r + 1)} />}
     </div>
   );
 }
@@ -358,6 +382,21 @@ function OrderCard({ id, onClose, onChanged }: CardProps) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ state }),
     });
+  const account = () => act("account", { method: "POST" }, `${API_URL}/supplier-orders/${id}/account`);
+  const remove = async () => {
+    setBusy("delete");
+    setProblem(null);
+    try {
+      const res = await apiFetch(`${API_URL}/supplier-orders/${id}`, { method: "DELETE" });
+      if (!res.ok) return setProblem(await errorMessage(res, "No se ha podido borrar el pedido."));
+      onChanged();
+      onClose();
+    } catch {
+      setProblem("No se ha podido borrar el pedido. Comprueba la conexión a internet.");
+    } finally {
+      setBusy(null);
+    }
+  };
   const readLines = () => act("lines", { method: "POST" }, `${API_URL}/supplier-orders/${id}/lines`);
 
   if (!order) {
@@ -395,17 +434,33 @@ function OrderCard({ id, onClose, onChanged }: CardProps) {
           <dd>{shortDate(order.orderDate)}</dd>
           <dt>Total con IVA</dt>
           <dd>{money(order.total)}</dd>
+          {order.source === "MANUAL" && (
+            <>
+              <dt>Envío sin IVA</dt>
+              <dd>{money(order.shipping)}</dd>
+              <dt>IVA</dt>
+              <dd>{Number(order.vatPct)} %</dd>
+            </>
+          )}
           <dt>Pago</dt>
           <dd>{order.payment ?? "—"}</dd>
-          <dt>Estado en su web</dt>
-          <dd>{order.supplierStatus ?? "—"}</dd>
+          {order.source === "WEB" && (
+            <>
+              <dt>Estado en su web</dt>
+              <dd>{order.supplierStatus ?? "—"}</dd>
+            </>
+          )}
+          <dt>Origen</dt>
+          <dd>{order.source === "MANUAL" ? "Escrito a mano" : "Leído de la web del proveedor"}</dd>
           <dt>Guardado en el ERP</dt>
           <dd>{formatDay(order.createdAt)}</dd>
         </dl>
         <div className={styles.syncRow}>
-          <a href={order.detailUrl} target="_blank" rel="noreferrer" className={styles.outLink}>
-            Ver el pedido en su web <ExternalLink size={14} aria-hidden />
-          </a>
+          {order.detailUrl && (
+            <a href={order.detailUrl} target="_blank" rel="noreferrer" className={styles.outLink}>
+              Ver el pedido en su web <ExternalLink size={14} aria-hidden />
+            </a>
+          )}
           {order.invoiceUrl && (
             <a href={order.invoiceUrl} target="_blank" rel="noreferrer" className={styles.outLink}>
               Factura <ExternalLink size={14} aria-hidden />
@@ -460,7 +515,7 @@ function OrderCard({ id, onClose, onChanged }: CardProps) {
             </table>
           </div>
         )}
-        {!received && (
+        {!received && order.source === "WEB" && (
           <div>
             <Button variant="ghost" size="sm" loading={busy === "lines"} loadingText="Leyendo su web…" onClick={() => void readLines()}>
               {lines.length ? "Volver a leer las líneas" : "Leer las líneas"}
@@ -471,10 +526,19 @@ function OrderCard({ id, onClose, onChanged }: CardProps) {
 
       {received && (
         <section className={styles.section} aria-label="Recepción">
-          <h3 className={styles.subTitle}>Recibido</h3>
+          <h3 className={styles.subTitle}>{order.inStock ? "Recibido" : "Contabilizado sin stock"}</h3>
           <p className={styles.muted}>
-            {order.receivedAt ? `Comprobado y dado de entrada el ${formatDay(order.receivedAt)}` : "Comprobado y dado de entrada"}
-            {order.receivedBy ? ` por ${order.receivedBy.fullName}` : ""}. Su stock ya está en el inventario.
+            {order.inStock
+              ? order.receivedAt
+                ? `Comprobado y dado de entrada el ${formatDay(order.receivedAt)}`
+                : "Comprobado y dado de entrada"
+              : order.receivedAt
+                ? `Contabilizado el ${formatDay(order.receivedAt)}`
+                : "Contabilizado"}
+            {order.receivedBy ? ` por ${order.receivedBy.fullName}` : ""}.{" "}
+            {order.inStock
+              ? "Su stock ya está en el inventario."
+              : "Cuenta en Finanzas (gasto e IVA) y no ha entrado en el stock."}
           </p>
         </section>
       )}
@@ -511,6 +575,24 @@ function OrderCard({ id, onClose, onChanged }: CardProps) {
               </>
             )}
           </div>
+          {order.state !== "DESCARTADO" && (
+            <>
+              <p className={styles.muted}>
+                «Solo contabilizar» cuenta el pedido en Finanzas (gasto e IVA soportado) sin darle entrada en el stock, para compras
+                que no son repuestos del inventario o que ya entraron. Después no se puede recibir.
+              </p>
+              <div className={styles.syncRow}>
+                <Button variant="secondary" size="sm" loading={busy === "account"} onClick={() => void account()}>
+                  Solo contabilizar
+                </Button>
+                {order.source === "MANUAL" && (
+                  <Button variant="ghost" size="sm" loading={busy === "delete"} onClick={() => void remove()}>
+                    Borrar pedido
+                  </Button>
+                )}
+              </div>
+            </>
+          )}
         </section>
       )}
 

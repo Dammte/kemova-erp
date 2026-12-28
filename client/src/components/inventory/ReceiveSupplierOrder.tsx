@@ -11,7 +11,13 @@ import styles from "./Inventory.module.css";
 export function receiptFrom(order: SupplierOrder): FromOrder {
   return {
     orderId: order.id,
-    head: { provider: order.supplier.name.slice(0, 50), number: order.reference, invoiceDate: order.orderDate },
+    head: {
+      provider: order.supplier.name.slice(0, 50),
+      number: order.reference,
+      invoiceDate: order.orderDate,
+      // The carriage typed with the order; its VAT % goes along on the server.
+      ...(Number(order.shipping) > 0 && { shipping: order.shipping.replace(".", ",") }),
+    },
     lines: (order.lines ?? []).map((l) => ({
       description: l.description,
       ref: l.ref,

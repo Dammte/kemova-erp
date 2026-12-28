@@ -212,3 +212,24 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.lineGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 1.2fr) 4.5rem 6rem auto;
+  gap: var(--space-2, 0.5rem);
+  align-items: end;
+}
+
+.lineGrid + .lineGrid {
+  margin-top: var(--space-2, 0.5rem);
+}
+
+@media (max-width: 720px) {
+  .lineGrid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.totals {
+  margin: var(--space-3, 0.75rem) 0 0;
+}

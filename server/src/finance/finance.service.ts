@@ -389,6 +389,19 @@ export class FinanceService {
               < $1::date + make_interval(months => $2::int)
         GROUP BY 1`,
     );
+    // VAT paid on those purchases, at each invoice's own % (0 for a supplier abroad).
+    const partsVat = await byMonth(
+      `SELECT to_char(coalesce(i."invoiceDate", (i."createdAt" AT TIME ZONE 'Europe/Madrid')::date), 'YYYY-MM') AS month,
+              sum((coalesce((SELECT sum(l.quantity * l."unitCost")
+                               FROM purchase_invoice_lines l WHERE l."invoiceId" = i.id), 0)
+                   + i.shipping) * i."vatPct" / 100)::text AS v
+         FROM purchase_invoices i
+        WHERE coalesce(i."invoiceDate", (i."createdAt" AT TIME ZONE 'Europe/Madrid')::date)
+              >= $1::date
+          AND coalesce(i."invoiceDate", (i."createdAt" AT TIME ZONE 'Europe/Madrid')::date)
+              < $1::date + make_interval(months => $2::int)
+        GROUP BY 1`,
+    );
     const marked = await byMonth(
       `SELECT ${madrid('m."createdAt"')} AS month,
               sum(CASE WHEN m.kind = 'out' THEN -m.amount ELSE m.amount END)::text AS v
@@ -418,7 +431,8 @@ export class FinanceService {
       );
       const cash = cents(marked.get(month)?.v);
       const profit = income - partsNet - net + cash;
-      const vat = gross - income - Math.round((partsNet * VAT) / 100) - costVat;
+      const vat =
+        gross - income - Math.round(cents(partsVat.get(month)?.v)) - costVat;
       return {
         month,
         directIncome: euros(d),

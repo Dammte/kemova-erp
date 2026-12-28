@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Param,
@@ -15,6 +16,7 @@ import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { Roles } from '../../auth/decorators/roles.decorator';
 import { UserRole } from '../../users/entities/user.entity';
 import {
+  CreateSupplierOrderDto,
   ListSupplierOrdersDto,
   SupplierOrderStateDto,
 } from '../dto/supplier-order.dto';
@@ -32,6 +34,31 @@ export class SupplierOrdersController {
   @Throttle({ default: { limit: 6, ttl: 60_000 } })
   sync(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser) {
     return this.orders.sync(id, user.id);
+  }
+
+  /** «Nuevo pedido»: typed by hand, from this supplier's website or any other. */
+  @Post('supplier-orders')
+  create(@Body() dto: CreateSupplierOrderDto, @CurrentUser() user: AuthUser) {
+    return this.orders.create(dto, user.id);
+  }
+
+  /** «Solo contabilizar»: counts in Finanzas, without entering stock. */
+  @Post('supplier-orders/:id/account')
+  @HttpCode(200)
+  account(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.orders.account(id, user.id);
+  }
+
+  @Delete('supplier-orders/:id')
+  @HttpCode(204)
+  async remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    await this.orders.remove(id, user.id);
   }
 
   @Get('supplier-orders')

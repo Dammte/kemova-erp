@@ -30,6 +30,10 @@ export const SUPPLIER_ORDER_STATES = [
 ] as const;
 export type SupplierOrderState = (typeof SUPPLIER_ORDER_STATES)[number];
 
+/** Where the order came from: read from the supplier's website, or typed by hand. */
+export const SUPPLIER_ORDER_SOURCES = ['WEB', 'MANUAL'] as const;
+export type SupplierOrderSource = (typeof SUPPLIER_ORDER_SOURCES)[number];
+
 /** Numeric money, read back as a plain decimal string ("12.5", not "12.5000"). */
 const money = {
   type: 'decimal' as const,
@@ -47,7 +51,16 @@ const money = {
 @Index('UQ_supplier_orders_external', ['supplierId', 'externalId'], {
   unique: true,
 })
+@Index('UQ_supplier_orders_manual_reference', ['supplierId', 'reference'], {
+  unique: true,
+  where: `"source" = 'MANUAL'`,
+})
 @Index('IDX_supplier_orders_state', ['state', 'orderDate'])
+@Check('CHK_supplier_orders_source', `"source" IN ('WEB', 'MANUAL')`)
+@Check(
+  'CHK_supplier_orders_web_id',
+  `"source" <> 'WEB' OR ("externalId" IS NOT NULL AND "detailUrl" IS NOT NULL)`,
+)
 @Check(
   'CHK_supplier_orders_state',
   `"state" IN ('PENDIENTE', 'RECIBIDO', 'DESCARTADO', 'ANTERIOR')`,
@@ -66,9 +79,12 @@ export class SupplierOrder {
   @Column('uuid')
   supplierId: string;
 
-  /** The supplier's id for the order (id_order in PrestaShop). */
-  @Column({ type: 'varchar', length: 40 })
-  externalId: string;
+  @Column({ type: 'varchar', length: 10, default: 'WEB' })
+  source: SupplierOrderSource;
+
+  /** The supplier's id for the order (id_order in PrestaShop); null if typed by hand. */
+  @Column({ type: 'varchar', length: 40, nullable: true })
+  externalId: string | null;
 
   /** The order's reference as the supplier shows it. */
   @Column({ type: 'varchar', length: 40 })
@@ -90,9 +106,21 @@ export class SupplierOrder {
   @Column({ type: 'varchar', length: 500, nullable: true })
   invoiceUrl: string | null;
 
-  /** The order's page on the supplier's website. */
-  @Column({ type: 'varchar', length: 500 })
-  detailUrl: string;
+  /** The order's page on the supplier's website; null if typed by hand. */
+  @Column({ type: 'varchar', length: 500, nullable: true })
+  detailUrl: string | null;
+
+  /** Carriage and other costs that are not a part, before tax (typed orders). */
+  @Column({ type: 'decimal', precision: 12, scale: 2, default: 0 })
+  shipping: string;
+
+  /** VAT % the order's invoice carries (typed orders; read ones are taken at 21). */
+  @Column({ type: 'decimal', precision: 5, scale: 2, default: 21 })
+  vatPct: string;
+
+  /** False when it was only counted in Finanzas and its parts did not enter stock. */
+  @Column({ type: 'boolean', default: true })
+  inStock: boolean;
 
   @Column({ type: 'varchar', length: 12 })
   state: SupplierOrderState;

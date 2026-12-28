@@ -146,7 +146,8 @@ export class PurchaseInvoicesService {
         providerKey,
         numberKey,
         invoiceDate: dto.invoiceDate ?? null,
-        shipping: dto.shipping ?? '0',
+        shipping: dto.shipping ?? supplierOrder?.shipping ?? '0',
+        vatPct: String(dto.vatPct ?? supplierOrder?.vatPct ?? 21),
         createdById: actor.id,
       });
       const note = `Factura ${dto.number ?? 'sin número'} · ${dto.provider}`;
@@ -164,7 +165,9 @@ export class PurchaseInvoicesService {
       }
       return {
         invoiceId: invoice.id,
-        shipping: Number(dto.shipping ?? 0).toFixed(2),
+        shipping: Number(dto.shipping ?? supplierOrder?.shipping ?? 0).toFixed(
+          2,
+        ),
         units: dto.lines.reduce((n, l) => n + l.quantity, 0),
         cost: dto.lines
           .reduce((n, l) => n + l.quantity * Number(l.unitCost), 0)
