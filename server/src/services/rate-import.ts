@@ -248,6 +248,8 @@ export interface ExistingRate {
   available: boolean;
   partRef?: string | null;
   partCost?: number | null;
+  /** The owner typed the cost by hand: an import never overwrites it. */
+  partCostManual?: boolean;
 }
 
 export interface PlannedChange {
@@ -375,8 +377,9 @@ export function planImport(
       (l.labourMinutes === null || found.labourMinutes === l.labourMinutes) &&
       (l.estimatedTime === null || found.estimatedTime === l.estimatedTime) &&
       (l.note === null || found.description === l.note) &&
-      (l.partRef === null || found.partRef === l.partRef) &&
-      (l.partCost === null || same(found.partCost ?? null, l.partCost));
+      (found.partCostManual ||
+        ((l.partRef === null || found.partRef === l.partRef) &&
+          (l.partCost === null || same(found.partCost ?? null, l.partCost))));
     if (unchanged) plan.unchanged++;
     else {
       plan.update.push({ id: found.id, line: l });

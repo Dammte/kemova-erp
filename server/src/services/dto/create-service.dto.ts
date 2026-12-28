@@ -122,4 +122,40 @@ export class CreateServiceDto {
     nullable: true,
   })
   labourMinutes?: number | null;
+
+  @ValidateIf((_, v) => v !== null && v !== undefined)
+  @IsString()
+  @MaxLength(40, {
+    message: 'La referencia de la pieza no puede pasar de 40 caracteres',
+  })
+  @ApiProperty({
+    description: 'Referencia del proveedor de la pieza (solo el propietario)',
+    required: false,
+    nullable: true,
+  })
+  partRef?: string | null;
+
+  @ValidateIf((_, v) => v !== null && v !== undefined)
+  @IsNumber(
+    { maxDecimalPlaces: 2 },
+    { message: 'El coste de la pieza debe tener como máximo 2 decimales' },
+  )
+  @Min(0, { message: 'El coste de la pieza no puede ser negativo' })
+  @Max(99999999, { message: 'El coste de la pieza es demasiado alto' })
+  @Type(() => Number)
+  @ApiProperty({
+    description: 'Coste de la pieza SIN IVA (solo el propietario)',
+    required: false,
+    nullable: true,
+  })
+  partCost?: number | null;
+
+  @IsOptional()
+  @IsBoolean()
+  @ApiProperty({
+    description:
+      'El coste lo ha escrito el propietario: manda sobre el de la pieza de inventario',
+    required: false,
+  })
+  partCostManual?: boolean;
 }

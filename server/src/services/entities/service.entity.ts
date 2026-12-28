@@ -54,6 +54,7 @@ export const SERVICE_PRIVATE_COLUMNS = [
   'labourMinutes',
   'partRef',
   'partCost',
+  'partCostManual',
 ] as const;
 
 /** The CHECK every table with a quality column uses. */
@@ -179,6 +180,14 @@ export class Service {
     select: false,
   })
   partCost: string | null;
+
+  /**
+   * The owner typed that cost by hand (Daniel, 2026-12-28): it then wins over
+   * the cost of the linked stock part, which may be out of date or be another
+   * variant. Turning it off gives the stock part's cost back.
+   */
+  @Column({ type: 'boolean', default: false, select: false })
+  partCostManual: boolean;
 
   @ManyToMany(() => ServiceOrder, (serviceOrder) => serviceOrder.services)
   serviceOrders: ServiceOrder[];
