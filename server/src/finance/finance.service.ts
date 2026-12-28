@@ -440,7 +440,7 @@ export class FinanceService {
         commissions: euros(cents(commission.get(month)?.v)),
         income: euros(income),
         incomeGross: euros(gross),
-        partsGross: euros(partsNet + Math.round((partsNet * VAT) / 100)),
+        partsGross: euros(partsNet + cents(partsVat.get(month)?.v)),
         expensesGross: euros(net + costVat),
         parts: euros(partsNet),
         expenses: euros(net),
