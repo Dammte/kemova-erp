@@ -23,6 +23,11 @@ export const OWNER_ONLY_KEYS: ReadonlySet<string> = new Set([
   // sends them as null to a store, and the screens read that null).
   'partCost',
   'partRef',
+  'marketMin',
+  'marketMax',
+  'marketMedian',
+  'marketEvidence',
+  'marketCheckedAt',
   'partCostManual',
   'labourMinutes',
   // Pricing rule («Coste y margen»)

@@ -1,4 +1,6 @@
 import {
+  MARKET_EVIDENCE,
+  type MarketEvidence,
   SERVICE_QUALITIES,
   type ServiceQuality,
 } from './entities/service.entity';
@@ -24,9 +26,24 @@ export const RATE_COLUMNS = [
   'ref_pieza',
   'coste_pieza',
   'disponible',
+  'mercado_min',
+  'mercado_max',
+  'mercado_mediana',
+  'mercado_fiabilidad',
+  'mercado_fecha',
 ] as const;
 
 export const MAX_IMPORT_ROWS = 20_000;
+
+/** What the public market charges for a rate, with VAT (Daniel, 2026-12-28). */
+export interface MarketGuide {
+  min: number | null;
+  max: number | null;
+  median: number | null;
+  evidence: MarketEvidence | null;
+  /** AAAA-MM-DD. */
+  checkedAt: string | null;
+}
 
 export interface RateLine {
   /** Line of the file, counting the header as 1. */
@@ -52,6 +69,18 @@ export interface RateLine {
    * hand stays off (Daniel, 2026-12-06); a new one is offered.
    */
   available: boolean | null;
+  /** The public market prices of the rate; null when no market column is filled in. */
+  market: MarketGuide | null;
+}
+
+/** What the public market charges for this rate, with VAT (Daniel, 2026-12-28). */
+export interface MarketGuide {
+  min: number | null;
+  max: number | null;
+  median: number | null;
+  evidence: MarketEvidence | null;
+  /** AAAA-MM-DD. */
+  checkedAt: string | null;
 }
 
 export interface LineProblem {
@@ -135,6 +164,64 @@ export function repairName(category: string): string {
   return known?.name ?? category;
 }
 
+/** «15/12/2026» or «2026-12-15» as AAAA-MM-DD, or null when it is not a date. */
+export function parseDate(text: string): string | null {
+  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  const es = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(text);
+  const parts = iso ? iso.slice(1, 4) : es ? es.slice(1, 4).reverse() : null;
+  if (!parts) return null;
+  const [y, mo, d] = parts.map(Number);
+  const date = new Date(Date.UTC(y, mo - 1, d));
+  return date.getUTCFullYear() === y &&
+    date.getUTCMonth() === mo - 1 &&
+    date.getUTCDate() === d
+    ? `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+    : null;
+}
+
+/** The market columns of one line: the guide, null if all empty, or the problem. */
+function parseMarket(
+  get: (name: (typeof RATE_COLUMNS)[number]) => string,
+): MarketGuide | null | string {
+  const money = (name: 'mercado_min' | 'mercado_max' | 'mercado_mediana') => {
+    const text = get(name);
+    if (!text) return null;
+    const v = parseEuros(text);
+    return v === null || v < 0 || v > 5000 ? undefined : v;
+  };
+  const min = money('mercado_min');
+  const max = money('mercado_max');
+  const median = money('mercado_mediana');
+  if (min === undefined || max === undefined || median === undefined) {
+    return 'Precio de mercado no válido (mínimo, máximo o mediana)';
+  }
+  const evidenceText = keyOf(get('mercado_fiabilidad'));
+  const evidence = evidenceText
+    ? (MARKET_EVIDENCE.find((e) => e === evidenceText) ?? undefined)
+    : null;
+  if (evidence === undefined) {
+    return `Fiabilidad del mercado no válida: «${get('mercado_fiabilidad')}» (comparable, orientativa o insuficiente)`;
+  }
+  const dateText = get('mercado_fecha');
+  const checkedAt = dateText ? parseDate(dateText) : null;
+  if (dateText && checkedAt === null) {
+    return `Fecha del mercado no válida: «${dateText}»`;
+  }
+  if (min !== null && max !== null && min > max) {
+    return 'El mínimo de mercado es mayor que el máximo';
+  }
+  if (
+    min === null &&
+    max === null &&
+    median === null &&
+    evidence === null &&
+    checkedAt === null
+  ) {
+    return null;
+  }
+  return { min, max, median, evidence, checkedAt };
+}
+
 /** Reads the file; the lines with a problem say why and are not loaded. */
 export function parseRates(text: string): {
   lines: RateLine[];
@@ -207,6 +294,11 @@ export function parseRates(text: string): {
       bad(`Disponible no válido: «${get('disponible')}» (sí o no)`);
       continue;
     }
+    const market = parseMarket(get);
+    if (typeof market === 'string') {
+      bad(market);
+      continue;
+    }
     const type = keyOf(get('tipo'));
     if (type && type !== 'movil' && type !== 'tablet') {
       bad(`Tipo no válido: «${get('tipo')}» (movil o tablet)`);
@@ -229,6 +321,7 @@ export function parseRates(text: string): {
       partRef: get('ref_pieza').slice(0, 40) || null,
       partCost,
       available: availableText ? YES_NO.get(availableText)! : null,
+      market,
     });
   }
   return { lines, problems };
@@ -248,6 +341,7 @@ export interface ExistingRate {
   available: boolean;
   partRef?: string | null;
   partCost?: number | null;
+  market?: MarketGuide | null;
   /** The owner typed the cost by hand: an import never overwrites it. */
   partCostManual?: boolean;
 }
@@ -379,7 +473,8 @@ export function planImport(
       (l.note === null || found.description === l.note) &&
       (found.partCostManual ||
         ((l.partRef === null || found.partRef === l.partRef) &&
-          (l.partCost === null || same(found.partCost ?? null, l.partCost))));
+          (l.partCost === null || same(found.partCost ?? null, l.partCost)))) &&
+      (l.market === null || sameMarket(found.market ?? null, l.market));
     if (unchanged) plan.unchanged++;
     else {
       plan.update.push({ id: found.id, line: l });
@@ -395,6 +490,14 @@ export function planImport(
   }
   return plan;
 }
+
+const sameMarket = (a: MarketGuide | null, b: MarketGuide) =>
+  a !== null &&
+  same(a.min, b.min) &&
+  same(a.max, b.max) &&
+  same(a.median, b.median) &&
+  a.evidence === b.evidence &&
+  a.checkedAt === b.checkedAt;
 
 /** «Exportar tarifas»: the same columns, so the file can be loaded back. */
 export function ratesCsv(
@@ -412,6 +515,7 @@ export function ratesCsv(
     partRef?: string | null;
     partCost?: number | null;
     available?: boolean;
+    market?: MarketGuide | null;
   }[],
 ): string {
   const cell = (v: string | number | null) => {
@@ -434,6 +538,11 @@ export function ratesCsv(
       r.partRef ?? null,
       r.partCost != null ? money(r.partCost) : null,
       r.available === false ? 'no' : 'sí',
+      r.market?.min != null ? money(r.market.min) : null,
+      r.market?.max != null ? money(r.market.max) : null,
+      r.market?.median != null ? money(r.market.median) : null,
+      r.market?.evidence ?? null,
+      r.market?.checkedAt ?? null,
     ]
       .map(cell)
       .join(';'),

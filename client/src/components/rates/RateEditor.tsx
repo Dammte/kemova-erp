@@ -5,6 +5,7 @@ import { Button, MoneyInput, TextField } from "@/components/ui";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import { formatEur } from "@/lib/format";
 import { VAT, marginOf, marginText, partCost, suggestPrice, type PartCosts, type PricingRule } from "./pricing";
+import { EMPTY_MARKET, MarketGuide, marketBody, marketFrom, type MarketForm } from "./MarketGuide";
 import styles from "./Rates.module.css";
 
 import { QUALITIES, QUALITY_LABEL, type PartQuality } from "@/lib/qualities";
@@ -22,6 +23,12 @@ interface ServiceDetail {
   quality: Quality;
   inventoryId: string | null;
   labourMinutes: number | null;
+  /** Owner only: public market prices, decimals as strings. */
+  marketMin?: string | null;
+  marketMax?: string | null;
+  marketMedian?: string | null;
+  marketEvidence?: MarketForm["evidence"];
+  marketCheckedAt?: string | null;
   /** Owner only: the part this rate was priced with, before VAT. */
   partRef?: string | null;
   partCost?: string | null;
@@ -102,6 +109,8 @@ export function RateEditor({ id, onSaved, onCancel }: { id: string; onSaved: () 
   const [failed, setFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [market, setMarket] = useState<MarketForm>(EMPTY_MARKET);
+  const [marketTouched, setMarketTouched] = useState(false);
   // The part's cost as the owner reads it on RPHONE, VAT included (null: not typed by hand).
   const [handCost, setHandCost] = useState<number | null>(null);
   const [partRef, setPartRef] = useState("");
@@ -123,6 +132,7 @@ export function RateEditor({ id, onSaved, onCancel }: { id: string; onSaved: () 
       .then(([service, m, b, inv, r, catalog]) => {
         if (!live) return;
         setForm({ ...service, labourMinutes: service.labourMinutes ?? null });
+        setMarket(marketFrom(service));
         const stored = service.partCost != null ? Number(service.partCost) : null;
         setHandCost(service.partCostManual && stored !== null ? round2(stored * (1 + VAT)) : null);
         setPartRef(service.partRef ?? "");
@@ -189,6 +199,7 @@ export function RateEditor({ id, onSaved, onCancel }: { id: string; onSaved: () 
           quality: form.quality,
           inventoryId: form.inventoryId,
           labourMinutes: form.labourMinutes,
+          ...(marketTouched ? marketBody(market) : {}),
           partRef: partRef.trim() || null,
           ...(handNet !== null
             ? { partCost: handNet, partCostManual: true }
@@ -324,6 +335,16 @@ export function RateEditor({ id, onSaved, onCancel }: { id: string; onSaved: () 
             )}
           </p>
         )}
+        <MarketGuide
+          price={price}
+          suggested={suggested}
+          value={market}
+          onChange={(m) => {
+            setMarket(m);
+            setMarketTouched(true);
+          }}
+          onUse={(p) => set({ price: String(p) })}
+        />
       </div>
       <fieldset className={styles.qualities}>
         <legend className={styles.fieldLabel}>Calidad de la pieza</legend>

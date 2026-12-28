@@ -7,7 +7,11 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, SelectQueryBuilder } from 'typeorm';
-import { Service, SERVICE_PRIVATE_COLUMNS } from './entities/service.entity';
+import {
+  Service,
+  SERVICE_PRIVATE_COLUMNS,
+  type MarketEvidence,
+} from './entities/service.entity';
 import { CreateServiceDto } from './dto/create-service.dto';
 import { UpdateServiceDto } from './dto/update-service.dto';
 import { foldSql, likeTerms } from '../common/text-search';
@@ -104,6 +108,25 @@ const RATES_SHOWN = 50;
 /** Rows the matrix loads at most: the whole price list of a repair shop. */
 const RATES_ALL = 20000;
 
+const MARKET_NUMBERS = ['marketMin', 'marketMax', 'marketMedian'] as const;
+
+/** The DTO's market prices (numbers) as the decimal columns store them (strings). */
+function withMarket<T extends Partial<CreateServiceDto>>(
+  dto: T,
+): Omit<T, (typeof MARKET_NUMBERS)[number]> &
+  Partial<Record<(typeof MARKET_NUMBERS)[number], string | null>> {
+  const { marketMin, marketMax, marketMedian, ...rest } = dto;
+  const out: Record<string, string | null> = {};
+  for (const [key, v] of Object.entries({
+    marketMin,
+    marketMax,
+    marketMedian,
+  })) {
+    if (v !== undefined) out[key] = v === null ? null : v.toFixed(2);
+  }
+  return { ...rest, ...out };
+}
+
 @Injectable()
 export class ServicesService implements OnApplicationBootstrap {
   constructor(
@@ -144,7 +167,7 @@ export class ServicesService implements OnApplicationBootstrap {
 
   async create(createServiceDto: CreateServiceDto): Promise<Service> {
     try {
-      const { partCost, ...rest } = createServiceDto;
+      const { partCost, ...rest } = withMarket(createServiceDto);
       const newService = this.servicesRepository.create({
         ...rest,
         ...(partCost !== undefined && {
@@ -276,10 +299,17 @@ export class ServicesService implements OnApplicationBootstrap {
       partRef: string | null;
       partCost: string | null;
       available: boolean;
+      marketMin: string | null;
+      marketMax: string | null;
+      marketMedian: string | null;
+      marketEvidence: MarketEvidence | null;
+      marketCheckedAt: string | null;
     }[] = await this.servicesRepository.manager.query(
       `SELECT b.name AS brand, m.name AS model, m."deviceType", s.category, s.name,
               s.quality, s.price, s."labourMinutes", s."estimatedTime", s.description,
-              s."estimatedPrice", s."partRef", s."partCost", s.available
+              s."estimatedPrice", s."partRef", s."partCost", s.available,
+              s."marketMin", s."marketMax", s."marketMedian", s."marketEvidence",
+              to_char(s."marketCheckedAt", 'YYYY-MM-DD') AS "marketCheckedAt"
          FROM services s
          JOIN model m ON m.id = s."modelId"
          LEFT JOIN brand b ON b.id = m."brandId"
@@ -294,6 +324,13 @@ export class ServicesService implements OnApplicationBootstrap {
         description: r.description || null,
         estimated: r.estimatedPrice,
         partCost: r.partCost === null ? null : Number(r.partCost),
+        market: {
+          min: r.marketMin === null ? null : Number(r.marketMin),
+          max: r.marketMax === null ? null : Number(r.marketMax),
+          median: r.marketMedian === null ? null : Number(r.marketMedian),
+          evidence: r.marketEvidence,
+          checkedAt: r.marketCheckedAt,
+        },
       })),
     );
   }
@@ -319,17 +356,39 @@ export class ServicesService implements OnApplicationBootstrap {
       (await m.query(
         `SELECT id, "modelId", coalesce(category, name) AS category, quality, price,
                 "labourMinutes", "estimatedTime", description, "estimatedPrice", available,
-                "partRef", "partCost", "partCostManual"
+                "partRef", "partCost", "partCostManual", "marketMin", "marketMax", "marketMedian",
+                "marketEvidence", to_char("marketCheckedAt", 'YYYY-MM-DD') AS "marketCheckedAt"
            FROM services WHERE "modelId" IS NOT NULL`,
-      )) as (Omit<ExistingRate, 'partCost'> & {
+      )) as (Omit<ExistingRate, 'partCost' | 'market'> & {
         price: string;
         partCost: string | null;
+        marketMin: string | null;
+        marketMax: string | null;
+        marketMedian: string | null;
+        marketEvidence: MarketEvidence | null;
+        marketCheckedAt: string | null;
       })[]
-    ).map((r) => ({
-      ...r,
-      price: Number(r.price),
-      partCost: r.partCost === null ? null : Number(r.partCost),
-    }));
+    ).map(
+      ({
+        marketMin,
+        marketMax,
+        marketMedian,
+        marketEvidence,
+        marketCheckedAt,
+        ...r
+      }) => ({
+        ...r,
+        price: Number(r.price),
+        partCost: r.partCost === null ? null : Number(r.partCost),
+        market: {
+          min: marketMin === null ? null : Number(marketMin),
+          max: marketMax === null ? null : Number(marketMax),
+          median: marketMedian === null ? null : Number(marketMedian),
+          evidence: marketEvidence,
+          checkedAt: marketCheckedAt,
+        },
+      }),
+    );
     const plan = planImport(lines, brands, models, existing);
     plan.problems.unshift(...problems);
     plan.problems.sort((a, b) => a.line - b.line);
@@ -418,6 +477,13 @@ export class ServicesService implements OnApplicationBootstrap {
           ...(!keepCost && l.partRef !== null && { partRef: l.partRef }),
           ...(!keepCost &&
             l.partCost !== null && { partCost: l.partCost.toFixed(2) }),
+          ...(l.market !== null && {
+            marketMin: l.market.min?.toFixed(2) ?? null,
+            marketMax: l.market.max?.toFixed(2) ?? null,
+            marketMedian: l.market.median?.toFixed(2) ?? null,
+            marketEvidence: l.market.evidence,
+            marketCheckedAt: l.market.checkedAt,
+          }),
         });
       }
       if (plan.hide.length) {
@@ -629,7 +695,7 @@ export class ServicesService implements OnApplicationBootstrap {
       ) {
         service.estimatedPrice = false;
       }
-      const { partRef, partCost, ...rest } = updateServiceDto;
+      const { partRef, partCost, ...rest } = withMarket(updateServiceDto);
       Object.assign(service, rest);
       if (partRef !== undefined) service.partRef = partRef?.trim() || null;
       if (partCost !== undefined) {

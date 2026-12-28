@@ -10,12 +10,15 @@ import {
   IsUUID,
   ValidateIf,
   IsInt,
+  Matches,
   Max,
 } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  MARKET_EVIDENCE,
   SERVICE_QUALITIES,
+  type MarketEvidence,
   type ServiceQuality,
 } from '../entities/service.entity';
 
@@ -122,6 +125,63 @@ export class CreateServiceDto {
     nullable: true,
   })
   labourMinutes?: number | null;
+
+  @ValidateIf((_, v) => v !== null && v !== undefined)
+  @IsNumber(
+    { maxDecimalPlaces: 2 },
+    { message: 'El precio de mercado debe tener como máximo 2 decimales' },
+  )
+  @Min(0, { message: 'El precio de mercado no puede ser negativo' })
+  @Max(99999999, { message: 'El precio de mercado es demasiado alto' })
+  @Type(() => Number)
+  @ApiProperty({
+    description: 'Precio de mercado con IVA (solo el propietario)',
+    required: false,
+    nullable: true,
+  })
+  marketMin?: number | null;
+
+  @ValidateIf((_, v) => v !== null && v !== undefined)
+  @IsNumber(
+    { maxDecimalPlaces: 2 },
+    { message: 'El precio de mercado debe tener como máximo 2 decimales' },
+  )
+  @Min(0, { message: 'El precio de mercado no puede ser negativo' })
+  @Max(99999999, { message: 'El precio de mercado es demasiado alto' })
+  @Type(() => Number)
+  @ApiProperty({
+    description: 'Precio de mercado con IVA (solo el propietario)',
+    required: false,
+    nullable: true,
+  })
+  marketMax?: number | null;
+
+  @ValidateIf((_, v) => v !== null && v !== undefined)
+  @IsNumber(
+    { maxDecimalPlaces: 2 },
+    { message: 'El precio de mercado debe tener como máximo 2 decimales' },
+  )
+  @Min(0, { message: 'El precio de mercado no puede ser negativo' })
+  @Max(99999999, { message: 'El precio de mercado es demasiado alto' })
+  @Type(() => Number)
+  @ApiProperty({
+    description: 'Precio de mercado con IVA (solo el propietario)',
+    required: false,
+    nullable: true,
+  })
+  marketMedian?: number | null;
+
+  @ValidateIf((_, v) => v !== null && v !== undefined)
+  @IsIn(MARKET_EVIDENCE, { message: 'La fiabilidad del mercado no es válida' })
+  @ApiProperty({ enum: MARKET_EVIDENCE, required: false, nullable: true })
+  marketEvidence?: MarketEvidence | null;
+
+  @ValidateIf((_, v) => v !== null && v !== undefined)
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'La fecha del mercado debe ser AAAA-MM-DD',
+  })
+  @ApiProperty({ required: false, nullable: true })
+  marketCheckedAt?: string | null;
 
   @ValidateIf((_, v) => v !== null && v !== undefined)
   @IsString()
