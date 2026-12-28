@@ -167,9 +167,13 @@ export class ServicesService implements OnApplicationBootstrap {
 
   async create(createServiceDto: CreateServiceDto): Promise<Service> {
     try {
-      const newService = this.servicesRepository.create(
-        withMarket(createServiceDto),
-      );
+      const { partCost, ...rest } = withMarket(createServiceDto);
+      const newService = this.servicesRepository.create({
+        ...rest,
+        ...(partCost !== undefined && {
+          partCost: partCost === null ? null : partCost.toFixed(2),
+        }),
+      });
       return await this.servicesRepository.save(newService);
     } catch (error) {
       throw new BadRequestException(
@@ -352,7 +356,7 @@ export class ServicesService implements OnApplicationBootstrap {
       (await m.query(
         `SELECT id, "modelId", coalesce(category, name) AS category, quality, price,
                 "labourMinutes", "estimatedTime", description, "estimatedPrice", available,
-                "partRef", "partCost", "marketMin", "marketMax", "marketMedian",
+                "partRef", "partCost", "partCostManual", "marketMin", "marketMax", "marketMedian",
                 "marketEvidence", to_char("marketCheckedAt", 'YYYY-MM-DD') AS "marketCheckedAt"
            FROM services WHERE "modelId" IS NOT NULL`,
       )) as (Omit<ExistingRate, 'partCost' | 'market'> & {
@@ -455,7 +459,12 @@ export class ServicesService implements OnApplicationBootstrap {
         ),
         { chunk: 500 },
       );
+      const manual = new Set(
+        existing.filter((r) => r.partCostManual).map((r) => r.id),
+      );
       for (const { id, line: l } of plan.update) {
+        // A part cost the owner typed by hand is not overwritten.
+        const keepCost = manual.has(id);
         await repo.update(id, {
           category: l.category,
           quality: l.quality,
@@ -465,8 +474,9 @@ export class ServicesService implements OnApplicationBootstrap {
           ...(l.labourMinutes !== null && { labourMinutes: l.labourMinutes }),
           ...(l.estimatedTime !== null && { estimatedTime: l.estimatedTime }),
           ...(l.note !== null && { description: l.note }),
-          ...(l.partRef !== null && { partRef: l.partRef }),
-          ...(l.partCost !== null && { partCost: l.partCost.toFixed(2) }),
+          ...(!keepCost && l.partRef !== null && { partRef: l.partRef }),
+          ...(!keepCost &&
+            l.partCost !== null && { partCost: l.partCost.toFixed(2) }),
           ...(l.market !== null && {
             marketMin: l.market.min?.toFixed(2) ?? null,
             marketMax: l.market.max?.toFixed(2) ?? null,
@@ -568,20 +578,25 @@ export class ServicesService implements OnApplicationBootstrap {
       const part = withStock ? s.inventory : null;
       const stockCost = part ? partCost(part) : null;
       // The linked stock part first; else the part the rate was priced with.
-      const priced =
-        stockCost !== null
+      // A cost typed by hand wins over the stock part's (Daniel, 2026-12-28).
+      const own =
+        withStock && s.partCost !== null
           ? {
-              cost: stockCost,
-              ref: part?.supplierRef ?? null,
-              from: 'inventario' as const,
+              cost: Number(s.partCost),
+              ref: s.partRef,
+              from: 'tarifa' as const,
             }
-          : withStock && s.partCost !== null
+          : null;
+      const priced =
+        s.partCostManual && own
+          ? own
+          : stockCost !== null
             ? {
-                cost: Number(s.partCost),
-                ref: s.partRef,
-                from: 'tarifa' as const,
+                cost: stockCost,
+                ref: part?.supplierRef ?? null,
+                from: 'inventario' as const,
               }
-            : null;
+            : own;
       const cost = priced?.cost ?? null;
       const units = part ? (part.stock ?? 0) : 0;
       return {
@@ -680,7 +695,14 @@ export class ServicesService implements OnApplicationBootstrap {
       ) {
         service.estimatedPrice = false;
       }
-      Object.assign(service, withMarket(updateServiceDto));
+      const { partRef, partCost, ...rest } = withMarket(updateServiceDto);
+      Object.assign(service, rest);
+      if (partRef !== undefined) service.partRef = partRef?.trim() || null;
+      if (partCost !== undefined) {
+        service.partCost = partCost === null ? null : partCost.toFixed(2);
+        // Without a cost there is nothing to prefer over the stock part.
+        if (partCost === null) service.partCostManual = false;
+      }
       return await this.servicesRepository.save(service);
     } catch (error) {
       throw new BadRequestException(

@@ -270,10 +270,10 @@ describe("RatesPage", () => {
     const pricing = within(form).getByLabelText("Precio sugerido");
     // 8 × 1.3 × 1.21 = 12.58 → 19.
     expect(pricing.textContent).toContain("Pieza 8,00\u00a0€ sin IVA · 9,68\u00a0€ con IVA (coste medio de compra)");
-    expect(pricing.textContent).toContain("Sugerido 19,00\u00a0€");
+    expect(pricing.textContent).toContain("Recomendado 19,00\u00a0€");
     fireEvent.change(within(form).getByRole("textbox", { name: /^Minutos de trabajo/ }), { target: { value: "30" } });
     // (10.40 + 15) × 1.21 = 30.73 → 39.
-    expect(pricing.textContent).toContain("Sugerido 39,00\u00a0€");
+    expect(pricing.textContent).toContain("Recomendado 39,00\u00a0€");
     fireEvent.click(within(pricing).getByRole("button", { name: "Usar" }));
     // 39 / 1.21 = 32.23; minus 8 = 24.23, 75 %.
     expect(pricing.textContent).toContain("Margen 24,23\u00a0€ (75 %)");
@@ -283,6 +283,46 @@ describe("RatesPage", () => {
     const patch = fetchMock.mock.calls.find((c) => (c[1] as RequestInit | undefined)?.method === "PATCH");
     expect(JSON.parse(String((patch?.[1] as RequestInit).body))).toMatchObject({ price: 39, labourMinutes: 30 });
   });
+
+  it("lets the owner type the part's cost by hand (with VAT), which recalculates the recommended price", async () => {
+    const detail = { id: "r3", name: "Conector de carga Galaxy A54", category: "Conector de carga", price: "45.00", estimatedTime: "1 h", modelId: null, quality: null, inventoryId: "p1", labourMinutes: null, partRef: "PT1", partCost: "6.50", partCostManual: false };
+    const RULE = { labourPerHour: 30, partMarkupPct: 30, minMarginPct: 25, fixedCostPerRepair: 0 };
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (init?.method === "PATCH") return new Response(JSON.stringify(detail));
+      if (url.endsWith("/services/r3")) return new Response(JSON.stringify(detail));
+      if (url.endsWith("/services/pricing")) return new Response(JSON.stringify(RULE));
+      if (url.endsWith("/models") || url.endsWith("/brands")) return new Response("[]");
+      if (url.endsWith("/inventory")) return new Response(JSON.stringify([{ id: "p1", sku: "CON-A54", name: "Conector A54", costPrice: "8" }]));
+      return new Response(JSON.stringify([{ ...CONNECTOR, model: null, margin: { amount: 29.19, pct: 78, low: false } }]));
+    });
+    await show();
+    fireEvent.click(within(matrix()).getByRole("button", { name: /^Conector de carga general/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Editar Conector de carga Galaxy A54" }));
+    await act(async () => {});
+    const form = screen.getByRole("form", { name: "Editar Conector de carga Galaxy A54" });
+    const pricing = within(form).getByLabelText("Precio sugerido");
+    // The stock part's 8 € wins until a cost is typed.
+    expect(pricing.textContent).toContain("Pieza 8,00\u00a0€ sin IVA");
+    expect(pricing.textContent).toContain("Recomendado 19,00\u00a0€");
+    // 60,50 with VAT = 50 before VAT: 50 × 1.3 × 1.21 = 78.65 → 79.
+    fireEvent.change(within(form).getByRole("textbox", { name: /^Coste de la pieza/ }), { target: { value: "60,50" } });
+    expect(pricing.textContent).toContain("Pieza 50,00\u00a0€ sin IVA · 60,50\u00a0€ con IVA (escrito a mano)");
+    expect(pricing.textContent).toContain("Recomendado 79,00\u00a0€");
+    // The price stays free: only «Usar» takes the recommendation.
+    expect(within(form).getByRole("textbox", { name: /^Precio/ })).toHaveProperty("value", "45,00");
+    fireEvent.change(within(form).getByRole("textbox", { name: /^Referencia de la pieza/ }), { target: { value: "PT9" } });
+    await act(async () => {
+      fireEvent.click(within(form).getByRole("button", { name: "Guardar" }));
+    });
+    const patch = fetchMock.mock.calls.find((c) => (c[1] as RequestInit | undefined)?.method === "PATCH");
+    expect(JSON.parse(String((patch?.[1] as RequestInit).body))).toMatchObject({
+      price: 45,
+      partRef: "PT9",
+      partCost: 50,
+      partCostManual: true,
+    });
+  });
+
 
   it("shows the market price next to the price, and says when there is none", async () => {
     const base = { id: "r3", name: "Conector de carga Galaxy A54", category: "Conector de carga", price: "89.00", estimatedTime: "1 h", modelId: null, quality: null, inventoryId: null, labourMinutes: null };

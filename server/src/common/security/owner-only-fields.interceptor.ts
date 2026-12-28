@@ -28,6 +28,7 @@ export const OWNER_ONLY_KEYS: ReadonlySet<string> = new Set([
   'marketMedian',
   'marketEvidence',
   'marketCheckedAt',
+  'partCostManual',
   'labourMinutes',
   // Pricing rule («Coste y margen»)
   'labourPerHour',
