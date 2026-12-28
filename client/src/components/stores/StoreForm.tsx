@@ -22,6 +22,7 @@ import {
   type StoreDraft,
   type StoreErrors,
 } from "./stores";
+import { StoreInvoices } from "@/components/billing/StoreInvoices";
 import { StoreGrants } from "./StoreGrants";
 import styles from "./Stores.module.css";
 
@@ -358,6 +359,13 @@ export function StoreForm({ store, accounts, stores = [], onSaved, onCancel }: P
             <Link href="/usuarios" className={styles.link}>
               {accounts.length ? "Gestionar en Usuarios" : "Crear su usuario en Usuarios"}
             </Link>
+          </fieldset>
+        )}
+
+        {store && !isMain && (
+          <fieldset className={styles.section}>
+            <legend>Facturas emitidas</legend>
+            <StoreInvoices storeId={store.id} />
           </fieldset>
         )}
 

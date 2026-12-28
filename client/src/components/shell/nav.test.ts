@@ -12,7 +12,7 @@ describe("navFor", () => {
 
   it("a store sees no stock, no Envíos and no Dinero; its settings are its notice texts and its Excel", () => {
     const nav = navFor("STORE_ADMIN", true);
-    expect(labels(nav.main)).toEqual(["Panel", "Órdenes", "Localizar reparación", "Presupuestos", "Tarifas", "Clientes"]);
+    expect(labels(nav.main)).toEqual(["Panel", "Órdenes", "Localizar reparación", "Presupuestos", "Tarifas", "Clientes", "Facturación"]);
     expect(labels(nav.settings)).toEqual(["Plantillas", "Exportar datos"]);
   });
 });

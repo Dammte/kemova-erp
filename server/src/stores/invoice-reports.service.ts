@@ -51,6 +51,27 @@ export interface ReportLineView extends InvoiceReportLine {
   excluded: { reason: string } | null;
 }
 
+/** An invoice as the store reads it: no internal fields. */
+export interface StoreInvoiceView {
+  id: string;
+  /** AAAA-MM, AAAA-Www or O-código. */
+  period: string;
+  odooRef: string | null;
+  registeredAt: Date | null;
+  orders: number;
+  /** Invoiced total, VAT included. */
+  total: string;
+  lines: {
+    orderCode: string;
+    finishedAt: string;
+    device: string | null;
+    price: string;
+    commissionAmount: string;
+    toKenova: string;
+    adjustment: { description: string } | null;
+  }[];
+}
+
 export interface InvoiceReportView {
   id: string | null;
   /** taxId: the store's NIF, which Odoo needs to find the customer. */
@@ -148,6 +169,57 @@ export class InvoiceReportsService {
         : null,
       toKenova: r.lines ? euros(InvoiceReportsService.sum(r.lines)) : null,
     }));
+  }
+
+  /**
+   * What the store itself may read of Kemova's invoices to it (Daniel,
+   * 2026-12-28): only the ones already invoiced in Odoo, with the lines that
+   * were billed. Left-out orders and their reasons, the internal note and who
+   * prepared it stay with the owner. Isolation: `findOne` answers 404 for
+   * another store's id.
+   */
+  async forStore(
+    storeId: string,
+    actor: AuthUser,
+  ): Promise<StoreInvoiceView[]> {
+    const store = await this.storesService.findOne(storeId, actor);
+    if (store.isMain) {
+      throw new BadRequestException('La tienda principal no se factura');
+    }
+    const found = await this.reports.find({
+      where: { storeId, status: InvoiceReportStatus.REGISTERED },
+    });
+    const day = (r: InvoiceReport) =>
+      isOrderKey(r.month)
+        ? (r.registeredAt ?? r.createdAt).toISOString().slice(0, 10)
+        : parsePeriod(r.month).from;
+    return [...found]
+      .sort((a, b) => day(b).localeCompare(day(a)))
+      .map((r) => {
+        const lines = (r.lines ?? [])
+          .map(current)
+          .filter((l) => !l.excluded)
+          .map((l) => ({
+            orderCode: l.orderCode,
+            finishedAt: l.finishedAt,
+            device: l.device,
+            price: l.price,
+            commissionAmount: l.commissionAmount,
+            toKenova: euros(cents(l.price) - cents(l.commissionAmount)),
+            adjustment: l.adjustment
+              ? { description: l.adjustment.description }
+              : null,
+          }));
+        return {
+          id: r.id,
+          period: r.month,
+          odooRef: r.odooRef,
+          registeredAt: r.registeredAt,
+          orders: lines.filter((l) => !l.adjustment).length,
+          total: euros(lines.reduce((n, l) => n + cents(l.toKenova), 0)),
+          lines,
+        };
+      });
   }
 
   private static sum(lines: StoredReportLine[]) {
