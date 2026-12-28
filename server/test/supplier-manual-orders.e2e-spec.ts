@@ -30,7 +30,7 @@ describe('Pedidos escritos a mano en Proveedores', () => {
         .http()
         .get(`/api/finance/summary?from=${month}&to=${month}`)
         .set('Cookie', sa)
-    ).body.months[0] as { parts: string; vat: string };
+    ).body.months[0] as { parts: string; partsGross: string; vat: string };
   const order = (reference: string, extra: object = {}) =>
     send('post', sa, '/api/supplier-orders', {
       supplierId: supplier,
@@ -94,6 +94,17 @@ describe('Pedidos escritos a mano en Proveedores', () => {
     // 25.50 of parts + 5 carriage = 30.50 before tax; 10 % VAT = 3.05.
     expect(Number(after.parts) - Number(before.parts)).toBeCloseTo(30.5, 2);
     expect(Number(before.vat) - Number(after.vat)).toBeCloseTo(3.05, 2);
+    // «Piezas con IVA» uses the invoice's own 10 %, not a fixed 21 %: 30.50 + 3.05.
+    expect(Number(after.partsGross) - Number(before.partsGross)).toBeCloseTo(
+      33.55,
+      2,
+    );
+    // And it agrees with the VAT Finanzas deducts: gross − net of the parts.
+    expect(
+      Number(after.partsGross) -
+        Number(after.parts) -
+        (Number(before.partsGross) - Number(before.parts)),
+    ).toBeCloseTo(Number(before.vat) - Number(after.vat), 2);
     // No stock was touched, and the invoice is linked.
     const [inv] = (await t.db.query(
       `SELECT i."vatPct", count(l.id)::int AS n, count(l."inventoryId")::int AS stocked
