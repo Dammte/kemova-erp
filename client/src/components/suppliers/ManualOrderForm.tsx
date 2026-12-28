@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { X } from "lucide-react";
 import { Button, DatePicker, TextField } from "@/components/ui";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
@@ -55,6 +55,9 @@ export function ManualOrderForm({
   const [lines, setLines] = useState<ManualLineText[]>([emptyLine()]);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [reading, setReading] = useState(false);
+  const [readNote, setReadNote] = useState<string | null>(null);
+  const file = useRef<HTMLInputElement>(null);
 
   const vatPct =
     parseAmount(vat, 2) === null ? null : Number(parseAmount(vat, 2));
@@ -69,6 +72,48 @@ export function ManualOrderForm({
   const totals = manualTotals(lines, shipping, vatPct ?? 0);
   const set = (i: number, change: Partial<ManualLineText>) =>
     setLines(lines.map((l, j) => (j === i ? { ...l, ...change } : l)));
+
+  /** «Subir factura»: the PDF or photo is read with AI and fills the form, which is then checked and saved. */
+  const read = async (f: File | undefined) => {
+    if (!f) return;
+    if (f.size > 10 * 1024 * 1024) return setProblem("El archivo no puede pasar de 10 MB.");
+    setReading(true);
+    setProblem(null);
+    setReadNote(null);
+    try {
+      const form = new FormData();
+      form.append("file", f);
+      const res = await apiFetch(`${API_URL}/purchase-invoices/read`, { method: "POST", body: form });
+      if (!res.ok) return setProblem(await errorMessage(res, "No se ha podido leer la factura."));
+      const inv = (await res.json()) as {
+        provider: string | null;
+        number: string | null;
+        invoiceDate: string | null;
+        lines: { description: string; ref: string | null; quantity: number; unitCost: string }[];
+      };
+      if (inv.number) setReference(inv.number);
+      if (inv.invoiceDate) setDate(inv.invoiceDate);
+      if (inv.lines.length)
+        setLines(
+          inv.lines.map((l) => ({
+            description: l.description,
+            ref: l.ref ?? "",
+            quantity: String(l.quantity),
+            unitPrice: l.unitCost.replace(".", ","),
+          })),
+        );
+      const match = inv.provider && suppliers.find((x) => x.name.toLowerCase() === inv.provider!.toLowerCase());
+      if (match) setSupplierId(match.id);
+      setReadNote(
+        `Leída${inv.provider ? ` (${inv.provider})` : ""}: ${inv.lines.length === 1 ? "1 línea" : `${inv.lines.length} líneas`}. Revisa el proveedor, el envío y el IVA, que no se leen.`,
+      );
+    } catch {
+      setProblem("No se ha podido leer la factura: se ha perdido la conexión.");
+    } finally {
+      setReading(false);
+      if (file.current) file.current.value = "";
+    }
+  };
 
   const save = async () => {
     setBusy(true);
@@ -120,6 +165,28 @@ export function ManualOrderForm({
           <X size={18} aria-hidden />
         </button>
       </header>
+
+      <section className={styles.section} aria-label="Importar factura">
+        <input
+          ref={file}
+          type="file"
+          hidden
+          accept="application/pdf,image/jpeg,image/png"
+          aria-label="Archivo de la factura"
+          onChange={(e) => void read(e.target.files?.[0])}
+        />
+        <div className={styles.syncRow}>
+          <Button variant="secondary" size="sm" loading={reading} loadingText="Leyendo la factura…" onClick={() => file.current?.click()}>
+            Subir factura (PDF o foto)
+          </Button>
+          <span className={styles.muted}>Se rellena sola con IA; la revisas antes de guardar.</span>
+        </div>
+        {readNote && (
+          <p className={styles.muted} role="status">
+            {readNote}
+          </p>
+        )}
+      </section>
 
       <section className={styles.section} aria-label="Datos del pedido">
         <label className={styles.select}>

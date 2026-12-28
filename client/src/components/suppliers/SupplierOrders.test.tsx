@@ -231,6 +231,32 @@ describe("Pedidos al proveedor", () => {
     expect(replace).toHaveBeenCalledWith("/proveedores/pedidos?pedido=9", { scroll: false });
   });
 
+  it("«Subir factura» fills the typed order from the file read with AI", async () => {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url === "/api/suppliers") return json([SUPPLIER]);
+      if (url === "/api/purchase-invoices/read")
+        return json({
+          provider: "repuestos norte",
+          number: "INV-7",
+          invoiceDate: "2026-12-20",
+          lines: [{ description: "Pantalla X", ref: "PX", quantity: 3, unitCost: "12.5" }],
+        });
+      return json({ items: [], total: 0, page: 1, pageSize: 20, counts: {} });
+    });
+    params = new URLSearchParams("nuevo=1");
+    await show();
+    const form = within(screen.getByRole("complementary", { name: "Nuevo pedido" }));
+    await act(async () => {
+      fireEvent.change(form.getByLabelText("Archivo de la factura"), {
+        target: { files: [new File(["x"], "f.pdf", { type: "application/pdf" })] },
+      });
+    });
+    expect((form.getByLabelText(/Nº de factura o de pedido/) as HTMLInputElement).value).toBe("INV-7");
+    expect((form.getByLabelText("Producto") as HTMLInputElement).value).toBe("Pantalla X");
+    expect((form.getByLabelText("Precio ud.") as HTMLInputElement).value).toBe("12,5");
+    expect(form.getByText(/Leída \(repuestos norte\): 1 línea\./)).toBeTruthy();
+  });
+
   it("a typed order has no web page, can be counted without stock or deleted", async () => {
     const typed = order("5", { source: "MANUAL", externalId: null, detailUrl: null, shipping: "4", vatPct: "10" });
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
