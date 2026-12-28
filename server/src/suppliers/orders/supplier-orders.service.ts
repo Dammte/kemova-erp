@@ -7,12 +7,17 @@ import {
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { AuditService } from '../../audit/audit.service';
+import {
+  PurchaseInvoice,
+  PurchaseInvoiceLine,
+} from '../../inventory/entities/purchase-invoice.entity';
 import { Supplier } from '../entities/supplier.entity';
 import {
   SupplierOrder,
   SupplierOrderLine,
   type SupplierOrderState,
 } from '../entities/supplier-order.entity';
+import type { CreateSupplierOrderDto } from '../dto/supplier-order.dto';
 import { SuppliersService } from '../suppliers.service';
 import { SupplierWebService } from '../web/supplier-web.service';
 import type { WebOrder, WebOrderLine } from '../web/web-reader';
@@ -45,6 +50,8 @@ export interface OrderListQuery {
 export type ChosenState = Exclude<SupplierOrderState, 'RECIBIDO'>;
 
 const cut = (s: string | null, n: number) => (s ? s.slice(0, n) : null);
+/** «12.5» → 1250, without float error. */
+const cents = (v: string) => Math.round(Number(v) * 100);
 
 /** The supplier data of an order, as the log keeps it. */
 const orderFields = (o: WebOrder) => ({
@@ -128,7 +135,9 @@ export class SupplierOrdersService {
       await m.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [
         `supplier-orders:${supplierId}`,
       ]);
-      const existing = await m.find(SupplierOrder, { where: { supplierId } });
+      const existing = await m.find(SupplierOrder, {
+        where: { supplierId, source: 'WEB' },
+      });
       const byId = new Map(existing.map((o) => [o.externalId, o]));
       let added = 0;
       let updated = 0;
@@ -275,6 +284,240 @@ export class SupplierOrdersService {
     return this.findOne(id);
   }
 
+  /**
+   * «Nuevo pedido»: an order typed by hand, from a supplier with or without a
+   * website. It starts «pendiente de recibir»; receiving it (stock) or
+   * «Solo contabilizar» (no stock) is what counts it in Finanzas.
+   */
+  async create(
+    dto: CreateSupplierOrderDto,
+    actorId: string,
+  ): Promise<SupplierOrder> {
+    const supplier = await this.suppliers.findOne(dto.supplierId);
+    if (!supplier.active) {
+      throw new BadRequestException(
+        'El proveedor está desactivado. Reactívalo para añadirle pedidos.',
+      );
+    }
+    const vatPct = dto.vatPct ?? 21;
+    const shipping = cents(dto.shipping ?? '0');
+    const lines = dto.lines.map((l, position) => ({
+      position,
+      description: l.description,
+      ref: l.ref ?? null,
+      quantity: l.quantity,
+      unitPrice: l.unitPrice,
+      lineTotal: (Number(l.unitPrice) * l.quantity).toFixed(4),
+    }));
+    const net =
+      lines.reduce((n, l) => n + Math.round(Number(l.lineTotal) * 100), 0) +
+      shipping;
+    const id = await this.db.transaction(async (m) => {
+      await m.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [
+        `supplier-orders:${dto.supplierId}`,
+      ]);
+      await this.assertFreeReference(m, supplier, dto.reference);
+      const row = await m.save(
+        m.create(SupplierOrder, {
+          supplierId: dto.supplierId,
+          source: 'MANUAL',
+          externalId: null,
+          detailUrl: null,
+          reference: dto.reference,
+          orderDate: dto.orderDate ?? null,
+          total: ((net * (100 + vatPct)) / 10000).toFixed(2),
+          payment: dto.payment ?? null,
+          shipping: (shipping / 100).toFixed(2),
+          vatPct: String(vatPct),
+          state: 'PENDIENTE',
+          linesReadAt: new Date(),
+        }),
+      );
+      await m.insert(
+        SupplierOrderLine,
+        lines.map((l) => ({ ...l, orderId: row.id, productUrl: null })),
+      );
+      await this.audit.record(
+        {
+          action: 'SUPPLIER_ORDER_CREATED',
+          actorUserId: actorId,
+          entityType: 'supplier_order',
+          entityId: row.id,
+          metadata: { reference: dto.reference, supplier: supplier.name },
+        },
+        m,
+      );
+      return row.id;
+    });
+    return this.findOne(id);
+  }
+
+  /**
+   * «Solo contabilizar»: the order counts in Finanzas (parts, carriage and
+   * VAT paid) without its parts going into stock. The same purchase invoice
+   * a received order makes, so an order is never counted twice: it cannot be
+   * done after receiving, nor received after, and the supplier's invoice
+   * number is checked like in «Importar factura».
+   */
+  async account(id: string, actorId: string): Promise<SupplierOrder> {
+    const first = await this.findOne(id);
+    const lines = first.lines?.length
+      ? null
+      : first.source === 'WEB'
+        ? await this.readLines(first)
+        : [];
+    await this.db.transaction(async (m) => {
+      const order = await m.findOne(SupplierOrder, {
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!order) throw new NotFoundException('Pedido no encontrado');
+      if (order.state === 'RECIBIDO') {
+        throw new ConflictException(
+          `El pedido ${order.reference} ya está contabilizado: no se cuenta dos veces.`,
+        );
+      }
+      if (order.state === 'DESCARTADO') {
+        throw new ConflictException(
+          `El pedido ${order.reference} está descartado: vuélvelo a poner pendiente para contabilizarlo.`,
+        );
+      }
+      if (lines?.length) await this.replaceLines(m, id, lines);
+      const own = await m.find(SupplierOrderLine, {
+        where: { orderId: id },
+        order: { position: 'ASC' },
+      });
+      if (!own.length) {
+        throw new BadRequestException(
+          `El pedido ${order.reference} no tiene líneas que contabilizar.`,
+        );
+      }
+      const provider = first.supplier!.name.slice(0, 50);
+      const providerKey = provider.trim().toLowerCase();
+      const numberKey = order.reference.trim().toLowerCase().slice(0, 50);
+      await m.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [
+        `invoice:${providerKey}:${numberKey}`,
+      ]);
+      const [dup] = await m.query<{ createdAt: Date }[]>(
+        `SELECT "createdAt" FROM purchase_invoices
+          WHERE "providerKey" = $1 AND "numberKey" = $2 LIMIT 1`,
+        [providerKey, numberKey],
+      );
+      if (dup) {
+        throw new ConflictException(
+          `La factura ${order.reference} de ${provider} ya está importada (${dup.createdAt
+            .toISOString()
+            .slice(0, 10)
+            .split('-')
+            .reverse()
+            .join('/')}): no se cuenta dos veces.`,
+        );
+      }
+      if (own.some((l) => l.unitPrice === null)) {
+        throw new BadRequestException(
+          `El pedido ${order.reference} tiene líneas sin precio: recíbelo con «Revisar y recibir» para escribirlos.`,
+        );
+      }
+      const invoice = await m.save(
+        m.create(PurchaseInvoice, {
+          provider,
+          number: order.reference.slice(0, 40),
+          providerKey,
+          numberKey,
+          invoiceDate: order.orderDate,
+          shipping: order.shipping,
+          vatPct: order.vatPct,
+          createdById: actorId,
+        }),
+      );
+      await m.insert(
+        PurchaseInvoiceLine,
+        own.map((l) => ({
+          invoiceId: invoice.id,
+          inventoryId: null,
+          ref: l.ref,
+          refKey: l.ref?.trim().toLowerCase().slice(0, 40) ?? null,
+          description: l.description,
+          quantity: l.quantity,
+          unitCost: l.unitPrice!,
+          stockBefore: 0,
+        })),
+      );
+      await m.update(SupplierOrder, id, {
+        state: 'RECIBIDO',
+        inStock: false,
+        purchaseInvoiceId: invoice.id,
+        receivedAt: new Date(),
+        receivedById: actorId,
+      });
+      await this.audit.record(
+        {
+          action: 'SUPPLIER_ORDER_ACCOUNTED',
+          actorUserId: actorId,
+          entityType: 'supplier_order',
+          entityId: id,
+          metadata: { reference: order.reference, invoiceId: invoice.id },
+        },
+        m,
+      );
+    });
+    return this.findOne(id);
+  }
+
+  /** A typed order that was not received or counted can be deleted (a typo). */
+  async remove(id: string, actorId: string): Promise<void> {
+    const order = await this.findOne(id);
+    if (order.source !== 'MANUAL') {
+      throw new ConflictException(
+        'Solo se borran los pedidos escritos a mano; uno leído de la web se descarta.',
+      );
+    }
+    if (order.state === 'RECIBIDO') {
+      throw new ConflictException(
+        'El pedido ya está recibido o contabilizado: no se borra.',
+      );
+    }
+    await this.db.transaction(async (m) => {
+      await m.delete(SupplierOrder, { id, source: 'MANUAL' });
+      await this.audit.record(
+        {
+          action: 'SUPPLIER_ORDER_DELETED',
+          actorUserId: actorId,
+          entityType: 'supplier_order',
+          entityId: id,
+          metadata: { reference: order.reference },
+        },
+        m,
+      );
+    });
+  }
+
+  /** The reference is kept once per supplier, here and in the invoices already entered. */
+  private async assertFreeReference(
+    m: EntityManager,
+    supplier: Supplier,
+    reference: string,
+  ) {
+    const [order] = await m.query<unknown[]>(
+      `SELECT 1 FROM supplier_orders
+        WHERE "supplierId" = $1 AND lower(reference) = lower($2) LIMIT 1`,
+      [supplier.id, reference],
+    );
+    const [invoice] = await m.query<unknown[]>(
+      `SELECT 1 FROM purchase_invoices
+        WHERE "providerKey" = $1 AND "numberKey" = $2 LIMIT 1`,
+      [
+        supplier.name.slice(0, 50).trim().toLowerCase(),
+        reference.trim().toLowerCase().slice(0, 50),
+      ],
+    );
+    if (order || invoice) {
+      throw new ConflictException(
+        `Ya hay un pedido o una factura ${reference} de ${supplier.name}: no se cuenta dos veces.`,
+      );
+    }
+  }
+
   /** «Leer líneas»: reads the order's page again (only before it is received). */
   async refreshLines(id: string): Promise<SupplierOrder> {
     const order = await this.findOne(id);
@@ -289,8 +532,13 @@ export class SupplierOrdersService {
   }
 
   private async readLines(order: SupplierOrder): Promise<WebOrderLine[]> {
+    if (order.source !== 'WEB') {
+      throw new BadRequestException(
+        'Un pedido escrito a mano no se lee de ninguna web: sus líneas son las que escribiste.',
+      );
+    }
     const site = await this.web.open(order.supplierId);
-    const lines = await this.web.run(() => site.lines(order.externalId));
+    const lines = await this.web.run(() => site.lines(order.externalId!));
     if (!lines.length) {
       throw new BadRequestException(
         `No se leen las líneas del pedido ${order.reference}. Revisa «Filas del pedido», «Producto» y «Cantidad» en la conexión.`,
@@ -311,9 +559,9 @@ export class SupplierOrdersService {
 
   private async knownIds(m: EntityManager, supplierId: string) {
     const rows = await m.find(SupplierOrder, {
-      where: { supplierId },
+      where: { supplierId, source: 'WEB' },
       select: { externalId: true },
     });
-    return new Set(rows.map((r) => r.externalId));
+    return new Set(rows.map((r) => r.externalId!));
   }
 }

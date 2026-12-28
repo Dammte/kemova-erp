@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { SupplierOrdersPage } from "./SupplierOrdersPage";
-import { linesTotal, syncSummary, type SupplierOrder } from "./orders";
+import { linesTotal, manualProblem, manualTotals, parseAmount, syncSummary, type SupplierOrder } from "./orders";
 import type { SupplierData } from "./suppliers";
 
 let params = new URLSearchParams();
@@ -34,6 +34,7 @@ const order = (id: string, extra: Partial<SupplierOrder> = {}): SupplierOrder =>
   id,
   supplierId: "p1",
   supplier: { id: "p1", name: "Repuestos Norte" },
+  source: "WEB",
   externalId: id,
   reference: `REF${id}`,
   orderDate: "2026-11-25",
@@ -42,6 +43,9 @@ const order = (id: string, extra: Partial<SupplierOrder> = {}): SupplierOrder =>
   supplierStatus: "Enviado",
   invoiceUrl: null,
   detailUrl: `https://b2b.norte.test/pedido/${id}`,
+  shipping: "0",
+  vatPct: "21",
+  inStock: true,
   state: "PENDIENTE",
   linesReadAt: "2026-11-25T10:00:00Z",
   createdAt: "2026-11-25T10:00:00Z",
@@ -194,6 +198,64 @@ describe("Pedidos al proveedor", () => {
     expect(card.getByRole("link", { name: "Batería X" })).toBeTruthy();
   });
 
+  it("«Nuevo pedido» types an order by hand and opens it", async () => {
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === "/api/suppliers") return json([SUPPLIER]);
+      if (url === "/api/supplier-orders" && init?.method === "POST") return json(order("9", { source: "MANUAL" }), 201);
+      return json({ items: [], total: 0, page: 1, pageSize: 20, counts: {} });
+    });
+    params = new URLSearchParams("nuevo=1");
+    await show();
+    const form = within(screen.getByRole("complementary", { name: "Nuevo pedido" }));
+    const save = form.getByRole("button", { name: "Guardar pedido" }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    fireEvent.change(form.getByLabelText(/Nº de factura o de pedido/), { target: { value: "F-1" } });
+    fireEvent.change(form.getByLabelText("Producto"), { target: { value: "Pantalla" } });
+    fireEvent.change(form.getByLabelText("Cant."), { target: { value: "2" } });
+    fireEvent.change(form.getByLabelText("Precio ud."), { target: { value: "10,50" } });
+    fireEvent.change(form.getByLabelText(/Envío/), { target: { value: "4" } });
+    // 21 + 4 = 25 before tax; 21 % → 5,25 VAT; 30,25 in all.
+    expect(form.getByRole("status").textContent).toMatch(/Base 25,00\s€ · IVA 5,25\s€ · Total 30,25\s€/);
+    await act(async () => {
+      fireEvent.click(form.getByRole("button", { name: "Guardar pedido" }));
+    });
+    const post = fetchMock.mock.calls.find(([, i]) => (i as RequestInit | undefined)?.method === "POST");
+    expect(JSON.parse((post![1] as RequestInit).body as string)).toEqual({
+      supplierId: "p1",
+      reference: "F-1",
+      orderDate: null,
+      vatPct: 21,
+      shipping: "4",
+      lines: [{ description: "Pantalla", ref: null, quantity: 2, unitPrice: "10.50" }],
+    });
+    expect(replace).toHaveBeenCalledWith("/proveedores/pedidos?pedido=9", { scroll: false });
+  });
+
+  it("a typed order has no web page, can be counted without stock or deleted", async () => {
+    const typed = order("5", { source: "MANUAL", externalId: null, detailUrl: null, shipping: "4", vatPct: "10" });
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === "/api/suppliers") return json([SUPPLIER]);
+      if (url === "/api/supplier-orders/5" && init?.method === "DELETE") return new Response(null, { status: 204 });
+      if (url === "/api/supplier-orders/5/account")
+        return json({ ...typed, state: "RECIBIDO", inStock: false, lines: LINES, receivedAt: "2026-12-28T10:00:00Z" });
+      if (url === "/api/supplier-orders/5") return json({ ...typed, lines: LINES });
+      return json({ items: [typed], total: 1, page: 1, pageSize: 20, counts: { PENDIENTE: 1 } });
+    });
+    params = new URLSearchParams("pedido=5");
+    await show();
+    const card = within(screen.getByRole("complementary", { name: "Pedido REF5" }));
+    expect(card.queryByRole("link", { name: /Ver el pedido en su web/ })).toBeNull();
+    expect(card.queryByRole("button", { name: /leer las líneas/i })).toBeNull();
+    expect(card.getByText("10 %")).toBeTruthy();
+    expect(card.getByText("Escrito a mano")).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(card.getByRole("button", { name: "Solo contabilizar" }));
+    });
+    expect(card.getByRole("heading", { name: "Contabilizado sin stock" })).toBeTruthy();
+    expect(card.getByText(/no ha entrado en el stock/)).toBeTruthy();
+    expect(card.queryByRole("button", { name: "Borrar pedido" })).toBeNull();
+  });
+
   it("is only for the administrator", async () => {
     role = "STORE_ADMIN";
     await show();
@@ -215,5 +277,23 @@ describe("helpers", () => {
 
   it("adds up the lines, using quantity × price when the total is missing", () => {
     expect(linesTotal([...LINES, { ...LINES[0], lineTotal: null, unitPrice: "1.5", quantity: 3 }])).toBeCloseTo(45.54);
+  });
+});
+
+describe("typed order helpers", () => {
+  it("reads amounts with a comma and rejects the rest", () => {
+    expect(parseAmount("12,5", 2)).toBe("12.5");
+    expect(parseAmount(" 3 € ", 2)).toBe("3");
+    expect(parseAmount("1,234", 2)).toBeNull();
+    expect(parseAmount("abc", 2)).toBeNull();
+  });
+
+  it("totals what Finanzas will count, and says what is missing", () => {
+    const lines = [{ description: "Pantalla", ref: "", quantity: "2", unitPrice: "10,50" }];
+    expect(manualTotals(lines, "4", 21)).toEqual({ net: 25, vat: 5.25, gross: 30.25 });
+    expect(manualTotals(lines, "", 0).gross).toBe(21);
+    expect(manualProblem("", lines, "")).toMatch(/número de factura/);
+    expect(manualProblem("F-1", [{ ...lines[0], quantity: "0" }], "")).toMatch(/cantidades/);
+    expect(manualProblem("F-1", lines, "")).toBeUndefined();
   });
 });

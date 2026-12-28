@@ -45,6 +45,10 @@ export class PurchaseInvoice {
   @Column({ type: 'decimal', precision: 12, scale: 2, default: 0 })
   shipping: string;
 
+  /** VAT % of the invoice, which Finanzas counts as paid on it (0 = none). */
+  @Column({ type: 'decimal', precision: 5, scale: 2, default: 21 })
+  vatPct: string;
+
   @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({
     name: 'createdById',

@@ -120,6 +120,13 @@ export class ConfirmInvoiceDto extends InvoiceHeadDto {
   @Matches(/^\d{1,8}(\.\d{1,2})?$/, { message: 'Gastos de envío no válidos' })
   shipping?: string;
 
+  /** VAT % on the invoice (21 if omitted; 0 for none). */
+  @IsOptional()
+  @Type(() => Number)
+  @Min(0, { message: 'El IVA va de 0 a 100' })
+  @Max(100, { message: 'El IVA va de 0 a 100' })
+  vatPct?: number;
+
   /** Enter it even though this supplier's invoice number was entered before. */
   @IsOptional()
   @IsBoolean()
