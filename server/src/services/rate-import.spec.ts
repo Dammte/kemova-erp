@@ -157,10 +157,9 @@ describe('rate import', () => {
     const plan = (manual: boolean) =>
       planImport(
         parseRates(
-          [
-            head,
-            'Apple;iPhone 13;movil;Cámara;Compatible;89;;;;;PT9;40',
-          ].join('\n'),
+          [head, 'Apple;iPhone 13;movil;Cámara;Compatible;89;;;;;PT9;40'].join(
+            '\n',
+          ),
         ).lines,
         [{ id: 'b1', name: 'Apple' }],
         [{ id: 'm13', brandId: 'b1', name: 'iPhone 13' }],
