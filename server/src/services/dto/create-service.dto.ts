@@ -182,6 +182,8 @@ export class CreateServiceDto {
   })
   @ApiProperty({ required: false, nullable: true })
   marketCheckedAt?: string | null;
+
+  @ValidateIf((_, v) => v !== null && v !== undefined)
   @IsString()
   @MaxLength(40, {
     message: 'La referencia de la pieza no puede pasar de 40 caracteres',
