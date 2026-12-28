@@ -255,6 +255,63 @@ describe('Price list (tarifas)', () => {
     });
   });
 
+  it('keeps the public market prices of a rate for the owner only', async () => {
+    const list = (await t.http().get('/api/services').set('Cookie', sa))
+      .body as { id: string; name: string; quality: string | null }[];
+    const id = list.find(
+      (s) => s.name === 'Batería Galaxy A54' && s.quality === 'original',
+    )?.id;
+    expect(
+      (
+        await send('patch', sa, `/api/services/${id}`, {
+          marketMin: 49,
+          marketMax: 65,
+          marketMedian: 51.5,
+          marketEvidence: 'orientativa',
+          marketCheckedAt: '2026-12-15',
+        })
+      ).status,
+    ).toBe(200);
+    const read = (await t.http().get(`/api/services/${id}`).set('Cookie', sa))
+      .body;
+    expect(read).toMatchObject({
+      marketMin: '49.00',
+      marketMax: '65.00',
+      marketMedian: '51.50',
+      marketEvidence: 'orientativa',
+      marketCheckedAt: '2026-12-15',
+    });
+    const asStore = (
+      await t.http().get(`/api/services/${id}`).set('Cookie', store)
+    ).body;
+    expect(Object.keys(asStore).filter((k) => k.startsWith('market'))).toEqual(
+      [],
+    );
+    expect(
+      (await send('patch', sa, `/api/services/${id}`, { marketMin: -1 }))
+        .status,
+    ).toBe(400);
+    expect(
+      (
+        await send('patch', sa, `/api/services/${id}`, {
+          marketEvidence: 'seguro',
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await send('patch', sa, `/api/services/${id}`, {
+          marketCheckedAt: '15/12/2026',
+        })
+      ).status,
+    ).toBe(400);
+    // The export carries them, so a copy can be loaded back.
+    const csv = (
+      await t.http().get('/api/services/export').set('Cookie', sa)
+    ).text;
+    expect(csv).toContain(';49,00;65,00;51,50;orientativa;2026-12-15');
+  });
+
   it('keeps the bench time of a rate', async () => {
     const all = (await t.http().get('/api/services').set('Cookie', sa))
       .body as { id: string; name: string }[];

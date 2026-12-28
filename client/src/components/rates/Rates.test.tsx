@@ -284,6 +284,49 @@ describe("RatesPage", () => {
     expect(JSON.parse(String((patch?.[1] as RequestInit).body))).toMatchObject({ price: 39, labourMinutes: 30 });
   });
 
+  it("shows the market price next to the price, and says when there is none", async () => {
+    const base = { id: "r3", name: "Conector de carga Galaxy A54", category: "Conector de carga", price: "89.00", estimatedTime: "1 h", modelId: null, quality: null, inventoryId: null, labourMinutes: null };
+    const answer = (detail: object) =>
+      fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+        if (init?.method === "PATCH") return new Response(JSON.stringify(detail));
+        if (url.endsWith("/services/r3")) return new Response(JSON.stringify(detail));
+        if (url.endsWith("/services/pricing")) return new Response(JSON.stringify({ labourPerHour: 30, partMarkupPct: 30, minMarginPct: 25, fixedCostPerRepair: 0 }));
+        if (url.endsWith("/models") || url.endsWith("/brands") || url.endsWith("/inventory")) return new Response("[]");
+        return new Response(JSON.stringify([{ ...CONNECTOR, model: null }]));
+      });
+    answer({ ...base, marketMin: "49.00", marketMax: "65.00", marketMedian: "51.50", marketEvidence: "orientativa", marketCheckedAt: "2026-12-15" });
+    await show();
+    fireEvent.click(within(matrix()).getByRole("button", { name: /^Conector de carga general/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Editar Conector de carga Galaxy A54" }));
+    await act(async () => {});
+    const form = screen.getByRole("form", { name: "Editar Conector de carga Galaxy A54" });
+    const guide = within(form).getByLabelText("Precio de mercado");
+    expect(guide.textContent).toContain("orientativa · revisado 15/12/2026");
+    expect(guide.textContent).toContain("por encima del precio más alto del mercado");
+    // Nothing is sent about the market unless the owner changes it.
+    await act(async () => {
+      fireEvent.click(within(form).getByRole("button", { name: "Guardar" }));
+    });
+    const patch = fetchMock.mock.calls.find((c) => (c[1] as RequestInit | undefined)?.method === "PATCH");
+    expect(JSON.parse(String((patch?.[1] as RequestInit).body))).not.toHaveProperty("marketMin");
+  });
+
+  it("says out loud that a rate has no market price instead of inventing one", async () => {
+    const detail = { id: "r3", name: "Conector de carga Galaxy A54", category: "Conector de carga", price: "89.00", estimatedTime: "1 h", modelId: null, quality: null, inventoryId: null, labourMinutes: null };
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url.endsWith("/services/r3")) return new Response(JSON.stringify(detail));
+      if (url.endsWith("/services/pricing")) return new Response(JSON.stringify({ labourPerHour: 30, partMarkupPct: 30, minMarginPct: 25, fixedCostPerRepair: 0 }));
+      if (url.endsWith("/models") || url.endsWith("/brands") || url.endsWith("/inventory")) return new Response("[]");
+      return new Response(JSON.stringify([{ ...CONNECTOR, model: null }]));
+    });
+    await show();
+    fireEvent.click(within(matrix()).getByRole("button", { name: /^Conector de carga general/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Editar Conector de carga Galaxy A54" }));
+    await act(async () => {});
+    const guide = within(screen.getByRole("form", { name: "Editar Conector de carga Galaxy A54" })).getByLabelText("Precio de mercado");
+    expect(guide.textContent).toContain("Sin referencia de mercado para esta tarifa");
+  });
+
   it("lets the owner change the pricing rule and counts the rates under the minimum", async () => {
     const RULE = { labourPerHour: 30, partMarkupPct: 30, minMarginPct: 25 };
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {

@@ -5,6 +5,7 @@ import { Button, MoneyInput, TextField } from "@/components/ui";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import { formatEur } from "@/lib/format";
 import { VAT, marginOf, marginText, partCost, suggestPrice, type PartCosts, type PricingRule } from "./pricing";
+import { EMPTY_MARKET, MarketGuide, marketBody, marketFrom, type MarketForm } from "./MarketGuide";
 import styles from "./Rates.module.css";
 
 import { QUALITIES, QUALITY_LABEL, type PartQuality } from "@/lib/qualities";
@@ -22,6 +23,12 @@ interface ServiceDetail {
   quality: Quality;
   inventoryId: string | null;
   labourMinutes: number | null;
+  /** Owner only: public market prices, decimals as strings. */
+  marketMin?: string | null;
+  marketMax?: string | null;
+  marketMedian?: string | null;
+  marketEvidence?: MarketForm["evidence"];
+  marketCheckedAt?: string | null;
 }
 interface Option {
   id: string;
@@ -95,6 +102,8 @@ export function RateEditor({ id, onSaved, onCancel }: { id: string; onSaved: () 
   const [failed, setFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [market, setMarket] = useState<MarketForm>(EMPTY_MARKET);
+  const [marketTouched, setMarketTouched] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -113,6 +122,7 @@ export function RateEditor({ id, onSaved, onCancel }: { id: string; onSaved: () 
       .then(([service, m, b, inv, r, catalog]) => {
         if (!live) return;
         setForm({ ...service, labourMinutes: service.labourMinutes ?? null });
+        setMarket(marketFrom(service));
         setModels(modelOptions(m, b, service.modelId));
         setRule(r);
         setGeneral(catalog);
@@ -170,6 +180,7 @@ export function RateEditor({ id, onSaved, onCancel }: { id: string; onSaved: () 
           quality: form.quality,
           inventoryId: form.inventoryId,
           labourMinutes: form.labourMinutes,
+          ...(marketTouched ? marketBody(market) : {}),
         }),
       });
       if (!res.ok) {
@@ -273,6 +284,16 @@ export function RateEditor({ id, onSaved, onCancel }: { id: string; onSaved: () 
             )}
           </p>
         )}
+        <MarketGuide
+          price={price}
+          suggested={suggested}
+          value={market}
+          onChange={(m) => {
+            setMarket(m);
+            setMarketTouched(true);
+          }}
+          onUse={(p) => set({ price: String(p) })}
+        />
       </div>
       <fieldset className={styles.qualities}>
         <legend className={styles.fieldLabel}>Calidad de la pieza</legend>

@@ -54,13 +54,29 @@ export const SERVICE_PRIVATE_COLUMNS = [
   'labourMinutes',
   'partRef',
   'partCost',
+  'marketMin',
+  'marketMax',
+  'marketMedian',
+  'marketEvidence',
+  'marketCheckedAt',
 ] as const;
+
+export const MARKET_EVIDENCE = [
+  'comparable',
+  'orientativa',
+  'insuficiente',
+] as const;
+export type MarketEvidence = (typeof MARKET_EVIDENCE)[number];
 
 /** The CHECK every table with a quality column uses. */
 export const QUALITY_CHECK = SERVICE_QUALITIES.map((q) => `'${q}'`).join(', ');
 
 @Entity('services')
 @Check('CHK_services_part_cost', `"partCost" IS NULL OR "partCost" >= 0`)
+@Check(
+  'CHK_services_market',
+  `("marketMin" IS NULL OR "marketMin" >= 0) AND ("marketMax" IS NULL OR "marketMax" >= 0) AND ("marketMedian" IS NULL OR "marketMedian" >= 0) AND ("marketEvidence" IS NULL OR "marketEvidence" IN ('comparable', 'orientativa', 'insuficiente'))`,
+)
 @Check('CHK_services_quality', `"quality" IN (${QUALITY_CHECK})`)
 export class Service {
   @PrimaryGeneratedColumn('uuid')
@@ -179,6 +195,45 @@ export class Service {
     select: false,
   })
   partCost: string | null;
+
+  /**
+   * Public market prices for this rate, with VAT, as a guide so Kemova does not
+   * charge much more than the competition (Daniel, 2026-12-28). Public
+   * information only; nobody is contacted. Owner only.
+   */
+  @Column({
+    type: 'decimal',
+    precision: 10,
+    scale: 2,
+    nullable: true,
+    select: false,
+  })
+  marketMin: string | null;
+
+  @Column({
+    type: 'decimal',
+    precision: 10,
+    scale: 2,
+    nullable: true,
+    select: false,
+  })
+  marketMax: string | null;
+
+  @Column({
+    type: 'decimal',
+    precision: 10,
+    scale: 2,
+    nullable: true,
+    select: false,
+  })
+  marketMedian: string | null;
+
+  /** How much to trust it: «comparable», «orientativa» or «insuficiente». */
+  @Column({ type: 'varchar', length: 20, nullable: true, select: false })
+  marketEvidence: MarketEvidence | null;
+
+  @Column({ type: 'date', nullable: true, select: false })
+  marketCheckedAt: string | null;
 
   @ManyToMany(() => ServiceOrder, (serviceOrder) => serviceOrder.services)
   serviceOrders: ServiceOrder[];
