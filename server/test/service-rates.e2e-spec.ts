@@ -306,9 +306,8 @@ describe('Price list (tarifas)', () => {
       ).status,
     ).toBe(400);
     // The export carries them, so a copy can be loaded back.
-    const csv = (
-      await t.http().get('/api/services/export').set('Cookie', sa)
-    ).text;
+    const csv = (await t.http().get('/api/services/export').set('Cookie', sa))
+      .text;
     expect(csv).toContain(';49,00;65,00;51,50;orientativa;2026-12-15');
   });
 
