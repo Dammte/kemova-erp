@@ -109,6 +109,7 @@ describe('Migrations on an empty database', () => {
       'InvoiceReportOrders1768900000000',
       'PurchaseInvoiceShipping1769000000000',
       'ManualSupplierOrders1769100000000',
+      'RatePartCostManual1769200000000',
       'ScreenQualities1769400000000',
     ]);
   });

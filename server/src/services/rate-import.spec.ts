@@ -152,6 +152,35 @@ describe('rate import', () => {
     expect(problems[0].message).toMatch(/solo hay dos calidades/);
   });
 
+  it('never overwrites a part cost the owner typed by hand', () => {
+    const head = `${HEADER};orientativo;ref_pieza;coste_pieza`;
+    const plan = (manual: boolean) =>
+      planImport(
+        parseRates(
+          [
+            head,
+            'Apple;iPhone 13;movil;Cámara;Compatible;89;;;;;PT9;40',
+          ].join('\n'),
+        ).lines,
+        [{ id: 'b1', name: 'Apple' }],
+        [{ id: 'm13', brandId: 'b1', name: 'iPhone 13' }],
+        [
+          rate({
+            id: 'screen',
+            price: 89,
+            estimatedPrice: false,
+            partRef: 'PT1',
+            partCost: 30,
+            partCostManual: manual,
+          }),
+        ],
+      );
+    expect(plan(false).update).toHaveLength(1);
+    // Same price, other part: with the hand-typed cost there is nothing to change.
+    expect(plan(true).update).toHaveLength(0);
+    expect(plan(true).unchanged).toBe(1);
+  });
+
   it('exports the same columns it imports, ready for Excel', () => {
     const csv = ratesCsv([
       {

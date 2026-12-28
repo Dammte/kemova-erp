@@ -313,6 +313,64 @@ describe('Price list (tarifas)', () => {
     ).toBe(200);
   });
 
+  it('lets SUPER_ADMIN type the part cost by hand, and that cost wins over the stock part', async () => {
+    const list = (await t.http().get('/api/services').set('Cookie', sa))
+      .body as { id: string; name: string; quality: string | null }[];
+    const id = list.find(
+      (s) => s.name === 'Batería Galaxy A54' && s.quality === 'compatible',
+    )?.id;
+    expect(id).toBeDefined();
+    const costOf = async () =>
+      (await rates('bateria a54')).find((r) => r.quality === 'compatible')
+        ?.breakdown?.part;
+    // Typed without the flag, the linked stock part still wins.
+    expect(
+      (
+        await send('patch', sa, `/api/services/${id}`, {
+          partRef: ' BT0123 ',
+          partCost: 25.5,
+        })
+      ).status,
+    ).toBe(200);
+    expect(await costOf()).toMatchObject({ cost: 20, from: 'inventario' });
+    // With the flag, the typed cost wins and its reference shows.
+    await send('patch', sa, `/api/services/${id}`, { partCostManual: true });
+    expect(await costOf()).toEqual({
+      cost: 25.5,
+      ref: 'BT0123',
+      from: 'tarifa',
+    });
+    const read = (await t.http().get(`/api/services/${id}`).set('Cookie', sa))
+      .body;
+    expect(read).toMatchObject({
+      partRef: 'BT0123',
+      partCost: '25.50',
+      partCostManual: true,
+    });
+    // A store neither writes nor reads any of it.
+    expect(
+      (await send('patch', store, `/api/services/${id}`, { partCost: 1 }))
+        .status,
+    ).toBe(403);
+    const asStore = (
+      await t.http().get(`/api/services/${id}`).set('Cookie', store)
+    ).body;
+    for (const k of ['partRef', 'partCost', 'partCostManual']) {
+      expect(asStore).not.toHaveProperty(k);
+    }
+    // Bad values are refused.
+    expect(
+      (await send('patch', sa, `/api/services/${id}`, { partCost: -1 })).status,
+    ).toBe(400);
+    expect(
+      (await send('patch', sa, `/api/services/${id}`, { partCost: 1.234 }))
+        .status,
+    ).toBe(400);
+    // Clearing the cost gives the stock part back.
+    await send('patch', sa, `/api/services/${id}`, { partCost: null });
+    expect(await costOf()).toMatchObject({ cost: 20, from: 'inventario' });
+  });
+
   it('keeps the bench time of a rate', async () => {
     const all = (await t.http().get('/api/services').set('Cookie', sa))
       .body as { id: string; name: string }[];
