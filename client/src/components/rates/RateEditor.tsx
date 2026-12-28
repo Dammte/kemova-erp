@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Button, MoneyInput, TextField } from "@/components/ui";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import { formatEur } from "@/lib/format";
-import { marginOf, marginText, partCost, suggestPrice, type PartCosts, type PricingRule } from "./pricing";
+import { VAT, marginOf, marginText, partCost, suggestPrice, type PartCosts, type PricingRule } from "./pricing";
 import styles from "./Rates.module.css";
 
 import { QUALITIES, QUALITY_LABEL, type PartQuality } from "@/lib/qualities";
@@ -251,7 +251,7 @@ export function RateEditor({ id, onSaved, onCancel }: { id: string; onSaved: () 
             ) : (
               <>
                 <span className={styles.muted}>
-                  Pieza {formatEur(cost)} sin IVA ({partCostNow?.today ? "precio del proveedor hoy" : "coste medio de compra"})
+                  Pieza {formatEur(cost)} sin IVA · {formatEur(Math.round(cost * (1 + VAT) * 100) / 100)} con IVA ({partCostNow?.today ? "precio del proveedor hoy" : "coste medio de compra"})
                 </span>
                 {suggested !== null && (
                   <span>

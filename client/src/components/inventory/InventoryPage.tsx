@@ -14,7 +14,7 @@ import { InvoiceImport } from "./InvoiceImport";
 import { ReceiveSupplierOrder } from "./ReceiveSupplierOrder";
 import { PartOrders } from "./PartOrders";
 import { StockBadge } from "./StockBadge";
-import { margin, partsFileName, partsSheet, summaryLine, type PartExport, type PartPage } from "./inventory";
+import { margin, withVat, partsFileName, partsSheet, summaryLine, type PartExport, type PartPage } from "./inventory";
 import styles from "./Inventory.module.css";
 
 /**
@@ -374,6 +374,9 @@ function PartsList() {
                     </td>
                     <td className={`${styles.num} ${styles.cost}`}>
                       {p.costPrice !== null ? formatEur(p.costPrice) : "—"}
+                      {p.costPrice !== null && Number(p.costPrice) > 0 && (
+                        <span className={styles.muted}> {formatEur(withVat(p.costPrice))} con IVA</span>
+                      )}
                     </td>
                     <td className={`${styles.num} ${styles.wide}`}>
                       {Number(p.salesPrice) ? formatEur(p.salesPrice) : "—"}
