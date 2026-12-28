@@ -74,8 +74,8 @@ export function navFor(role: Role, shipments = false): NavSections {
       settings: [CATALOG, TEMPLATES, USERS, STORE, TRASH, BACKUP],
     };
   }
-  // Envíos and Dinero are for the partners only (Daniel, 2026-12-03).
-  return { main: [PANEL, ORDERS, LOCATE, QUOTES, RATES, CLIENTS], settings: [TEMPLATES, EXPORT] };
+  // Envíos and Dinero are for the partners only (Daniel, 2026-12-03); a store reads its own invoices (2026-12-28).
+  return { main: [PANEL, ORDERS, LOCATE, QUOTES, RATES, CLIENTS, BILLING], settings: [TEMPLATES, EXPORT] };
 }
 
 /**

@@ -69,6 +69,7 @@ beforeEach(() => {
     if (url === "/api/stores" && init?.method === "POST") return json({ id: "s9" }, 201);
     if (url === "/api/stores") return json(STORES);
     if (url === "/api/users") return json(USERS);
+    if (url.endsWith("/invoices")) return json([]);
     if (url.endsWith("/commission-history"))
       return json([
         { id: "h2", type: "percent", value: "15.00", createdAt: "2026-09-01T10:00:00Z", changedBy: { id: "me", fullName: "Ana Rojo" } },

@@ -19,6 +19,7 @@ import { CreateStoreDto } from './dto/create-store.dto';
 import { SetStoreGrantDto } from './dto/set-store-grant.dto';
 import { SettleCommissionDto } from './dto/settle-commission.dto';
 import { UpdateStoreDto } from './dto/update-store.dto';
+import { InvoiceReportsService } from './invoice-reports.service';
 import { StoreGrantsService } from './store-grants.service';
 import { StoresService } from './stores.service';
 
@@ -27,6 +28,7 @@ export class StoresController {
   constructor(
     private readonly storesService: StoresService,
     private readonly grants: StoreGrantsService,
+    private readonly invoiceReports: InvoiceReportsService,
   ) {}
 
   @Get()
@@ -59,6 +61,15 @@ export class StoresController {
     @Query('month') month?: string,
   ) {
     return this.storesService.commissionMonth(id, month, actor);
+  }
+
+  /** The invoices Kemova has issued to the store (registered in Odoo). */
+  @Get(':id/invoices')
+  invoices(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() actor: AuthUser,
+  ) {
+    return this.invoiceReports.forStore(id, actor);
   }
 
   /** Records what the store handed over for a finished month (partners only). */
