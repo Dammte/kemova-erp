@@ -21,6 +21,7 @@ import {
 } from "@/components/ui";
 import num from "@/components/ui/Numeric.module.css";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
+import { withVat } from "../inventory/inventory";
 import { formatEur } from "@/lib/format";
 import { formatDay } from "@/components/stores/stores";
 import { shortDate } from "./orders";
@@ -467,6 +468,8 @@ function ReturnCard({ id, onClose, onChanged, onDeleted }: CardProps) {
           <dd>{ret.supplier}</dd>
           <dt>Valor sin IVA</dt>
           <dd>{unitsAndValue(ret)}</dd>
+          <dt>Valor con IVA</dt>
+          <dd>{formatEur(withVat(ret.expected))}</dd>
           <dt>Creada</dt>
           <dd>
             {formatDay(ret.createdAt)}
@@ -647,6 +650,7 @@ function SentLines({ lines }: { lines: ReturnLine[] }) {
             <th>Cant.</th>
             <th>Motivo</th>
             <th>Coste ud. sin IVA</th>
+            <th>Con IVA</th>
           </tr>
         </thead>
         <tbody>
@@ -659,6 +663,7 @@ function SentLines({ lines }: { lines: ReturnLine[] }) {
               <td>{l.quantity}</td>
               <td>{REASON_LABEL[l.reason]}</td>
               <td>{formatEur(l.unitCost)}</td>
+              <td>{formatEur(withVat(l.unitCost))}</td>
             </tr>
           ))}
         </tbody>
@@ -827,6 +832,8 @@ function CreditSection({ ret, busy, act }: { ret: ReturnDetail; busy: string | n
         <dl className={styles.facts}>
           <dt>Abonado sin IVA</dt>
           <dd>{formatEur(ret.creditAmount)}</dd>
+          <dt>Abonado con IVA</dt>
+          <dd>{formatEur(withVat(ret.creditAmount ?? 0))}</dd>
           <dt>Nº de abono</dt>
           <dd>{ret.creditRef ?? "—"}</dd>
           <dt>Fecha</dt>

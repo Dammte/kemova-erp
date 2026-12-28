@@ -21,6 +21,9 @@ vi.mock("@/components/auth/AuthProvider", () => ({
 
 const TOTALS: FinanceSummary["totals"] = {
   income: "2000.00",
+  incomeGross: "2420.00",
+  partsGross: "605.00",
+  expensesGross: "700.00",
   parts: "500.00",
   expenses: "590.00",
   cash: "0.00",
@@ -96,6 +99,10 @@ describe("FinancePage", () => {
     const tiles = screen.getByRole("region", { name: "Resultado del periodo" });
     expect(within(tiles).getByText("Beneficio")).toBeTruthy();
     expect(tiles.textContent).toContain("910,00");
+    // Net and VAT-inclusive figures together.
+    expect(tiles.textContent).toContain("2.420,00");
+    expect(tiles.textContent).toContain("605,00");
+    expect(tiles.textContent).toContain("700,00");
     expect(
       screen.getByText(/cubres los gastos fijos con 10 reparaciones/),
     ).toBeTruthy();

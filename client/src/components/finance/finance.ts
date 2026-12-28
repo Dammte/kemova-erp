@@ -50,6 +50,10 @@ export interface FinanceMonth {
   directIncome: string;
   partnerIncome: string;
   income: string;
+  /** With VAT, same figures as income / parts / expenses (display only). */
+  incomeGross?: string;
+  partsGross?: string;
+  expensesGross?: string;
   parts: string;
   expenses: string;
   fixedExpenses: string;
@@ -79,6 +83,9 @@ export interface FinanceSummary {
   months: FinanceMonth[];
   totals: {
     income: string;
+    incomeGross?: string;
+    partsGross?: string;
+    expensesGross?: string;
     parts: string;
     expenses: string;
     cash: string;

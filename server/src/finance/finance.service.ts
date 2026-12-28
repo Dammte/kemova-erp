@@ -66,6 +66,10 @@ export interface FinanceMonth {
   commissions: string;
   /** Without VAT. */
   income: string;
+  /** Same figures with VAT (what was charged / paid), for display only. */
+  incomeGross: string;
+  partsGross: string;
+  expensesGross: string;
   /** Without VAT: parts bought (purchase invoices). */
   parts: string;
   /** Without VAT: the month's costs, paid or not. */
@@ -421,6 +425,9 @@ export class FinanceService {
         partnerIncome: euros(p),
         commissions: euros(cents(commission.get(month)?.v)),
         income: euros(income),
+        incomeGross: euros(gross),
+        partsGross: euros(partsNet + Math.round((partsNet * VAT) / 100)),
+        expensesGross: euros(net + costVat),
         parts: euros(partsNet),
         expenses: euros(net),
         fixedExpenses: euros(fixed),
@@ -458,6 +465,9 @@ export class FinanceService {
       months: rows,
       totals: {
         income: euros(income),
+        incomeGross: euros(sum('incomeGross')),
+        partsGross: euros(sum('partsGross')),
+        expensesGross: euros(sum('expensesGross')),
         parts: euros(partsTotal),
         expenses: euros(sum('expenses')),
         cash: euros(sum('cash')),

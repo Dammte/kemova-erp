@@ -115,17 +115,17 @@ export function FinancePage() {
             <KpiTile
               label="Ingresos"
               value={formatEur(t.income)}
-              sub="Cobrado a clientes, sin IVA"
+              sub={withVatSub("Cobrado a clientes, sin IVA", t.incomeGross)}
             />
             <KpiTile
               label="Piezas"
               value={formatEur(t.parts)}
-              sub="Coste de los repuestos usados"
+              sub={withVatSub("Coste de los repuestos, sin IVA", t.partsGross)}
             />
             <KpiTile
               label="Gastos"
               value={formatEur(t.expenses)}
-              sub="Fijos y sueltos del periodo"
+              sub={withVatSub("Fijos y sueltos, sin IVA", t.expensesGross)}
             />
             {hasCash && (
               <KpiTile
@@ -307,6 +307,10 @@ export function FinancePage() {
 const quietMonth = (m: FinanceMonth) =>
   m.repairs === 0 &&
   allZero(m.income, m.parts, m.expenses, m.cash, m.profit, m.commissions);
+
+/** «<text> · X € con IVA» when the server sent the VAT-inclusive figure. */
+const withVatSub = (text: string, gross?: string) =>
+  gross === undefined ? text : `${text} · ${formatEur(gross)} con IVA`;
 
 function MonthRow({
   m,
