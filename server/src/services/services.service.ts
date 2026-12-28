@@ -144,7 +144,13 @@ export class ServicesService implements OnApplicationBootstrap {
 
   async create(createServiceDto: CreateServiceDto): Promise<Service> {
     try {
-      const newService = this.servicesRepository.create(createServiceDto);
+      const { partCost, ...rest } = createServiceDto;
+      const newService = this.servicesRepository.create({
+        ...rest,
+        ...(partCost !== undefined && {
+          partCost: partCost === null ? null : partCost.toFixed(2),
+        }),
+      });
       return await this.servicesRepository.save(newService);
     } catch (error) {
       throw new BadRequestException(
@@ -500,20 +506,25 @@ export class ServicesService implements OnApplicationBootstrap {
       const part = withStock ? s.inventory : null;
       const stockCost = part ? partCost(part) : null;
       // The linked stock part first; else the part the rate was priced with.
-      const priced =
-        stockCost !== null
+      // A cost typed by hand wins over the stock part's (Daniel, 2026-12-28).
+      const own =
+        withStock && s.partCost !== null
           ? {
-              cost: stockCost,
-              ref: part?.supplierRef ?? null,
-              from: 'inventario' as const,
+              cost: Number(s.partCost),
+              ref: s.partRef,
+              from: 'tarifa' as const,
             }
-          : withStock && s.partCost !== null
+          : null;
+      const priced =
+        s.partCostManual && own
+          ? own
+          : stockCost !== null
             ? {
-                cost: Number(s.partCost),
-                ref: s.partRef,
-                from: 'tarifa' as const,
+                cost: stockCost,
+                ref: part?.supplierRef ?? null,
+                from: 'inventario' as const,
               }
-            : null;
+            : own;
       const cost = priced?.cost ?? null;
       const units = part ? (part.stock ?? 0) : 0;
       return {
@@ -612,7 +623,14 @@ export class ServicesService implements OnApplicationBootstrap {
       ) {
         service.estimatedPrice = false;
       }
-      Object.assign(service, updateServiceDto);
+      const { partRef, partCost, ...rest } = updateServiceDto;
+      Object.assign(service, rest);
+      if (partRef !== undefined) service.partRef = partRef?.trim() || null;
+      if (partCost !== undefined) {
+        service.partCost = partCost === null ? null : partCost.toFixed(2);
+        // Without a cost there is nothing to prefer over the stock part.
+        if (partCost === null) service.partCostManual = false;
+      }
       return await this.servicesRepository.save(service);
     } catch (error) {
       throw new BadRequestException(

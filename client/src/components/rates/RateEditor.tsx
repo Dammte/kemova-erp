@@ -22,6 +22,11 @@ interface ServiceDetail {
   quality: Quality;
   inventoryId: string | null;
   labourMinutes: number | null;
+  /** Owner only: the part this rate was priced with, before VAT. */
+  partRef?: string | null;
+  partCost?: string | null;
+  /** The owner typed the cost: it wins over the stock part's. */
+  partCostManual?: boolean;
 }
 interface Option {
   id: string;
@@ -86,6 +91,8 @@ export function modelOptions(
  * Partners only: the price, time, model, quality and part of one rate, so the
  * price list can group it by model and say whether the part is in stock.
  */
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
 export function RateEditor({ id, onSaved, onCancel }: { id: string; onSaved: () => void; onCancel: () => void }) {
   const [form, setForm] = useState<ServiceDetail | null>(null);
   const [models, setModels] = useState<Option[]>([]);
@@ -95,6 +102,9 @@ export function RateEditor({ id, onSaved, onCancel }: { id: string; onSaved: () 
   const [failed, setFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // The part's cost as the owner reads it on RPHONE, VAT included (null: not typed by hand).
+  const [handCost, setHandCost] = useState<number | null>(null);
+  const [partRef, setPartRef] = useState("");
 
   useEffect(() => {
     let live = true;
@@ -113,6 +123,9 @@ export function RateEditor({ id, onSaved, onCancel }: { id: string; onSaved: () 
       .then(([service, m, b, inv, r, catalog]) => {
         if (!live) return;
         setForm({ ...service, labourMinutes: service.labourMinutes ?? null });
+        const stored = service.partCost != null ? Number(service.partCost) : null;
+        setHandCost(service.partCostManual && stored !== null ? round2(stored * (1 + VAT)) : null);
+        setPartRef(service.partRef ?? "");
         setModels(modelOptions(m, b, service.modelId));
         setRule(r);
         setGeneral(catalog);
@@ -147,7 +160,13 @@ export function RateEditor({ id, onSaved, onCancel }: { id: string; onSaved: () 
         : null;
   // «Coste y margen»: the part's cost gives a suggestion and the margin.
   const partCostNow = parts.find((p) => p.id === form.inventoryId)?.cost ?? null;
-  const cost = partCostNow?.cost ?? null;
+  const storedNet = form.partCost != null ? Number(form.partCost) : null;
+  // The hand-typed cost wins, then the stock part's, then the one the rate came with.
+  const handNet = handCost !== null ? round2(handCost / (1 + VAT)) : null;
+  const cost = handNet ?? partCostNow?.cost ?? storedNet;
+  const costFrom = handNet !== null ? "escrito a mano" : partCostNow ? (partCostNow.today ? "precio del proveedor hoy" : "coste medio de compra") : "el de la tarifa";
+  // What the saved rate already says, to offer going back to the stock part's cost.
+  const canUseStock = partCostNow !== null || storedNet !== null;
   const fallback = form.labourMinutes === null ? generalMinutes(general, form) : null;
   const suggested = rule && cost !== null ? suggestPrice(cost, form.labourMinutes ?? fallback, rule) : null;
   const margin = rule && cost !== null && price > 0 ? marginOf(price, cost, rule) : null;
@@ -170,6 +189,12 @@ export function RateEditor({ id, onSaved, onCancel }: { id: string; onSaved: () 
           quality: form.quality,
           inventoryId: form.inventoryId,
           labourMinutes: form.labourMinutes,
+          partRef: partRef.trim() || null,
+          ...(handNet !== null
+            ? { partCost: handNet, partCostManual: true }
+            : form.partCostManual
+              ? { partCostManual: false }
+              : {}),
         }),
       });
       if (!res.ok) {
@@ -244,23 +269,49 @@ export function RateEditor({ id, onSaved, onCancel }: { id: string; onSaved: () 
             set({ labourMinutes: v === "" ? null : /^\d+$/.test(v) ? Number(v) : NaN });
           }}
         />
+        <TextField
+          label="Referencia de la pieza"
+          hint="La del proveedor, p. ej. PT3416."
+          value={partRef}
+          maxLength={40}
+          onChange={(e) => setPartRef(e.target.value)}
+        />
+        <div>
+          <MoneyInput
+            label="Coste de la pieza (con IVA)"
+            hint={
+              handCost === null
+                ? "Escríbelo tal como sale en RPHONE (IVA y tu 5 % ya incluidos) si el que usa la tarifa está mal."
+                : `Se guarda sin IVA: ${formatEur(handNet ?? 0)}.`
+            }
+            placeholder={cost !== null ? String(round2(cost * (1 + VAT))).replace(".", ",") : undefined}
+            value={handCost}
+            onChange={setHandCost}
+          />
+          {handCost !== null && canUseStock && (
+            <button type="button" className={styles.edit} onClick={() => setHandCost(null)}>
+              Volver al coste anterior
+            </button>
+          )}
+        </div>
         {rule && (
           <p className={styles.pricing} aria-label="Precio sugerido">
             {cost === null ? (
-              <span className={styles.muted}>Enlaza una pieza con coste para ver el precio sugerido y el margen.</span>
+              <span className={styles.muted}>Escribe el coste de la pieza (o enlaza una con coste) para ver el precio recomendado y el margen.</span>
             ) : (
               <>
                 <span className={styles.muted}>
-                  Pieza {formatEur(cost)} sin IVA · {formatEur(Math.round(cost * (1 + VAT) * 100) / 100)} con IVA ({partCostNow?.today ? "precio del proveedor hoy" : "coste medio de compra"})
+                  Pieza {formatEur(cost)} sin IVA · {formatEur(round2(cost * (1 + VAT)))} con IVA ({costFrom})
                 </span>
                 {suggested !== null && (
                   <span>
-                    Sugerido <strong>{formatEur(suggested)}</strong>{" "}
+                    Recomendado <strong>{formatEur(suggested)}</strong>{" "}
                     {suggested !== price && (
                       <button type="button" className={styles.edit} onClick={() => set({ price: String(suggested) })}>
                         Usar
                       </button>
                     )}
+                    {suggested === price && <span className={styles.muted}>(el precio puesto)</span>}
                   </span>
                 )}
                 {margin && (
