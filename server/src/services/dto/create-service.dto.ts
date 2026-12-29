@@ -218,4 +218,20 @@ export class CreateServiceDto {
     required: false,
   })
   partCostManual?: boolean;
+
+  @ValidateIf((_, v) => v !== null && v !== undefined)
+  @IsNumber(
+    { maxDecimalPlaces: 2 },
+    { message: 'El precio B2B debe tener como máximo 2 decimales' },
+  )
+  @Min(0, { message: 'El precio B2B no puede ser negativo' })
+  @Max(99999999, { message: 'El precio B2B es demasiado alto' })
+  @Type(() => Number)
+  @ApiProperty({
+    description:
+      'Precio B2B SIN IVA: lo que Kemova factura a una tienda en modo B2B (solo el propietario)',
+    required: false,
+    nullable: true,
+  })
+  b2bPrice?: number | null;
 }

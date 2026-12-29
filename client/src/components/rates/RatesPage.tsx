@@ -10,6 +10,7 @@ import { formatEur } from "@/lib/format";
 import { formatMoneyInput, parseMoney } from "@/lib/money";
 import { QUALITY_LABEL, qualityLabel } from "@/lib/qualities";
 import {
+  b2bLines,
   breakdownLines,
   buildMatrix,
   cellRate,
@@ -209,6 +210,21 @@ function Breakdown({ rows }: { rows: RateRow[] }) {
       <p className={styles.muted}>
         Si la orden llega por una tienda aliada, a lo que te queda se le resta su comisión.
       </p>
+      {row.b2b && (
+        <dl aria-label="Tienda B2B">
+          {b2bLines(row.b2b).map((l) => (
+            <div key={l.label} className={l.kind === "result" ? styles.result : l.kind === "minus" ? styles.resultLow : undefined}>
+              <dt>{l.label}</dt>
+              <dd>{l.amount}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {row.b2b?.negative && (
+        <p className={styles.low} role="alert">
+          El B2B supera el precio recomendado: una tienda B2B perdería dinero con esta tarifa.
+        </p>
+      )}
     </section>
   );
 }

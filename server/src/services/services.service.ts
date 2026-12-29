@@ -23,7 +23,14 @@ import { UpdateServiceDto } from './dto/update-service.dto';
 import { foldSql, likeTerms } from '../common/text-search';
 import { PricingSettings } from './entities/pricing-settings.entity';
 import { PricingSettingsDto } from './dto/pricing-settings.dto';
-import { breakdownOf, marginOf, partCost, type RateBreakdown } from './pricing';
+import {
+  b2bOf,
+  breakdownOf,
+  marginOf,
+  partCost,
+  type RateB2b,
+  type RateBreakdown,
+} from './pricing';
 import { DEFAULT_SERVICES } from './default-services';
 import { estimatesFor } from './estimated-rates';
 import {
@@ -93,6 +100,11 @@ export interface RateRow {
   margin: { amount: number; pct: number; low: boolean } | null;
   /** Only for SUPER_ADMIN: how the price breaks down; null when hidden. */
   breakdown: RateBreakdown | null;
+  /**
+   * Only for SUPER_ADMIN: the B2B price and what it leaves each side; null
+   * when hidden or when the rate has no B2B price yet.
+   */
+  b2b: RateB2b | null;
 }
 
 /** One service of the catalog (design 3.5). */
@@ -192,9 +204,12 @@ export class ServicesService implements OnApplicationBootstrap {
       throw new BadRequestException(SCREEN_QUALITIES_MESSAGE);
     }
     try {
-      const { partCost, ...rest } = withMarket(createServiceDto);
+      const { partCost, b2bPrice, ...rest } = withMarket(createServiceDto);
       const newService = this.servicesRepository.create({
         ...rest,
+        ...(b2bPrice !== undefined && {
+          b2bPrice: b2bPrice === null ? null : b2bPrice.toFixed(2),
+        }),
         ...(partCost !== undefined && {
           partCost: partCost === null ? null : partCost.toFixed(2),
         }),
@@ -651,6 +666,10 @@ export class ServicesService implements OnApplicationBootstrap {
         breakdown: rule
           ? breakdownOf(Number(s.price), priced, s.labourMinutes, rule)
           : null,
+        b2b:
+          withStock && s.b2bPrice !== null && s.b2bPrice !== undefined
+            ? b2bOf(Number(s.b2bPrice), Number(s.price), cost)
+            : null,
       };
     });
   }
@@ -743,8 +762,12 @@ export class ServicesService implements OnApplicationBootstrap {
       ) {
         service.estimatedPrice = false;
       }
-      const { partRef, partCost, ...rest } = withMarket(updateServiceDto);
+      const { partRef, partCost, b2bPrice, ...rest } =
+        withMarket(updateServiceDto);
       Object.assign(service, rest);
+      if (b2bPrice !== undefined) {
+        service.b2bPrice = b2bPrice === null ? null : b2bPrice.toFixed(2);
+      }
       if (partRef !== undefined) service.partRef = partRef?.trim() || null;
       if (partCost !== undefined) {
         service.partCost = partCost === null ? null : partCost.toFixed(2);

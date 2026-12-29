@@ -62,6 +62,7 @@ export const SERVICE_PRIVATE_COLUMNS = [
   'marketEvidence',
   'marketCheckedAt',
   'partCostManual',
+  'b2bPrice',
 ] as const;
 
 export const MARKET_EVIDENCE = [
@@ -80,6 +81,7 @@ export const QUALITY_CHECK = SERVICE_QUALITIES.map((q) => `'${q}'`).join(', ');
   'CHK_services_market',
   `("marketMin" IS NULL OR "marketMin" >= 0) AND ("marketMax" IS NULL OR "marketMax" >= 0) AND ("marketMedian" IS NULL OR "marketMedian" >= 0) AND ("marketEvidence" IS NULL OR "marketEvidence" IN ('comparable', 'orientativa', 'insuficiente'))`,
 )
+@Check('CHK_services_b2b_price', `"b2bPrice" IS NULL OR "b2bPrice" >= 0`)
 @Check('CHK_services_quality', `"quality" IN (${QUALITY_CHECK})`)
 export class Service {
   @PrimaryGeneratedColumn('uuid')
@@ -206,6 +208,21 @@ export class Service {
    */
   @Column({ type: 'boolean', default: false, select: false })
   partCostManual: boolean;
+
+  /**
+   * What Kemova invoices a partner store on the B2B model for this repair,
+   * before VAT (Daniel, 2026-12-29). The rate's `price` stays the recommended
+   * price for the customer. Private like the costs: only the owner reads it
+   * here; the stores that use it get it through their own view.
+   */
+  @Column({
+    type: 'decimal',
+    precision: 10,
+    scale: 2,
+    nullable: true,
+    select: false,
+  })
+  b2bPrice: string | null;
 
   /**
    * Public market prices for this rate, with VAT, as a guide so Kemova does not
