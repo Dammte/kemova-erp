@@ -9,6 +9,9 @@
  *
  * Optional: --ocultar-todas hides the old qualities even when the model
  * would be left without an Oled (by default those stay offered and are listed).
+ * --compatible-como-oled: a «compatible» screen on a model with no Oled becomes
+ * its Oled (Daniel, 2026-12-29). The ones on models that are OLED from the factory
+ * may be LCD/Incell, so they are listed in compatible-a-oled.csv to check.
  * Make a database copy before --aplicar and --deshacer.
  */
 import 'reflect-metadata';
@@ -44,7 +47,7 @@ async function main() {
   const undo = arg('deshacer');
   if (!out && !undo) {
     console.error(
-      'Uso: --salida <carpeta> [--aplicar] [--ocultar-todas] | --deshacer <archivo.csv>',
+      'Uso: --salida <carpeta> [--aplicar] [--ocultar-todas] [--compatible-como-oled] | --deshacer <archivo.csv>',
     );
     process.exit(2);
   }
@@ -76,6 +79,7 @@ async function main() {
     );
     const plan = planScreens(groups, {
       hideAll: flag('ocultar-todas'),
+      compatibleAsOled: flag('compatible-como-oled'),
     });
     const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
     const dir = join(out!, `pantallas-${stamp}`);
@@ -122,6 +126,25 @@ async function main() {
         ]),
       ]),
     );
+    if (flag('compatible-como-oled')) {
+      const rows = plan.actions.flatMap((a) => {
+        if (a.kind !== 'relabel' || a.from !== 'compatible') return [];
+        const g = owner(a);
+        const r = g.rates.find((x) => x.id === a.id);
+        return [
+          [
+            g.brand,
+            g.name,
+            g.screenType === 'lcd' ? 'LCD de fábrica' : 'OLED de fábrica',
+            r?.price ?? '',
+          ],
+        ];
+      });
+      writeFileSync(
+        join(dir, 'compatible-a-oled.csv'),
+        csv([['marca', 'modelo', 'pantalla_de_fabrica', 'precio'], ...rows]),
+      );
+    }
     const count = (k: string) =>
       plan.actions.filter((a) => a.kind === k).length;
     console.log(

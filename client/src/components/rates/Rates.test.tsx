@@ -139,23 +139,15 @@ describe("RatesPage", () => {
     expect(models()).toEqual(["Galaxy A54Samsung", "iPhone 13Apple", "General"]);
     const battery = within(matrix()).getByRole("button", { name: /^Batería Galaxy A54: 55,00/ });
     expect(battery.textContent).toMatch(/55,00\s€stock 4/);
-    // «Original» shows the other price, and its stock.
-    fireEvent.click(screen.getByRole("radio", { name: "Original" }));
-    expect(within(matrix()).getByRole("button", { name: /^Batería Galaxy A54: 79,00/ }).textContent).toContain("sin stock");
-    // The screen has no original: it says so and keeps the compatible price.
-    expect(within(matrix()).getByRole("button", { name: /^Pantalla iPhone 13: 149,00/ }).textContent).toContain("solo compatible");
+    // There is no quality selector: each cell starts on its cheapest price.
+    expect(screen.queryByRole("radio", { name: "Original" })).toBeNull();
     expect(within(matrix()).getAllByLabelText("No se hace").length).toBe(8);
   });
 
   it("starts on the cheapest price of each cell, saying how many qualities it has", async () => {
     await show();
-    expect(screen.getAllByRole("radio").map((r) => r.closest("label")?.textContent)).toEqual(
-      expect.arrayContaining(["Desde", "Compatible", "Original"]),
-    );
-    expect((screen.getByRole("radio", { name: "Desde" }) as HTMLInputElement).checked).toBe(true);
+    expect(screen.queryByRole("group", { name: "Calidad de la pieza" })).toBeNull();
     expect(within(matrix()).getByRole("button", { name: /^Batería Galaxy A54: 55,00/ }).textContent).toContain("stock 4");
-    fireEvent.click(screen.getByRole("radio", { name: "Original" }));
-    fireEvent.click(screen.getByRole("radio", { name: "Desde" }));
     filter("pantalla");
     expect(within(matrix()).getByRole("button", { name: /^Pantalla iPhone 13: 149,00/ }).textContent).not.toContain("calidades");
   });
@@ -401,11 +393,6 @@ describe("RatesPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Editar matriz" }));
     const field = screen.getByRole("textbox", { name: "Precio Batería Galaxy A54" }) as HTMLInputElement;
     expect(field.value).toBe("55,00");
-    // Only the quality shown: the screen has no original, so it is not a field there.
-    fireEvent.click(screen.getByRole("radio", { name: "Original" }));
-    expect((screen.getByRole("textbox", { name: "Precio Batería Galaxy A54" }) as HTMLInputElement).value).toBe("79,00");
-    expect(screen.queryByRole("textbox", { name: "Precio Pantalla iPhone 13" })).toBeNull();
-    fireEvent.click(screen.getByRole("radio", { name: "Compatible" }));
 
     const battery = screen.getByRole("textbox", { name: "Precio Batería Galaxy A54" });
     fireEvent.change(battery, { target: { value: "abc" } });
