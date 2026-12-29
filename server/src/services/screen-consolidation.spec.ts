@@ -118,4 +118,23 @@ describe('screen consolidation', () => {
     expect(kinds(done)).toEqual(['hide:c:']);
     expect(planScreens([model('Nada', [])]).actions).toEqual([]);
   });
+
+  it('plans «Pantalla» and «Pantalla + batería» of one LCD model apart, turning it to LCD once', () => {
+    const apple = (name: string, rates: ScreenRate[]) =>
+      model(name, rates, { id: 'm11', brand: 'Apple', baseName: 'iPhone 11' });
+    const plan = planScreens([
+      apple('iPhone 11', [rate('a', 'compatible'), rate('b', 'service_pack')]),
+      apple('iPhone 11 (pantalla + batería)', [
+        rate('c', 'compatible'),
+        rate('d', 'service_pack'),
+      ]),
+    ]);
+    expect(plan.actions.filter((a) => a.kind === 'screenType')).toHaveLength(1);
+    expect(
+      plan.actions
+        .filter((a) => a.kind === 'relabel')
+        .map((a) => `${a.id}:${a.to}`)
+        .sort(),
+    ).toEqual(['a:oled', 'b:original', 'c:oled', 'd:original']);
+  });
 });

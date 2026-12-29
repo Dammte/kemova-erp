@@ -29,9 +29,9 @@ const fold = (s: string) =>
     .trim()
     .toLowerCase();
 
-/** «Pantalla»: the repair whose quality is limited. «Pantalla + batería» is another repair. */
+/** «Pantalla» and «Pantalla + batería» (Daniel, 2026-12-29): the repairs whose quality is limited. */
 export const isScreenRepair = (category: string | null | undefined): boolean =>
-  fold(category ?? '') === 'pantalla';
+  ['pantalla', 'pantalla + bateria'].includes(fold(category ?? ''));
 
 /** Whether a rate offered to customers may have this quality. */
 export function qualityAllowed(

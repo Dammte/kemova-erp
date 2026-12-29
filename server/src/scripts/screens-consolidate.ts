@@ -70,14 +70,19 @@ async function main() {
       return;
     }
 
-    const byModel = new Map((await loadScreenModels(db)).map((m) => [m.id, m]));
-    const plan = planScreens([...byModel.values()], {
+    const groups = await loadScreenModels(db);
+    const byRate = new Map(
+      groups.flatMap((g) => g.rates.map((r) => [r.id, g])),
+    );
+    const plan = planScreens(groups, {
       hideAll: flag('ocultar-todas'),
     });
     const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
     const dir = join(out!, `pantallas-${stamp}`);
     mkdirSync(dir, { recursive: true });
-    const model = (id: string) => byModel.get(id)!;
+    const owner = (a: (typeof plan.actions)[number]) =>
+      ('id' in a ? byRate.get(a.id) : undefined) ??
+      groups.find((g) => g.id === a.modelId)!;
     writeFileSync(
       join(dir, 'plan.csv'),
       csv([
@@ -91,8 +96,8 @@ async function main() {
         ],
         ...plan.actions.map((a) => [
           a.kind,
-          model(a.modelId).brand,
-          model(a.modelId).name,
+          owner(a).brand,
+          owner(a).name,
           'id' in a ? a.id : '',
           'from' in a ? a.from : '',
           a.kind === 'relabel' ? a.to : a.kind === 'hide' ? 'oculta' : a.to,
@@ -120,7 +125,7 @@ async function main() {
     const count = (k: string) =>
       plan.actions.filter((a) => a.kind === k).length;
     console.log(
-      `Modelos con pantalla: ${byModel.size}. Cambiar a LCD: ${count('screenType')}. Renombrar: ${count('relabel')}. Ocultar: ${count('hide')}. A revisar: ${plan.review.length + plan.kept.length}.`,
+      `Pantallas por modelo (Pantalla y Pantalla + batería): ${groups.length}. Cambiar a LCD: ${count('screenType')}. Renombrar: ${count('relabel')}. Ocultar: ${count('hide')}. A revisar: ${plan.review.length + plan.kept.length}.`,
     );
     console.log(`Informe en ${dir}`);
     if (!flag('aplicar')) {

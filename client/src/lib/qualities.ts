@@ -55,6 +55,6 @@ export const qualityLabel = (q: string | null | undefined, screenType?: ScreenTy
 /** Screens are offered in these two qualities only (Daniel, 2026-12-28). */
 export const SCREEN_QUALITIES: PartQuality[] = ["oled", "original"];
 
-/** «Pantalla»: the repair whose quality is limited to the two above. */
+/** «Pantalla» and «Pantalla + batería»: the repairs whose quality is limited to the two above. */
 export const isScreenRepair = (category: string | null | undefined): boolean =>
-  (category ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase() === "pantalla";
+  ["pantalla", "pantalla + bateria"].includes((category ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toLowerCase());
