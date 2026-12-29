@@ -15,7 +15,6 @@ import {
   cellRate,
   choicesFor,
   pushRecent,
-  qualitiesIn,
   readRecent,
   whatsappText,
   type Choice,
@@ -275,7 +274,8 @@ function RateCard({
  */
 export function RatesPage() {
   const [filter, setFilter] = useState("");
-  const [quality, setQuality] = useState<Quality>("desde");
+  // Each cell shows its cheapest price; the other qualities are in the card of the cell.
+  const quality: Quality = "desde";
   const [rows, setRows] = useState<RateRow[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
@@ -308,10 +308,6 @@ export function RatesPage() {
   }, [reload]);
 
   const matrix = buildMatrix(rows ?? [], filter);
-  const shown: [Quality, string][] = [
-    ["desde", "Desde"],
-    ...qualitiesIn(rows ?? []).map((q) => [q, QUALITY_LABEL[q]] as [Quality, string]),
-  ];
   const cellKey = (rowKey: string, repair: string) => `${rowKey}|${repair}`;
   const pickedGroup = picked
     ? matrix.rows.flatMap((r) => Object.entries(r.cells).map(([repair, g]) => [cellKey(r.key, repair), g] as const))
@@ -365,12 +361,6 @@ export function RatesPage() {
             }}
           />
         </div>
-        <SegmentedControl
-          label="Calidad de la pieza"
-          options={shown.map(([q, label]) => ({ value: q, label }))}
-          value={quality}
-          onChange={setQuality}
-        />
         {onEdit && (
           <Button size="sm" variant={editMatrix ? "primary" : "secondary"} onClick={() => setEditMatrix((on) => !on)}>
             {editMatrix ? "Terminar edición" : "Editar matriz"}

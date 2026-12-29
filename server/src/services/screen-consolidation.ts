@@ -80,6 +80,12 @@ export function isLcdFromFactory(
 export interface PlanOptions {
   /** Also hide the old-quality rates when a model ends with only one of the two. */
   hideAll?: boolean;
+  /**
+   * Daniel (2026-12-29): a «compatible» screen on a model with no Oled becomes
+   * its Oled, so the word «compatible» is not offered on screens. It may be an
+   * LCD or Incell on an OLED model: the script lists those for review.
+   */
+  compatibleAsOled?: boolean;
 }
 
 export function planScreens(
@@ -113,7 +119,10 @@ export function planScreens(
     const pick = (list: ServiceQuality[]) => list.map(offered).find(Boolean);
     const hasOled = offered('oled');
     const hasOriginal = offered('original');
-    const oled = hasOled ? undefined : pick(OLED_FROM[screenType]);
+    const oled = hasOled
+      ? undefined
+      : (pick(OLED_FROM[screenType]) ??
+        (opts.compatibleAsOled ? offered('compatible') : undefined));
     const original = hasOriginal ? undefined : pick(ORIGINAL_FROM);
     if (!hasOled && !oled && !hasOriginal && !original) {
       plan.review.push({

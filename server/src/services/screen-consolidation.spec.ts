@@ -119,6 +119,18 @@ describe('screen consolidation', () => {
     expect(planScreens([model('Nada', [])]).actions).toEqual([]);
   });
 
+  it('turns a compatible screen into the Oled of a model that has none, when asked', () => {
+    const m = model('Galaxy S21 Ultra', [
+      rate('c', 'compatible'),
+      rate('o', 'original'),
+    ]);
+    expect(kinds(m)).toEqual([]);
+    expect(kinds(m, { compatibleAsOled: true })).toEqual(['relabel:c:oled']);
+    const only = model('iPad Pro 13 M4', [rate('c', 'compatible')]);
+    expect(planScreens([only]).review).toHaveLength(1);
+    expect(kinds(only, { compatibleAsOled: true })).toEqual(['relabel:c:oled']);
+  });
+
   it('plans «Pantalla» and «Pantalla + batería» of one LCD model apart, turning it to LCD once', () => {
     const apple = (name: string, rates: ScreenRate[]) =>
       model(name, rates, { id: 'm11', brand: 'Apple', baseName: 'iPhone 11' });
