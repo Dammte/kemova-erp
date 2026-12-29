@@ -31,10 +31,14 @@ export async function loadScreenModels(db: Queryable): Promise<ScreenModel[]> {
   }[];
   const byModel = new Map<string, ScreenModel>();
   for (const r of screenRatesOf(rows)) {
-    const m = byModel.get(r.mid) ?? {
+    // «Pantalla» and «Pantalla + batería» are planned apart.
+    const key = `${r.mid}|${(r.category ?? '').toLowerCase()}`;
+    const bundle = /bater/i.test(r.category ?? '');
+    const m = byModel.get(key) ?? {
       id: r.mid,
       brand: r.brand ?? '',
-      name: r.name,
+      name: bundle ? `${r.name} (pantalla + batería)` : r.name,
+      baseName: r.name,
       deviceType: r.deviceType,
       screenType: r.screenType,
       rates: [],
@@ -45,7 +49,7 @@ export async function loadScreenModels(db: Queryable): Promise<ScreenModel[]> {
       available: r.available,
       price: Number(r.price),
     });
-    byModel.set(r.mid, m);
+    byModel.set(key, m);
   }
   return [...byModel.values()];
 }

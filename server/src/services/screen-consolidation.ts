@@ -19,6 +19,8 @@ export interface ScreenModel {
   id: string;
   brand: string;
   name: string;
+  /** The model's own name when `name` carries the repair too. */
+  baseName?: string;
   deviceType: string | null;
   screenType: ModelScreenType;
   /** The model's rates of the repair «Pantalla». */
@@ -85,20 +87,26 @@ export function planScreens(
   opts: PlanOptions = {},
 ): ScreenPlan {
   const plan: ScreenPlan = { actions: [], review: [], kept: [] };
+  const lcdDone = new Set<string>();
   for (const model of models) {
     const rates = model.rates.filter(
       (r) => r.available || r.quality === 'oled' || r.quality === 'original',
     );
     if (rates.length === 0) continue;
     let screenType = model.screenType;
-    if (screenType === 'oled' && isLcdFromFactory(model)) {
+    if (
+      screenType === 'oled' &&
+      isLcdFromFactory({ ...model, name: model.baseName ?? model.name })
+    ) {
       screenType = 'lcd';
-      plan.actions.push({
-        kind: 'screenType',
-        modelId: model.id,
-        from: 'oled',
-        to: 'lcd',
-      });
+      if (!lcdDone.has(model.id))
+        plan.actions.push({
+          kind: 'screenType',
+          modelId: model.id,
+          from: 'oled',
+          to: 'lcd',
+        });
+      lcdDone.add(model.id);
     }
     const offered = (q: ServiceQuality) =>
       rates.find((r) => r.quality === q && r.available);

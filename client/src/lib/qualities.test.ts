@@ -11,10 +11,11 @@ describe("screen qualities", () => {
     expect(qualityLabel(null)).toBe("");
   });
 
-  it("recognises the screen repair, not «pantalla + batería»", () => {
+  it("recognises the screen repairs, with or without the battery", () => {
     expect(isScreenRepair("Pantalla")).toBe(true);
     expect(isScreenRepair(" pantalla ")).toBe(true);
-    expect(isScreenRepair("Pantalla + batería")).toBe(false);
+    expect(isScreenRepair("Pantalla + batería")).toBe(true);
+    expect(isScreenRepair("Batería")).toBe(false);
     expect(isScreenRepair(null)).toBe(false);
   });
 

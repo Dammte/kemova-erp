@@ -271,6 +271,17 @@ describe('Price list (tarifas)', () => {
       'solo hay dos calidades',
     );
     expect((await screen('service_pack')).status).toBe(400);
+    // «Pantalla + batería» carries the screen, so it has the same two qualities.
+    const bundle = (quality: string) =>
+      send('post', sa, '/api/services', {
+        name: 'Cambio de pantalla y batería',
+        category: 'Pantalla + batería',
+        description: '',
+        price: 149,
+        quality,
+      });
+    expect((await bundle('compatible')).status).toBe(400);
+    expect((await bundle('oled')).status).toBe(201);
     expect((await screen('oled')).status).toBe(201);
     expect((await screen('original')).status).toBe(201);
     // Another repair keeps every quality, and an old screen may exist turned off.
