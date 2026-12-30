@@ -310,6 +310,43 @@ describe('Tienda en modo B2B (Daniel, 2026-12-29)', () => {
     expect(report[0].toKenova).toBe('84.70');
   });
 
+  it('gives the owner, and nobody else, the overview of the B2B stores', async () => {
+    // An order sold below the B2B price: the discount is the store's.
+    const id = await newOrder(b2b, { serviceIds: [rateId], totalPrice: 50 });
+    expect((await finish(id)).status).toBe(200);
+    // A rate whose recommended price does not cover its B2B price plus VAT.
+    const bad = (
+      await send('post', sa, '/api/services', {
+        name: 'Tarifa en pérdida',
+        category: 'Pantalla',
+        description: '',
+        available: true,
+        price: 60,
+        b2bPrice: 55,
+      })
+    ).body.id as string;
+    const res = await get(sa, '/api/finance/b2b');
+    expect(res.status).toBe(200);
+    const body = res.body as {
+      stores: {
+        storeId: string;
+        orders: number;
+        below: number;
+        storeShare: string;
+      }[];
+      underpriced: { id: string; storeLoss: string }[];
+      coverage: { available: number; withB2b: number };
+    };
+    const mine = body.stores.find((x) => x.storeId === b2bStoreId)!;
+    expect(mine.below).toBeGreaterThanOrEqual(1);
+    expect(Number(mine.orders)).toBeGreaterThanOrEqual(mine.below);
+    // 55 + 21 % VAT = 66.55 against a price of 60.
+    expect(body.underpriced.find((r) => r.id === bad)?.storeLoss).toBe('6.55');
+    expect(body.coverage.withB2b).toBeGreaterThanOrEqual(2);
+    // The store itself cannot read it.
+    expect((await get(b2b, '/api/finance/b2b')).status).toBe(403);
+  });
+
   it('changing the store model only affects the orders created afterwards', async () => {
     const before = await newOrder(b2b, {
       serviceIds: [rateId],

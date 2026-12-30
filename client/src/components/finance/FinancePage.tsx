@@ -25,6 +25,7 @@ import {
   quietMonths,
   shortMonth,
   withVat,
+  type B2bOverview,
   type Expense,
   type ExpenseCategory,
   type FinanceMonth,
@@ -54,6 +55,7 @@ export function FinancePage() {
   const [to, setTo] = useState(now);
   const [month, setMonth] = useState(now);
   const [summary, setSummary] = useState<FinanceSummary | null>(null);
+  const [b2b, setB2b] = useState<B2bOverview | null>(null);
   const [failed, setFailed] = useState(false);
   const [reload, setReload] = useState(0);
   const changed = () => setReload((n) => n + 1);
@@ -68,6 +70,18 @@ export function FinancePage() {
       setSummary(s);
       setFailed(!s);
     });
+    return () => {
+      live = false;
+    };
+  }, [from, to, reload]);
+
+  useEffect(() => {
+    let live = true;
+    void load<B2bOverview>(`${URL_FINANCE}/b2b?from=${from}&to=${to}`).then(
+      (o) => {
+        if (live) setB2b(o && Array.isArray(o.stores) ? o : null);
+      },
+    );
     return () => {
       live = false;
     };
@@ -206,6 +220,75 @@ export function FinancePage() {
                 descontado de Ingresos: es lo que la tienda se queda del precio
                 de cada orden.
               </p>
+            </section>
+          )}
+
+          {b2b && (b2b.stores.length > 0 || b2b.underpriced.length > 0) && (
+            <section className={styles.card} aria-labelledby="finance-b2b">
+              <h2 id="finance-b2b" className={styles.cardTitle}>
+                Tiendas B2B
+              </h2>
+              {b2b.stores.length > 0 && (
+                <ul
+                  className={styles.storeList}
+                  aria-label="Tiendas B2B del periodo"
+                >
+                  {b2b.stores.map((s) => (
+                    <li key={s.storeId}>
+                      <span>{s.store}</span>
+                      <span className={styles.muted}>
+                        {s.orders} {s.orders === 1 ? "orden" : "órdenes"} ·
+                        cobran {formatEur(s.charged)} · tú facturas{" "}
+                        {formatEur(s.kemova)}
+                        {s.below > 0 &&
+                          ` · ${s.below} por debajo del B2B`}
+                        {s.fallback > 0 &&
+                          ` · ${s.fallback} con líneas sin precio B2B`}
+                      </span>
+                      <span
+                        className={num.num}
+                        title="Lo que se queda la tienda"
+                      >
+                        {formatEur(s.storeShare)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className={styles.hint}>
+                Con IVA, por las órdenes finalizadas en el periodo. A la
+                derecha, lo que se queda cada tienda; en negativo si vendió por
+                debajo del precio B2B (ese descuento lo asume la tienda, no tú).
+                Tienes precio B2B en {b2b.coverage.withB2b} de{" "}
+                {b2b.coverage.available} tarifas disponibles.
+              </p>
+              {b2b.underpriced.length > 0 && (
+                <>
+                  <h3 className={styles.cardTitle}>
+                    Tarifas donde la tienda pierde
+                  </h3>
+                  <ul
+                    className={styles.storeList}
+                    aria-label="Tarifas con margen negativo para la tienda"
+                  >
+                    {b2b.underpriced.map((r) => (
+                      <li key={r.id}>
+                        <span>{[r.model, r.name].filter(Boolean).join(" · ")}</span>
+                        <span className={styles.muted}>
+                          precio {formatEur(r.price)} · B2B con IVA{" "}
+                          {formatEur(r.b2bGross)}
+                        </span>
+                        <span className={num.num}>-{formatEur(r.storeLoss)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className={styles.hint}>
+                    El precio recomendado no cubre el B2B más IVA: la tienda
+                    perdería dinero vendiendo al precio de la tarifa. Corrige
+                    el precio o el B2B en Tarifas.
+                  </p>
+                </>
+              )}
             </section>
           )}
 

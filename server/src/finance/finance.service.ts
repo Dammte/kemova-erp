@@ -278,6 +278,116 @@ export class FinanceService {
 
   // ---- Result ----
 
+  /**
+   * Daniel, 2026-12-29: the owner's overview of the B2B stores. Per store, in
+   * the period: what the orders were charged, what Kemova invoiced (VAT
+   * included), what the store kept, and how many orders the store sold below
+   * the B2B price (its share is negative: the discount is the store's, never
+   * Kemova's). Also the rates whose recommended price does not cover the B2B
+   * price plus VAT, which would give the store a loss on a normal sale.
+   * Owner only; the B2B prices never leave this report.
+   */
+  async b2b(from: string | undefined, to: string | undefined) {
+    const last = FinanceService.month(to, thisMonth());
+    const first = FinanceService.month(from, `${last.slice(0, 4)}-01`);
+    if (first > last) {
+      throw new BadRequestException('El primer mes va antes que el último');
+    }
+    const months = monthsBetween(first, last);
+    if (months.length > 36) {
+      throw new BadRequestException('Como mucho 36 meses de una vez');
+    }
+    const stores = await this.db.query<
+      {
+        storeId: string;
+        store: string;
+        orders: string;
+        charged: string;
+        kemova: string;
+        below: string;
+        fallback: string;
+      }[]
+    >(
+      `SELECT s.id AS "storeId", s.name AS store, count(*)::text AS orders,
+              sum(o."totalPrice")::text AS charged,
+              sum(coalesce(o."kemovaAmount", 0))::text AS kemova,
+              count(*) FILTER (WHERE o."totalPrice" < coalesce(o."kemovaAmount", 0))::text AS below,
+              count(*) FILTER (WHERE EXISTS (
+                SELECT 1 FROM order_lines l
+                 WHERE l."orderId" = o.id AND l.kind = 'service'
+                   AND l."b2bUnitPrice" IS NULL))::text AS fallback
+         FROM service_orders o
+         JOIN stores s ON s.id = o."storeId" AND NOT s."isMain"
+        WHERE o."deletedAt" IS NULL AND o."pricingModel" = 'b2b'
+          AND o."finishedAt" IS NOT NULL AND o."totalPrice" > 0
+          AND NOT o."internalUse"
+          AND o."finishedAt" >= ($1::date)::timestamp AT TIME ZONE 'Europe/Madrid'
+          AND o."finishedAt" < (($1::date) + make_interval(months => $2::int))::timestamp AT TIME ZONE 'Europe/Madrid'
+        GROUP BY s.id, s.name
+        ORDER BY s.name`,
+      [`${first}-01`, months.length],
+    );
+    const rates = await this.db.query<
+      {
+        id: string;
+        name: string;
+        model: string | null;
+        price: string;
+        b2bGross: string;
+      }[]
+    >(
+      `SELECT sv.id, sv.name, trim(concat_ws(' ', b.name, m.name)) AS model,
+              sv.price::text AS price,
+              round(sv."b2bPrice" * 1.21, 2)::text AS "b2bGross"
+         FROM services sv
+         LEFT JOIN model m ON m.id = sv."modelId"
+         LEFT JOIN brand b ON b.id = m."brandId"
+        WHERE sv.available AND sv."b2bPrice" IS NOT NULL
+          AND sv.price < round(sv."b2bPrice" * 1.21, 2)
+        ORDER BY (round(sv."b2bPrice" * 1.21, 2) - sv.price) DESC, sv.name
+        LIMIT 50`,
+    );
+    const [coverage] = await this.db.query<
+      { available: string; withB2b: string }[]
+    >(
+      `SELECT count(*)::text AS available,
+              count(*) FILTER (WHERE "b2bPrice" IS NOT NULL)::text AS "withB2b"
+         FROM services WHERE available`,
+    );
+    const rows = stores.map((r) => {
+      const charged = cents(r.charged);
+      const kemova = cents(r.kemova);
+      return {
+        storeId: r.storeId,
+        store: r.store,
+        orders: Number(r.orders),
+        charged: euros(charged),
+        kemova: euros(kemova),
+        kemovaNet: euros(Math.round((kemova * 100) / (100 + VAT))),
+        storeShare: euros(charged - kemova),
+        below: Number(r.below),
+        fallback: Number(r.fallback),
+      };
+    });
+    return {
+      from: first,
+      to: last,
+      stores: rows,
+      underpriced: rates.map((r) => ({
+        id: r.id,
+        name: r.name,
+        model: r.model || null,
+        price: r.price,
+        b2bGross: r.b2bGross,
+        storeLoss: euros(cents(r.b2bGross) - cents(r.price)),
+      })),
+      coverage: {
+        available: Number(coverage.available),
+        withB2b: Number(coverage.withB2b),
+      },
+    };
+  }
+
   /** Each month from `from` to `to` (default: this year so far), and the totals. */
   async summary(from: string | undefined, to: string | undefined) {
     const now = thisMonth();
