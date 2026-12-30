@@ -254,6 +254,32 @@ describe("StoresPage", () => {
     expect(sent("PATCH")).toEqual(["/api/stores/s2", { billingPeriod: "per_order" }]);
   });
 
+  it("chooses the B2B model, warns that it only affects new orders and asks for a fallback commission", async () => {
+    params = new URLSearchParams("tienda=s2");
+    render(<StoresPage />);
+    await act(async () => {});
+    const card = screen.getByRole("complementary", { name: "Tienda Villarcayo" });
+    const group = within(card).getByRole("group", { name: "Cómo se paga la tienda" });
+    expect(within(group).getByRole("radio", { name: "Comisión" })).toHaveProperty("checked", true);
+    fireEvent.click(within(group).getByRole("radio", { name: "B2B" }));
+    within(card).getByText(/Kemova factura a la tienda el precio B2B de cada tarifa/);
+    within(card).getByText("El cambio solo afecta a las órdenes nuevas: las ya creadas siguen con el modelo que tenían.");
+    within(card).getByText("Comisión de respaldo");
+    await act(async () => {
+      fireEvent.click(within(card).getByRole("button", { name: "Guardar cambios" }));
+    });
+    expect(sent("PATCH")).toEqual(["/api/stores/s2", { pricingModel: "b2b" }]);
+  });
+
+  it("will not save a B2B store without a fallback commission", () => {
+    const d = storeDraftFrom(STORES[1]);
+    expect(validateStore({ ...d, pricingModel: "b2b", commissionType: null, commissionValue: null }, false)).toHaveProperty(
+      "commissionType",
+    );
+    expect(validateStore({ ...d, pricingModel: "b2b" }, false)).not.toHaveProperty("commissionType");
+    expect(storeBody({ ...d, pricingModel: "b2b" }, d)).toEqual({ pricingModel: "b2b" });
+  });
+
   it("asks before deactivating a store", async () => {
     params = new URLSearchParams("tienda=s3");
     render(<StoresPage />);

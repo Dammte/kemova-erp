@@ -47,7 +47,11 @@ import {
   InvoiceReport,
   InvoiceReportStatus,
 } from '../stores/entities/invoice-report.entity';
-import { CommissionType, Store } from '../stores/entities/store.entity';
+import {
+  CommissionType,
+  PricingModel,
+  Store,
+} from '../stores/entities/store.entity';
 import { OrderLine, OrderLineKind } from './entities/order-line.entity';
 import type { AuthUser } from '../auth/auth.types';
 import {
@@ -66,6 +70,7 @@ import {
   type OrderCommissionView,
 } from './commission';
 import { OrderCommissionDto } from './dto/order-commission.dto';
+import { b2bAmounts, isB2b } from './b2b';
 import { derivePayment } from './payment-status';
 import {
   bulkProblem,
@@ -387,6 +392,47 @@ export class ServiceOrderService {
     );
   }
 
+  /**
+   * The B2B price (before VAT) each rate has now, by rate id. Private column:
+   * read with its own query, only for B2B orders.
+   */
+  private async b2bPricesOf(
+    m: EntityManager,
+    serviceIds: string[],
+  ): Promise<Map<string, string>> {
+    if (!serviceIds.length) return new Map();
+    const rows = await m.query<{ id: string; b2bPrice: string | null }[]>(
+      `SELECT id, "b2bPrice" FROM services WHERE id = ANY($1::uuid[]) AND "b2bPrice" IS NOT NULL`,
+      [serviceIds],
+    );
+    return new Map(rows.map((r) => [r.id, r.b2bPrice!]));
+  }
+
+  /**
+   * Freezes what Kemova invoices a finished B2B order and what its store
+   * keeps (Daniel, 2026-12-29). Only for orders created under the B2B model.
+   */
+  private async freezeB2b(m: EntityManager, order: ServiceOrder) {
+    const store = await m
+      .getRepository(Store)
+      .findOneOrFail({ where: { id: order.storeId } });
+    const lines = await m.getRepository(OrderLine).find({
+      where: { orderId: order.id },
+    });
+    const amounts = b2bAmounts(order, lines, (price) =>
+      commissionRule(store, { totalPrice: price }),
+    );
+    Object.assign(order, amounts, {
+      commissionType: null,
+      commissionValue: null,
+    });
+    await m.getRepository(ServiceOrder).update(order.id, {
+      ...amounts,
+      commissionType: null,
+      commissionValue: null,
+    });
+  }
+
   /** Writes the lines exactly as the order page sent them. */
   private async replaceLines(
     m: EntityManager,
@@ -394,6 +440,30 @@ export class ServiceOrderService {
     lines: OrderLineEditDto[],
   ) {
     const repo = m.getRepository(OrderLine);
+    // A B2B order keeps the B2B price a line had; a new rate line takes the
+    // rate's price of today (Daniel, 2026-12-29).
+    const order = await m
+      .getRepository(ServiceOrder)
+      .findOneOrFail({
+        where: { id: orderId },
+        select: { pricingModel: true },
+      });
+    const kept = new Map<string, string>();
+    let fresh = new Map<string, string>();
+    if (isB2b(order)) {
+      const previous = await repo.find({ where: { orderId } });
+      for (const l of previous) {
+        if (l.serviceId && l.b2bUnitPrice !== null) {
+          kept.set(l.serviceId, l.b2bUnitPrice);
+        }
+      }
+      fresh = await this.b2bPricesOf(
+        m,
+        lines.flatMap((l) =>
+          l.serviceId && !kept.has(l.serviceId) ? [l.serviceId] : [],
+        ),
+      );
+    }
     await repo.delete({ orderId });
     await repo.save(
       lines.map((l, i) =>
@@ -405,6 +475,9 @@ export class ServiceOrderService {
           description: l.description.slice(0, 150),
           unitPrice: l.unitPrice.toFixed(2),
           quantity: l.quantity,
+          b2bUnitPrice: l.serviceId
+            ? (kept.get(l.serviceId) ?? fresh.get(l.serviceId) ?? null)
+            : null,
         }),
       ),
     );
@@ -437,13 +510,37 @@ export class ServiceOrderService {
         .filter((l) => l.kind === OrderLineKind.SERVICE && l.serviceId)
         .map((l) => [l.serviceId, l.quantity]),
     );
+    // B2B orders: the price a rate line had is kept; a new one takes the
+    // rate's B2B price of today (Daniel, 2026-12-29).
+    const b2bOf = new Map(
+      previous
+        .filter((l) => l.serviceId && l.b2bUnitPrice !== null)
+        .map((l) => [l.serviceId!, l.b2bUnitPrice!]),
+    );
+    const b2b = isB2b(order);
+    const fresh = b2b
+      ? await this.b2bPricesOf(
+          m,
+          (order.services ?? []).flatMap((s) =>
+            b2bOf.has(s.id) ? [] : [s.id],
+          ),
+        )
+      : new Map<string, string>();
     const byHand =
       typed?.map((l) => ({
         description: l.description,
         unitPrice: l.unitPrice.toFixed(2),
         quantity: 1,
+        b2bUnitPrice: null as string | null,
       })) ??
-      previous.filter((l) => l.kind === OrderLineKind.SERVICE && !l.serviceId);
+      previous
+        .filter((l) => l.kind === OrderLineKind.SERVICE && !l.serviceId)
+        .map((l) => ({
+          description: l.description,
+          unitPrice: l.unitPrice,
+          quantity: l.quantity,
+          b2bUnitPrice: l.b2bUnitPrice,
+        }));
     await repo.delete({ orderId: order.id });
 
     const services = [...(order.services ?? [])].sort((a, b) =>
@@ -455,12 +552,14 @@ export class ServiceOrderService {
         description: l.description.slice(0, 150),
         unitPrice: l.unitPrice,
         quantity: l.quantity,
+        b2bUnitPrice: l.b2bUnitPrice,
       })),
       ...services.map((s) => ({
         serviceId: s.id,
         description: s.name.slice(0, 150),
         unitPrice: priceOf.get(s.id) ?? Number(s.price).toFixed(2),
         quantity: quantityOf.get(s.id) ?? 1,
+        b2bUnitPrice: b2bOf.get(s.id) ?? fresh.get(s.id) ?? null,
       })),
     ].map((l, i) =>
       repo.create({
@@ -646,16 +745,26 @@ export class ServiceOrderService {
   private async takeNumber(
     m: EntityManager,
     storeId: string,
-  ): Promise<{ number: number; code: string; location: OrderLocation | null }> {
+  ): Promise<{
+    number: number;
+    code: string;
+    location: OrderLocation | null;
+    pricingModel: PricingModel;
+  }> {
     const { raw } = await m
       .createQueryBuilder()
       .update(Store)
       .set({ nextOrderNumber: () => '"nextOrderNumber" + 1' })
       .where('id = :storeId AND "isActive"', { storeId })
-      .returning(['nextOrderNumber', 'prefix', 'isMain'])
+      .returning(['nextOrderNumber', 'prefix', 'isMain', 'pricingModel'])
       .execute();
     const row = (
-      raw as { nextOrderNumber: number; prefix: string; isMain: boolean }[]
+      raw as {
+        nextOrderNumber: number;
+        prefix: string;
+        isMain: boolean;
+        pricingModel: PricingModel;
+      }[]
     )[0];
     if (!row) {
       throw new BadRequestException('La tienda no existe o está desactivada');
@@ -666,6 +775,8 @@ export class ServiceOrderService {
       code: `${row.prefix}-${String(number).padStart(4, '0')}`,
       // A partner store sends the device to the workshop to be repaired.
       location: row.isMain ? null : OrderLocation.AT_STORE,
+      // The model of the store today stays with the order (Daniel, 2026-12-29).
+      pricingModel: row.pricingModel,
     };
   }
 
@@ -1157,8 +1268,8 @@ export class ServiceOrderService {
       previousStatus !== ServiceStatus.ENTREGADO;
     const freezing = !!serviceOrder.finishedAt && !previousFinishedAt;
     if (!serviceOrder.finishedAt) {
-      Object.assign(serviceOrder, NO_COMMISSION);
-    } else if (!freezing) {
+      Object.assign(serviceOrder, NO_COMMISSION, { kemovaAmount: null });
+    } else if (!freezing && !isB2b(serviceOrder)) {
       const amount = recountedCommission(serviceOrder);
       if (amount !== null) serviceOrder.commissionAmount = amount;
     }
@@ -1179,7 +1290,10 @@ export class ServiceOrderService {
         const store = await m
           .getRepository(Store)
           .findOneOrFail({ where: { id: serviceOrder.storeId } });
-        Object.assign(serviceOrder, commissionFor(store, serviceOrder));
+        // A B2B order is counted below, once its lines are written.
+        if (!isB2b(serviceOrder)) {
+          Object.assign(serviceOrder, commissionFor(store, serviceOrder));
+        }
       }
       await m.getRepository(ServiceOrder).save(serviceOrder);
       // Parts used come out of stock in the same transaction: if one is short,
@@ -1202,6 +1316,20 @@ export class ServiceOrderService {
         lines
       ) {
         await this.syncLines(m, serviceOrder, lines);
+      }
+      // Daniel, 2026-12-29: a finished B2B order is invoiced at its lines'
+      // B2B prices, whatever the store charged; what the store keeps is the
+      // rest. Counted again whenever its price or lines change.
+      // Not on other edits: changing the store's fallback commission later
+      // never alters an order already finished.
+      const repriced =
+        freezing ||
+        !!editedLines ||
+        updateData.totalPrice !== undefined ||
+        serviceIds !== undefined ||
+        !!lines;
+      if (isB2b(serviceOrder) && serviceOrder.finishedAt && repriced) {
+        await this.freezeB2b(m, serviceOrder);
       }
       if (updateData.amountPaid !== undefined) {
         await this.payments.recordEdit(
@@ -1413,9 +1541,14 @@ export class ServiceOrderService {
       .getRepository(Store)
       .findOneOrFail({ where: { id: order.storeId } });
     const rule = commissionRule(store, order);
-    const frozen = !!order.finishedAt && !!order.commissionType;
+    const b2b = isB2b(order);
+    const frozen = b2b
+      ? !!order.finishedAt && order.kemovaAmount != null
+      : !!order.finishedAt && !!order.commissionType;
     return {
       partner: !store.isMain,
+      pricingModel: order.pricingModel,
+      kemovaAmount: b2b ? (order.kemovaAmount ?? null) : null,
       // The store's rule for this order's price: its low one under the threshold.
       store: commissionRule(store, { totalPrice: order.totalPrice }),
       override: order.commissionOverrideType
@@ -1454,6 +1587,11 @@ export class ServiceOrderService {
     if (store.isMain) {
       throw new BadRequestException(
         'Las órdenes del taller no llevan comisión',
+      );
+    }
+    if (isB2b(order)) {
+      throw new BadRequestException(
+        'Esta orden es B2B: Kemova la factura a los precios B2B de sus líneas, no con comisión.',
       );
     }
     const type = dto.type ?? null;

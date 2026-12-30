@@ -9,6 +9,10 @@ export interface CommissionRule {
 export interface OrderCommission {
   /** A partner store's order: the workshop's own carry no commission. */
   partner: boolean;
+  /** The store's model when the order was created (absent in old answers). */
+  pricingModel?: "commission" | "b2b";
+  /** B2B orders: what Kemova invoices, with VAT, once finished. */
+  kemovaAmount?: string | null;
   /** The store's commission: the default. */
   store: CommissionRule | null;
   /** This order's own, when it has one. */
@@ -36,4 +40,13 @@ export function amountLine(c: OrderCommission): string | null {
   if (c.amount === null) return null;
   const euros = `${number(c.amount, 2)} €`;
   return c.frozen ? `La tienda se queda ${euros}.` : `Con lo cobrado hasta ahora, la tienda se quedaría ${euros}.`;
+}
+
+/** B2B orders: what Kemova invoices and what the store keeps, once finished. */
+export function b2bLine(c: OrderCommission): string {
+  if (c.kemovaAmount == null || !c.frozen)
+    return "Orden B2B: Kemova factura el precio B2B de cada línea más IVA; se cuenta al finalizarla.";
+  const kemova = `${number(c.kemovaAmount, 2)} €`;
+  const store = c.amount === null ? "" : ` La tienda se queda ${number(c.amount, 2)} €.`;
+  return `Orden B2B: Kemova factura ${kemova} (IVA incluido).${store}`;
 }

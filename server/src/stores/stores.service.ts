@@ -17,7 +17,7 @@ import { SettleCommissionDto } from './dto/settle-commission.dto';
 import { UpdateStoreDto } from './dto/update-store.dto';
 import { CommissionSettlement } from './entities/commission-settlement.entity';
 import { StoreCommissionChange } from './entities/store-commission-change.entity';
-import { CommissionType, Store } from './entities/store.entity';
+import { CommissionType, PricingModel, Store } from './entities/store.entity';
 
 /**
  * One order the workshop finished in the month and the commission frozen on
@@ -207,6 +207,28 @@ export class StoresService {
       throw new BadRequestException('El porcentaje no puede pasar de 100');
     }
     return { below: below.toFixed(2), type, value: value.toFixed(2) };
+  }
+
+  /**
+   * A B2B store needs a commission to fall back on for the lines that have
+   * no B2B price, and is never the workshop.
+   */
+  private static checkPricingModel(
+    model: PricingModel | undefined,
+    isMain: boolean,
+    hasCommission: boolean,
+  ): void {
+    if (model !== PricingModel.B2B) return;
+    if (isMain) {
+      throw new BadRequestException(
+        'La tienda principal no puede usar el modelo B2B',
+      );
+    }
+    if (!hasCommission) {
+      throw new BadRequestException(
+        'Una tienda B2B necesita una comisión de respaldo para las líneas sin precio B2B',
+      );
+    }
   }
 
   /** Commission history of a store, newest first. */
@@ -559,6 +581,11 @@ export class StoresService {
     );
     const commission = StoresService.nextCommission(dto, false);
     const low = StoresService.nextLowCommission(dto, false, !!commission?.type);
+    StoresService.checkPricingModel(
+      dto.pricingModel,
+      false,
+      !!commission?.type,
+    );
     const saved = await this.stores.save(
       this.stores.create({
         ...dto,
@@ -620,6 +647,12 @@ export class StoresService {
     let low = StoresService.nextLowCommission(dto, store.isMain, !!nextType);
     // Without a normal commission there is nothing to reduce.
     if (!nextType) low = { below: null, type: null, value: null };
+    const previousModel = store.pricingModel;
+    StoresService.checkPricingModel(
+      dto.pricingModel ?? store.pricingModel,
+      store.isMain,
+      !!nextType,
+    );
     const deactivating = dto.isActive === false && store.isActive;
     Object.assign(store, {
       ...dto,
@@ -653,9 +686,13 @@ export class StoresService {
       actorUserId: actorId,
       entityType: 'store',
       entityId: id,
-      metadata: prefixChanged
-        ? { fields: Object.keys(dto), previousPrefix }
-        : { fields: Object.keys(dto) },
+      metadata: {
+        fields: Object.keys(dto),
+        ...(prefixChanged && { previousPrefix }),
+        ...(saved.pricingModel !== previousModel && {
+          previousPricingModel: previousModel,
+        }),
+      },
     });
     return saved;
   }

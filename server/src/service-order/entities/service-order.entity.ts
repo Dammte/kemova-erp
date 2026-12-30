@@ -18,7 +18,11 @@ import { Device } from '../../devices/entities/device.entity';
 import { Service } from '../../services/entities/service.entity';
 import { ServiceHistory } from '../../service-history/entities/service-history.entity';
 import { StickyNote } from '../../sticky-notes/entities/sticky-note.entity';
-import { CommissionType, Store } from '../../stores/entities/store.entity';
+import {
+  CommissionType,
+  PricingModel,
+  Store,
+} from '../../stores/entities/store.entity';
 import { OrderLine } from './order-line.entity';
 import { OrderPayment } from './order-payment.entity';
 
@@ -144,6 +148,10 @@ export const WORKSHOP_STATUS_LABEL: Record<WorkshopStatus, string> = {
   )
     .map((s) => `'${s}'`)
     .join(', ')})`,
+)
+@Check(
+  'CHK_service_orders_pricing_model',
+  `"pricingModel" IN ('commission', 'b2b') AND ("kemovaAmount" IS NULL OR ("pricingModel" = 'b2b' AND "kemovaAmount" >= 0))`,
 )
 @Check(
   'CHK_service_orders_location',
@@ -339,6 +347,21 @@ export class ServiceOrder {
 
   @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true })
   commissionAmount?: string | null;
+
+  /**
+   * The store's pricing model when the order was created (Daniel,
+   * 2026-12-29); a later change of the store's model leaves it alone.
+   */
+  @Column({ type: 'varchar', length: 10, default: PricingModel.COMMISSION })
+  pricingModel: PricingModel;
+
+  /**
+   * B2B orders only: what Kemova invoices for the order, with VAT, frozen
+   * when it is finished. `commissionAmount` is then what the store keeps:
+   * the price it charged minus this.
+   */
+  @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true })
+  kemovaAmount?: string | null;
 
   /**
    * This order's own commission, when it is not the store's (Daniel,

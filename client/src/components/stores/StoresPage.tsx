@@ -121,7 +121,8 @@ function Stores() {
                     </span>
                     <span className={styles.sub}>
                       {orderCount(s)} órdenes
-                      {!s.isMain && ` · ${commissionLabel(s.commissionType, s.commissionValue)}`}
+                      {!s.isMain && s.pricingModel === "b2b" && " · B2B"}
+                      {!s.isMain && ` · ${s.pricingModel === "b2b" ? "respaldo " : ""}${commissionLabel(s.commissionType, s.commissionValue)}`}
                       {!s.isMain && s.commissionType && lowCommissionLabel(s) && ` (${lowCommissionLabel(s)})`}
                       {!s.isMain &&
                         (accounts.length ? (

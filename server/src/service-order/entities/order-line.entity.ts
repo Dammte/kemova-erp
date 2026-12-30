@@ -25,6 +25,10 @@ export enum OrderLineKind {
 @Entity('order_lines')
 @Check('CHK_order_lines_quantity_positive', `"quantity" > 0`)
 @Check(
+  'CHK_order_lines_b2b_price',
+  `"b2bUnitPrice" IS NULL OR ("kind" = 'service' AND "b2bUnitPrice" >= 0)`,
+)
+@Check(
   'CHK_order_lines_price_nonnegative',
   `"kind" = 'adjustment' OR "unitPrice" >= 0`,
 )
@@ -68,6 +72,15 @@ export class OrderLine {
 
   @Column({ type: 'int', default: 1 })
   quantity: number;
+
+  /**
+   * What Kemova invoices for one unit of this line, before VAT, on a B2B
+   * order (Daniel, 2026-12-29): the rate's B2B price copied when the line was
+   * created, so a later change of the rate never alters the order. Null: no
+   * B2B price, the store's commission applies to the line.
+   */
+  @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true })
+  b2bUnitPrice: string | null;
 
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;

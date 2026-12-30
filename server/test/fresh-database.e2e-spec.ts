@@ -113,6 +113,7 @@ describe('Migrations on an empty database', () => {
       'RateMarketGuide1769300000000',
       'ScreenQualities1769400000000',
       'RateB2bPrice1769500000000',
+      'StoreB2bModel1769600000000',
     ]);
   });
 

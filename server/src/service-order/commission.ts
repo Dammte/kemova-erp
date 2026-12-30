@@ -1,4 +1,4 @@
-import { CommissionType } from '../stores/entities/store.entity';
+import { CommissionType, PricingModel } from '../stores/entities/store.entity';
 import { toCents } from './payment-status';
 
 export interface CommissionSnapshot {
@@ -130,6 +130,10 @@ export function ruleText(rule: CommissionRule | null): string {
 export interface OrderCommissionView {
   /** Whether the order is a partner store's (the workshop's have none). */
   partner: boolean;
+  /** The store's model when the order was created. */
+  pricingModel: PricingModel;
+  /** B2B orders: what Kemova invoices (with VAT), once finished. */
+  kemovaAmount: string | null;
   /** The store's commission, the default. */
   store: CommissionRule | null;
   /** This order's own, when set. */

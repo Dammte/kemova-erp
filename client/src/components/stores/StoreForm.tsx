@@ -18,6 +18,7 @@ import {
   type BillingPeriod,
   type CommissionChange,
   type CommissionType,
+  type PricingModel,
   type StoreData,
   type StoreDraft,
   type StoreErrors,
@@ -30,6 +31,10 @@ const COMMISSION_OPTIONS: { value: CommissionType | "none"; label: string }[] = 
   { value: "percent", label: "Porcentaje" },
   { value: "fixed", label: "Importe fijo" },
   { value: "none", label: "Sin comisión" },
+];
+const MODEL_OPTIONS: { value: PricingModel; label: string }[] = [
+  { value: "commission", label: "Comisión" },
+  { value: "b2b", label: "B2B" },
 ];
 const BILLING_OPTIONS: { value: BillingPeriod; label: string }[] = [
   { value: "monthly", label: "Mensual" },
@@ -228,8 +233,39 @@ export function StoreForm({ store, accounts, stores = [], onSaved, onCancel }: P
 
         {!isMain && (
           <fieldset className={styles.section}>
-            <legend>Comisión de la tienda</legend>
-            <p className={styles.muted}>Se guarda en cada orden al finalizarla; las ya finalizadas no cambian.</p>
+            <legend>Modelo de precios</legend>
+            <SegmentedControl
+              label="Cómo se paga la tienda"
+              options={MODEL_OPTIONS}
+              value={d.pricingModel}
+              onChange={(v) => set("pricingModel", v)}
+            />
+            <p className={styles.muted}>
+              {d.pricingModel === "b2b"
+                ? "B2B: Kemova factura a la tienda el precio B2B de cada tarifa (más IVA). La tienda ve ese precio y el PVP recomendado, y se queda con lo que cobre por encima."
+                : "Comisión: la tienda pone el precio y se queda su comisión; Kemova factura el resto."}
+            </p>
+            {store && d.pricingModel !== (store.pricingModel ?? "commission") && (
+              <p className={styles.warn}>
+                El cambio solo afecta a las órdenes nuevas: las ya creadas siguen con el modelo que tenían.
+              </p>
+            )}
+          </fieldset>
+        )}
+
+        {!isMain && (
+          <fieldset className={styles.section}>
+            <legend>{d.pricingModel === "b2b" ? "Comisión de respaldo" : "Comisión de la tienda"}</legend>
+            <p className={styles.muted}>
+              {d.pricingModel === "b2b"
+                ? "Solo se aplica a las líneas sin precio B2B (por ejemplo, una reparación escrita a mano)."
+                : "Se guarda en cada orden al finalizarla; las ya finalizadas no cambian."}
+            </p>
+            {errors.commissionType && (
+              <p className={styles.warn} role="alert">
+                {errors.commissionType}
+              </p>
+            )}
             <SegmentedControl
               label="Tipo de comisión"
               options={COMMISSION_OPTIONS}

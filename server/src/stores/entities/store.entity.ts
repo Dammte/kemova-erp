@@ -17,6 +17,19 @@ export enum CommissionType {
 }
 
 /**
+ * How a partner store is paid for its orders (Daniel, 2026-12-29). Under
+ * «commission» it keeps a fixed or percent commission of the price it sets,
+ * and Kemova invoices the rest. Under «b2b» Kemova invoices a fixed price per
+ * repair (the rate's B2B price) and the store keeps whatever it charges
+ * above it; the commission is then only the fallback for lines with no B2B
+ * price.
+ */
+export enum PricingModel {
+  COMMISSION = 'commission',
+  B2B = 'b2b',
+}
+
+/**
  * How often Kemova invoices a partner store (Daniel, 2026-12-03): a draft
  * per month, or one each time an order is delivered. Odoo issues the invoice.
  */
@@ -50,6 +63,11 @@ export const MIN_WARRANTY_DAYS = 90;
 @Check(
   'CHK_stores_commission_low',
   `("commissionLowBelow" IS NULL AND "commissionLowType" IS NULL AND "commissionLowValue" IS NULL) OR ("commissionLowBelow" > 0 AND (("commissionLowType" = 'percent' AND "commissionLowValue" BETWEEN 0 AND 100) OR ("commissionLowType" = 'fixed' AND "commissionLowValue" >= 0)))`,
+)
+@Check('CHK_stores_pricing_model', `"pricingModel" IN ('commission', 'b2b')`)
+@Check(
+  'CHK_stores_b2b_fallback',
+  `"pricingModel" = 'commission' OR ("commissionType" IS NOT NULL AND NOT "isMain")`,
 )
 @Check(
   'CHK_stores_billing_period',
@@ -126,6 +144,14 @@ export class Store {
 
   @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true })
   commissionLowValue: string | null;
+
+  /**
+   * Chosen when the store is created (Daniel, 2026-12-29). Changing it only
+   * affects the orders created afterwards: each order keeps the model it
+   * was created under.
+   */
+  @Column({ type: 'varchar', length: 10, default: PricingModel.COMMISSION })
+  pricingModel: PricingModel;
 
   /** When its invoice drafts are put together; ignored for the workshop. */
   @Column({ type: 'varchar', length: 10, default: BillingPeriod.MONTHLY })
