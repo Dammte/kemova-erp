@@ -148,3 +148,35 @@ export function breakEvenText(t: FinanceSummary["totals"]): string {
   const n = t.breakEvenRepairs;
   return `Con lo que deja de media cada reparación (${t.marginPerRepair?.replace(".", ",")} € tras las piezas), cubres los gastos fijos con ${n} ${n === 1 ? "reparación" : "reparaciones"} al mes.`;
 }
+
+/** GET /api/finance/b2b: the overview of the B2B stores (owner only). */
+export interface B2bOverview {
+  from: string;
+  to: string;
+  stores: {
+    storeId: string;
+    store: string;
+    orders: number;
+    /** What the stores charged their customers, with VAT. */
+    charged: string;
+    /** What Kemova invoiced them, with VAT. */
+    kemova: string;
+    kemovaNet: string;
+    /** What the stores kept: negative if they sold below the B2B price. */
+    storeShare: string;
+    /** Orders sold below the B2B price. */
+    below: number;
+    /** Orders with a line that has no B2B price (the fallback commission applied). */
+    fallback: number;
+  }[];
+  /** Rates whose recommended price does not cover the B2B price plus VAT. */
+  underpriced: {
+    id: string;
+    name: string;
+    model: string | null;
+    price: string;
+    b2bGross: string;
+    storeLoss: string;
+  }[];
+  coverage: { available: number; withB2b: number };
+}

@@ -32,6 +32,12 @@ export class FinanceController {
     return this.finance.summary(from, to);
   }
 
+  /** ?from=AAAA-MM&to=AAAA-MM: the overview of the B2B stores. */
+  @Get('b2b')
+  b2b(@Query('from') from?: string, @Query('to') to?: string) {
+    return this.finance.b2b(from, to);
+  }
+
   @Get('expenses')
   expenses(@Query('month') month?: string) {
     return this.finance.listExpenses(month);

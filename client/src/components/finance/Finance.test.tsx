@@ -149,6 +149,60 @@ describe("FinancePage", () => {
     expect(profit.textContent).toContain("−40,00");
   });
 
+  it("shows the B2B stores and the rates where the store would lose", async () => {
+    fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/summary"))
+        return new Response(
+          JSON.stringify({ from: "2026-11", to: "2026-11", months: [], totals: TOTALS }),
+        );
+      if (url.includes("/b2b"))
+        return new Response(
+          JSON.stringify({
+            from: "2026-11",
+            to: "2026-11",
+            stores: [
+              {
+                storeId: "s1",
+                store: "Medina",
+                orders: 3,
+                charged: "300.00",
+                kemova: "196.02",
+                kemovaNet: "162.00",
+                storeShare: "103.98",
+                below: 1,
+                fallback: 0,
+              },
+            ],
+            underpriced: [
+              {
+                id: "r1",
+                name: "Pantalla",
+                model: "Apple iPhone 11",
+                price: "60.00",
+                b2bGross: "66.55",
+                storeLoss: "6.55",
+              },
+            ],
+            coverage: { available: 10, withB2b: 4 },
+          }),
+        );
+      return new Response("[]");
+    });
+    render(<FinancePage />);
+    await act(async () => {});
+    const stores = screen.getByRole("list", { name: "Tiendas B2B del periodo" });
+    expect(stores.textContent).toContain("Medina");
+    expect(stores.textContent).toContain("1 por debajo del B2B");
+    expect(stores.textContent).toContain("103,98");
+    const loss = screen.getByRole("list", {
+      name: "Tarifas con margen negativo para la tienda",
+    });
+    expect(loss.textContent).toContain("Apple iPhone 11 · Pantalla");
+    expect(loss.textContent).toContain("6,55");
+    expect(screen.getByText(/precio B2B en 4 de 10 tarifas/)).toBeTruthy();
+  });
+
   it("shows the Dinero entries and exits that count in Finanzas", async () => {
     const month = {
       month: "2026-12",
