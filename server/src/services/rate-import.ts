@@ -32,6 +32,8 @@ export const RATE_COLUMNS = [
   'mercado_mediana',
   'mercado_fiabilidad',
   'mercado_fecha',
+  'precio_b2b',
+  'visible_b2b',
 ] as const;
 
 export const MAX_IMPORT_ROWS = 20_000;
@@ -72,6 +74,10 @@ export interface RateLine {
   available: boolean | null;
   /** The public market prices of the rate; null when no market column is filled in. */
   market: MarketGuide | null;
+  /** What Kemova invoices a B2B store, before VAT; null: the file says nothing. */
+  b2bPrice: number | null;
+  /** «sí» or «no»: whether the stores on the B2B model see it; null: untouched. */
+  b2bVisible: boolean | null;
 }
 
 /** What the public market charges for this rate, with VAT (Daniel, 2026-12-28). */
@@ -301,6 +307,17 @@ export function parseRates(text: string): {
       bad(`Coste de la pieza no válido: «${costText}»`);
       continue;
     }
+    const b2bText = get('precio_b2b');
+    const b2bPrice = b2bText ? parseEuros(b2bText) : null;
+    if (b2bText && (b2bPrice === null || b2bPrice < 0 || b2bPrice > 5000)) {
+      bad(`Precio B2B no válido: «${b2bText}»`);
+      continue;
+    }
+    const visibleText = keyOf(get('visible_b2b'));
+    if (visibleText && !YES_NO.has(visibleText)) {
+      bad(`Visible B2B no válido: «${get('visible_b2b')}» (sí o no)`);
+      continue;
+    }
     const availableText = keyOf(get('disponible'));
     if (availableText && !YES_NO.has(availableText)) {
       bad(`Disponible no válido: «${get('disponible')}» (sí o no)`);
@@ -334,6 +351,8 @@ export function parseRates(text: string): {
       partCost,
       available: availableText ? YES_NO.get(availableText)! : null,
       market,
+      b2bPrice,
+      b2bVisible: visibleText ? YES_NO.get(visibleText)! : null,
     });
   }
   return { lines, problems };
@@ -354,6 +373,8 @@ export interface ExistingRate {
   partRef?: string | null;
   partCost?: number | null;
   market?: MarketGuide | null;
+  b2bPrice?: number | null;
+  b2bVisible?: boolean;
   /** The owner typed the cost by hand: an import never overwrites it. */
   partCostManual?: boolean;
 }
@@ -486,7 +507,9 @@ export function planImport(
       (found.partCostManual ||
         ((l.partRef === null || found.partRef === l.partRef) &&
           (l.partCost === null || same(found.partCost ?? null, l.partCost)))) &&
-      (l.market === null || sameMarket(found.market ?? null, l.market));
+      (l.market === null || sameMarket(found.market ?? null, l.market)) &&
+      (l.b2bPrice === null || same(found.b2bPrice ?? null, l.b2bPrice)) &&
+      (l.b2bVisible === null || (found.b2bVisible ?? true) === l.b2bVisible);
     if (unchanged) plan.unchanged++;
     else {
       plan.update.push({ id: found.id, line: l });
@@ -528,6 +551,8 @@ export function ratesCsv(
     partCost?: number | null;
     available?: boolean;
     market?: MarketGuide | null;
+    b2bPrice?: number | null;
+    b2bVisible?: boolean;
   }[],
 ): string {
   const cell = (v: string | number | null) => {
@@ -555,6 +580,8 @@ export function ratesCsv(
       r.market?.median != null ? money(r.market.median) : null,
       r.market?.evidence ?? null,
       r.market?.checkedAt ?? null,
+      r.b2bPrice != null ? money(r.b2bPrice) : null,
+      r.b2bVisible === false ? 'no' : 'sí',
     ]
       .map(cell)
       .join(';'),

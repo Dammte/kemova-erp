@@ -347,12 +347,15 @@ export class ServicesService implements OnApplicationBootstrap {
       marketMedian: string | null;
       marketEvidence: MarketEvidence | null;
       marketCheckedAt: string | null;
+      b2bPrice: string | null;
+      b2bVisible: boolean;
     }[] = await this.servicesRepository.manager.query(
       `SELECT b.name AS brand, m.name AS model, m."deviceType", s.category, s.name,
               s.quality, s.price, s."labourMinutes", s."estimatedTime", s.description,
               s."estimatedPrice", s."partRef", s."partCost", s.available,
               s."marketMin", s."marketMax", s."marketMedian", s."marketEvidence",
-              to_char(s."marketCheckedAt", 'YYYY-MM-DD') AS "marketCheckedAt"
+              to_char(s."marketCheckedAt", 'YYYY-MM-DD') AS "marketCheckedAt",
+              s."b2bPrice", s."b2bVisible"
          FROM services s
          JOIN model m ON m.id = s."modelId"
          LEFT JOIN brand b ON b.id = m."brandId"
@@ -367,6 +370,7 @@ export class ServicesService implements OnApplicationBootstrap {
         description: r.description || null,
         estimated: r.estimatedPrice,
         partCost: r.partCost === null ? null : Number(r.partCost),
+        b2bPrice: r.b2bPrice === null ? null : Number(r.b2bPrice),
         market: {
           min: r.marketMin === null ? null : Number(r.marketMin),
           max: r.marketMax === null ? null : Number(r.marketMax),
@@ -400,11 +404,13 @@ export class ServicesService implements OnApplicationBootstrap {
         `SELECT id, "modelId", coalesce(category, name) AS category, quality, price,
                 "labourMinutes", "estimatedTime", description, "estimatedPrice", available,
                 "partRef", "partCost", "partCostManual", "marketMin", "marketMax", "marketMedian",
-                "marketEvidence", to_char("marketCheckedAt", 'YYYY-MM-DD') AS "marketCheckedAt"
+                "marketEvidence", to_char("marketCheckedAt", 'YYYY-MM-DD') AS "marketCheckedAt",
+                "b2bPrice", "b2bVisible"
            FROM services WHERE "modelId" IS NOT NULL`,
-      )) as (Omit<ExistingRate, 'partCost' | 'market'> & {
+      )) as (Omit<ExistingRate, 'partCost' | 'market' | 'b2bPrice'> & {
         price: string;
         partCost: string | null;
+        b2bPrice: string | null;
         marketMin: string | null;
         marketMax: string | null;
         marketMedian: string | null;
@@ -423,6 +429,7 @@ export class ServicesService implements OnApplicationBootstrap {
         ...r,
         price: Number(r.price),
         partCost: r.partCost === null ? null : Number(r.partCost),
+        b2bPrice: r.b2bPrice === null ? null : Number(r.b2bPrice),
         market: {
           min: marketMin === null ? null : Number(marketMin),
           max: marketMax === null ? null : Number(marketMax),
@@ -497,6 +504,8 @@ export class ServicesService implements OnApplicationBootstrap {
             estimatedPrice: l.estimated,
             partRef: l.partRef,
             partCost: l.partCost === null ? null : l.partCost.toFixed(2),
+            b2bPrice: l.b2bPrice === null ? null : l.b2bPrice.toFixed(2),
+            b2bVisible: l.b2bVisible ?? true,
             modelId: modelIdOf(l.brand, l.model),
           }),
         ),
@@ -520,6 +529,8 @@ export class ServicesService implements OnApplicationBootstrap {
           ...(!keepCost && l.partRef !== null && { partRef: l.partRef }),
           ...(!keepCost &&
             l.partCost !== null && { partCost: l.partCost.toFixed(2) }),
+          ...(l.b2bPrice !== null && { b2bPrice: l.b2bPrice.toFixed(2) }),
+          ...(l.b2bVisible !== null && { b2bVisible: l.b2bVisible }),
           ...(l.market !== null && {
             marketMin: l.market.min?.toFixed(2) ?? null,
             marketMax: l.market.max?.toFixed(2) ?? null,

@@ -230,11 +230,11 @@ describe('rate import', () => {
     ]);
     expect(
       csv.startsWith(
-        `\uFEFF${HEADER};orientativo;ref_pieza;coste_pieza;disponible;mercado_min;mercado_max;mercado_mediana;mercado_fiabilidad;mercado_fecha\n`,
+        `\uFEFF${HEADER};orientativo;ref_pieza;coste_pieza;disponible;mercado_min;mercado_max;mercado_mediana;mercado_fiabilidad;mercado_fecha;precio_b2b;visible_b2b\n`,
       ),
     ).toBe(true);
     expect(csv).toContain(
-      'Apple;iPhone 13;movil;Cámara;oled_flexible;139,00;45;1 h;"PT3108; coste 37,15";sí;PT3108;37,15;sí;;;;;',
+      'Apple;iPhone 13;movil;Cámara;oled_flexible;139,00;45;1 h;"PT3108; coste 37,15";sí;PT3108;37,15;sí;;;;;;;sí',
     );
     expect(parseRates(csv).lines[0]).toMatchObject({
       price: 139,
@@ -342,5 +342,25 @@ describe('rate import', () => {
       },
     ]);
     expect(parseRates(csv).lines[0].available).toBe(false);
+  });
+
+  it('reads the B2B price and the visibility, and says what is wrong in them', () => {
+    const head = `${HEADER};mercado_min;mercado_max;mercado_mediana;mercado_fiabilidad;mercado_fecha;precio_b2b;visible_b2b`;
+    const { lines, problems } = parseRates(
+      [
+        head,
+        'Apple;iPhone 13;movil;Batería;;59;;;;;;;;;54,50;no',
+        'Apple;iPhone 13;movil;Pantalla;;99;;;;;;;;;;',
+        'Apple;iPhone 13;movil;Altavoz;;99;;;;;;;;;abc;',
+        'Apple;iPhone 13;movil;Auricular;;99;;;;;;;;;;tal vez',
+      ].join('\n'),
+    );
+    expect(lines[0]).toMatchObject({ b2bPrice: 54.5, b2bVisible: false });
+    // Empty cells say nothing: an import never clears them.
+    expect(lines[1]).toMatchObject({ b2bPrice: null, b2bVisible: null });
+    expect(problems.map((p) => [p.line, p.message])).toEqual([
+      [4, expect.stringMatching(/Precio B2B no válido/)],
+      [5, expect.stringMatching(/Visible B2B no válido/)],
+    ]);
   });
 });
