@@ -442,12 +442,10 @@ export class ServiceOrderService {
     const repo = m.getRepository(OrderLine);
     // A B2B order keeps the B2B price a line had; a new rate line takes the
     // rate's price of today (Daniel, 2026-12-29).
-    const order = await m
-      .getRepository(ServiceOrder)
-      .findOneOrFail({
-        where: { id: orderId },
-        select: { pricingModel: true },
-      });
+    const order = await m.getRepository(ServiceOrder).findOneOrFail({
+      where: { id: orderId },
+      select: { pricingModel: true },
+    });
     const kept = new Map<string, string>();
     let fresh = new Map<string, string>();
     if (isB2b(order)) {
