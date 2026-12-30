@@ -11,6 +11,7 @@ import { formatMoneyInput, parseMoney } from "@/lib/money";
 import { QUALITY_LABEL, qualityLabel } from "@/lib/qualities";
 import {
   b2bLines,
+  storeB2bLines,
   breakdownLines,
   buildMatrix,
   cellRate,
@@ -229,6 +230,45 @@ function Breakdown({ rows }: { rows: RateRow[] }) {
   );
 }
 
+/**
+ * A store on the B2B model: what it pays Kemova for each quality and what it
+ * keeps at the recommended price (Daniel, 2026-12-29). The owner has it in the
+ * breakdown instead.
+ */
+function StoreB2b({ rows }: { rows: RateRow[] }) {
+  const priced = rows.filter((r) => r.b2b && !r.breakdown);
+  if (!priced.length) return null;
+  return (
+    <section className={styles.breakdown} aria-label="Tu precio B2B">
+      <h3 className={styles.breakdownTitle}>Tu precio B2B</h3>
+      {priced.map((r) => {
+        const quality = r.quality ? qualityLabel(r.quality, r.model?.screenType) : null;
+        return (
+          <dl key={r.id} aria-label={`Tu precio B2B${quality ? ` · ${quality}` : ""}`}>
+            {quality && (
+              <div>
+                <dt>
+                  <strong>{quality}</strong>
+                </dt>
+                <dd />
+              </div>
+            )}
+            {storeB2bLines(r.b2b!, Number(r.price)).map((l) => (
+              <div key={l.label} className={l.kind === "result" ? styles.result : l.kind === "minus" ? styles.resultLow : undefined}>
+                <dt>{l.label}</dt>
+                <dd>{l.amount}</dd>
+              </div>
+            ))}
+          </dl>
+        );
+      })}
+      <p className={styles.muted}>
+        El precio al cliente es una recomendación: puedes cobrar lo que quieras. Lo que cobres de menos sale de tu margen.
+      </p>
+    </section>
+  );
+}
+
 /** The chosen repair for one model: its prices, the time and the WhatsApp text. */
 function RateCard({
   group,
@@ -274,6 +314,7 @@ function RateCard({
         </div>
       </dl>
       <Breakdown key={g.key} rows={g.single ? [g.single] : g.options} />
+      <StoreB2b key={`b2b-${g.key}`} rows={g.single ? [g.single] : g.options} />
       {editing && [g.single, ...g.options].some((r) => r?.id === editing) ? (
         <RateEditor id={editing} onCancel={() => onEditDone(false)} onSaved={() => onEditDone(true)} />
       ) : (

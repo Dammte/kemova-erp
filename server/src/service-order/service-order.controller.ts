@@ -26,6 +26,7 @@ import { ListOrdersDto } from './dto/list-orders.dto';
 import { BulkStatusDto } from './dto/bulk-status.dto';
 import { OrderListService } from './order-list.service';
 import { OrderCommissionDto } from './dto/order-commission.dto';
+import { OrderLineB2bDto } from './dto/order-line-b2b.dto';
 import { OrderInternalUseDto } from './dto/order-internal-use.dto';
 import { WorkshopStatusDto } from './dto/workshop-status.dto';
 import { ReceivedAtDto } from './dto/received-at.dto';
@@ -146,6 +147,21 @@ export class ServiceOrderController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.serviceOrderService.setCommission(id, dto, user);
+  }
+
+  /**
+   * Sets, or takes away, the B2B price of one line of a B2B order (owner
+   * only): it is how a line written by hand gets a price Kemova invoices.
+   */
+  @Patch(':id/lines/:lineId/b2b')
+  @Roles(UserRole.SUPER_ADMIN)
+  setLineB2b(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('lineId', ParseUUIDPipe) lineId: string,
+    @Body() dto: OrderLineB2bDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.serviceOrderService.setLineB2b(id, lineId, dto, user);
   }
 
   /**

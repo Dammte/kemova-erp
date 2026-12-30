@@ -7,7 +7,7 @@ import { API_URL, apiFetch } from "@/lib/api";
 export const RATES_DELAY_MS = 300;
 
 /** A rate of the typed model, as Nueva orden offers it. */
-export type ModelRate = Pick<RateRow, "id" | "name" | "price" | "quality">;
+export type ModelRate = Pick<RateRow, "id" | "name" | "price" | "quality" | "b2b">;
 
 /**
  * The rates of exactly this model (Daniel, 2026-12-01: «sugerir las tarifas del
@@ -25,7 +25,8 @@ export function ratesOfModel(rows: RateRow[], brand: string, model: string): Mod
         sameName(r.model.name) === key &&
         (!brandKey || !r.model.brand || sameName(r.model.brand) === brandKey),
     )
-    .map(({ id, name, price, quality }) => ({ id, name, price, quality }))
+    // The B2B price is for a store on that model: the owner's rows carry a breakdown and have it there.
+    .map(({ id, name, price, quality, b2b, breakdown }) => ({ id, name, price, quality, b2b: breakdown ? undefined : b2b }))
     // Screen and battery first (Daniel, 2026-12-10); the rest as the server sends them.
     .sort((a, b) => mainRank(a.name) - mainRank(b.name));
 }

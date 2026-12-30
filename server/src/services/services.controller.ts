@@ -105,18 +105,27 @@ export class ServicesController {
   @Get('rates')
   @ApiOperation({ summary: 'Buscar tarifas por servicio, modelo o marca' })
   @ApiQuery({ name: 'q', required: true, description: 'Texto a buscar' })
-  rates(@Query('q') q: string | undefined, @CurrentUser() user: AuthUser) {
+  async rates(
+    @Query('q') q: string | undefined,
+    @CurrentUser() user: AuthUser,
+  ) {
+    const owner = user.role === UserRole.SUPER_ADMIN;
     return this.servicesService.searchRates(
       q ?? '',
-      user.role === UserRole.SUPER_ADMIN,
+      owner,
+      !owner && (await this.servicesService.storeIsB2b(user.storeId)),
     );
   }
 
   /** Design R3: every available rate, for the model × repair matrix. */
   @Get('rates/all')
   @ApiOperation({ summary: 'Todas las tarifas disponibles (matriz)' })
-  allRates(@CurrentUser() user: AuthUser) {
-    return this.servicesService.allRates(user.role === UserRole.SUPER_ADMIN);
+  async allRates(@CurrentUser() user: AuthUser) {
+    const owner = user.role === UserRole.SUPER_ADMIN;
+    return this.servicesService.allRates(
+      owner,
+      !owner && (await this.servicesService.storeIsB2b(user.storeId)),
+    );
   }
 
   /** Design 3.5: the catalog with withdrawn services; the part only for partners. */
