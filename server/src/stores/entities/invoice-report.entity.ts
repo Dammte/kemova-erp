@@ -33,6 +33,12 @@ export interface InvoiceReportLine {
   device: string | null;
   price: string;
   commissionAmount: string;
+  /**
+   * How the order was priced (Daniel, 2026-12-29). On a B2B order
+   * `commissionAmount` is the price minus what Kemova invoices, so it can be
+   * negative; missing on lines frozen before: commission.
+   */
+  pricingModel?: 'commission' | 'b2b';
   /** Left out of the invoice, and why. */
   excluded?: { reason: string } | null;
   /**

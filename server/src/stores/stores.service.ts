@@ -290,6 +290,7 @@ export class StoresService {
       commissionType: CommissionType | null;
       commissionValue: string | null;
       commissionAmount: string;
+      pricingModel: 'commission' | 'b2b';
       warranty: boolean;
     }[] = await m.query(
       `SELECT o.id AS "orderId", o.code AS "orderCode", o."finishedAt",
@@ -298,6 +299,7 @@ export class StoresService {
                    ELSE concat_ws(' ', d.brand, d.model) END AS device,
               o."totalPrice" AS price, o."commissionType", o."commissionValue",
               coalesce(o."commissionAmount", 0)::text AS "commissionAmount",
+              o."pricingModel",
               o."warrantyOfId" IS NOT NULL AS warranty
          FROM service_orders o
          LEFT JOIN client c ON c.id = o."clientId"

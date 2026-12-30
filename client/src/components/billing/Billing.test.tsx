@@ -158,6 +158,29 @@ describe("BillingPage", () => {
     vi.unstubAllGlobals();
   });
 
+  it("marks a B2B order and offers no commission change on it", async () => {
+    const b2bLine = {
+      ...line("o9", "MD-0009", "99.00", "33.66"),
+      pricingModel: "b2b" as const,
+    };
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url.endsWith("/history")) return new Response("[]");
+      return new Response(
+        JSON.stringify([{ ...REPORT, lines: [REPORT.lines[0], b2bLine] }]),
+      );
+    });
+    render(<BillingPage />);
+    await act(async () => {});
+    const card = screen.getByRole("region", { name: "Facturación de Medina" });
+    expect(within(card).getByText("B2B")).toBeTruthy();
+    expect(
+      within(card).getByRole("button", { name: "Cambiar la comisión de MD-0001" }),
+    ).toBeTruthy();
+    expect(
+      within(card).queryByRole("button", { name: "Cambiar la comisión de MD-0009" }),
+    ).toBeNull();
+  });
+
   it("changes the commission of one order from the invoice (Daniel, 2026-12-18)", async () => {
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
       if (url.endsWith("/history")) return new Response("[]");
@@ -419,5 +442,40 @@ describe("BillingPage", () => {
       screen.getByRole("region", { name: "Facturación de Medina" }),
     ).toBeTruthy();
     expect(periodName("O-MD-0001")).toBe("orden MD-0001");
+  });
+});
+
+describe("B2B orders on the invoice (Daniel, 2026-12-29)", () => {
+  // The store charged 99,00; Kemova invoices 54,00 + 21 % VAT = 65,34.
+  const b2b = {
+    ...line("o9", "MD-0009", "99.00", "33.66"),
+    pricingModel: "b2b" as const,
+  };
+  const report: InvoiceReport = {
+    ...REPORT,
+    store: { ...REPORT.store, taxId: "B12345678" },
+    lines: [b2b],
+    toKenova: "65.34",
+  };
+
+  it("keeps the sheet's arithmetic: base is the B2B price, and marks the line", () => {
+    expect(reportCsv(report).replace("﻿", "").trim().split("\r\n")).toEqual([
+      "orden;fecha;equipo;precio;comision;base;iva;total",
+      "MD-0009;2026-11-15;Galaxy A54;99,00;33,66;54,00;11,34;65,34",
+      "Total;;;;;54,00;11,34;65,34",
+    ]);
+    expect(odooCsv(report)?.trim().split("\r\n")[1]).toBe(
+      `B12345678,${REPORT.month},MD-0009,2026-11-15,Galaxy A54,Reparación Galaxy A54 (tarifa B2B),99.00,33.66`,
+    );
+  });
+
+  it("writes a negative share when the store charged less than the B2B price", () => {
+    const low = {
+      ...line("o8", "MD-0008", "50.00", "-15.34"),
+      pricingModel: "b2b" as const,
+    };
+    expect(odooCsv({ ...report, lines: [low] })?.trim().split("\r\n")[1]).toMatch(
+      /,50\.00,-15\.34$/,
+    );
   });
 });

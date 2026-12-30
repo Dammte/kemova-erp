@@ -41,6 +41,7 @@ const current = (l: StoredReportLine): InvoiceReportLine => ({
   device: l.device,
   price: l.price ?? l.amountPaid ?? '0.00',
   commissionAmount: l.commissionAmount,
+  pricingModel: l.pricingModel ?? 'commission',
   excluded: l.excluded ?? null,
   adjustment: l.adjustment ?? null,
 });
@@ -67,6 +68,7 @@ export interface StoreInvoiceView {
     device: string | null;
     price: string;
     commissionAmount: string;
+    pricingModel: 'commission' | 'b2b';
     toKenova: string;
     adjustment: { description: string } | null;
   }[];
@@ -205,6 +207,7 @@ export class InvoiceReportsService {
             device: l.device,
             price: l.price,
             commissionAmount: l.commissionAmount,
+            pricingModel: l.pricingModel ?? 'commission',
             toKenova: euros(cents(l.price) - cents(l.commissionAmount)),
             adjustment: l.adjustment
               ? { description: l.adjustment.description }
@@ -277,6 +280,7 @@ export class InvoiceReportsService {
         device: l.device,
         price: l.price,
         commissionAmount: l.commissionAmount,
+        pricingModel: l.pricingModel,
       })),
       ...corrections,
     ];
@@ -524,6 +528,7 @@ export class InvoiceReportsService {
       device: l.device,
       price: l.price,
       commissionAmount: l.commissionAmount,
+      pricingModel: l.pricingModel ?? 'commission',
       excluded: l.excluded,
       adjustment: l.adjustment ?? null,
     }));

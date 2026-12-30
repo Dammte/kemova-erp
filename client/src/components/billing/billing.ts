@@ -36,6 +36,12 @@ export interface ReportLine {
   /** The order's price, with VAT. */
   price: string;
   commissionAmount: string;
+  /**
+   * How the order was priced; «b2b»: Kemova invoices the B2B price and
+   * `commissionAmount` is just the price minus that (negative if the store
+   * charged less). Missing on old responses: commission.
+   */
+  pricingModel?: "commission" | "b2b";
   /** The price minus the store's commission. */
   toKenova: string;
   excluded: { reason: string } | null;
@@ -288,8 +294,8 @@ export function odooCsv(r: InvoiceReport): string | null {
           l.adjustment
             ? `Corrección: ${l.adjustment.description}`
             : l.device
-              ? `Reparación ${l.device}`
-              : "Reparación",
+              ? `Reparación ${l.device}${l.pricingModel === "b2b" ? " (tarifa B2B)" : ""}`
+              : `Reparación${l.pricingModel === "b2b" ? " (tarifa B2B)" : ""}`,
         ),
         dot(l.price),
         dot(l.commissionAmount),
