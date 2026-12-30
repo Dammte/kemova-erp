@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Button, MoneyInput, SegmentedControl, Switch, TextField } from "@/components/ui";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
-import { amountLine, ruleLabel, type CommissionType, type OrderCommission } from "./orderCommission";
+import { amountLine, b2bLine, ruleLabel, type CommissionType, type OrderCommission } from "./orderCommission";
 import type { OrderDetail } from "./orderDetail";
 import styles from "./OrderPanel.module.css";
 
@@ -94,12 +94,13 @@ export function CommissionBlock({ order, onChanged }: { order: OrderDetail; onCh
   };
   const tooHigh = type === "percent" && (value ?? 0) > 100;
   const line = amountLine(data);
+  const b2b = data.pricingModel === "b2b";
 
   return (
     <section className={styles.commission} aria-label="Comisión de la tienda">
       <div className={styles.blockHead}>
-        <h3 className={styles.commissionTitle}>Comisión de la tienda</h3>
-        {!editing && !data.locked && (
+        <h3 className={styles.commissionTitle}>{b2b ? "Precio B2B de la tienda" : "Comisión de la tienda"}</h3>
+        {!editing && !data.locked && !b2b && (
           <div className={styles.appointmentActions}>
             <Button size="sm" variant="ghost" onClick={startEditing}>
               Cambiar
@@ -151,6 +152,8 @@ export function CommissionBlock({ order, onChanged }: { order: OrderDetail; onCh
             </Button>
           </div>
         </>
+      ) : b2b ? (
+        <p className={styles.muted}>{b2bLine(data)}</p>
       ) : (
         <>
           <p>

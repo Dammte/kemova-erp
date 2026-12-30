@@ -16,6 +16,7 @@ import {
 import {
   BillingPeriod,
   CommissionType,
+  PricingModel,
   MIN_WARRANTY_DAYS,
 } from '../entities/store.entity';
 
@@ -106,6 +107,16 @@ export class CreateStoreDto {
   @Max(3650)
   @IsOptional()
   warrantyDays?: number;
+
+  /**
+   * How the store is paid (Daniel, 2026-12-29): commission, or B2B (Kemova
+   * invoices a fixed price per repair). B2B needs a commission as the
+   * fallback for lines with no B2B price. Changing it only affects the
+   * orders created afterwards.
+   */
+  @IsEnum(PricingModel, { message: 'Modelo de precios no válido' })
+  @IsOptional()
+  pricingModel?: PricingModel;
 
   /** null removes the commission; send it together with its value. */
   @IsEnum(CommissionType)

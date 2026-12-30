@@ -2,6 +2,16 @@
 import { formatEur } from "@/lib/format";
 
 export type CommissionType = "percent" | "fixed";
+/**
+ * How a partner store is paid (Daniel, 2026-12-29): a commission on the price
+ * it sets, or B2B: Kemova invoices a fixed price per repair.
+ */
+export type PricingModel = "commission" | "b2b";
+
+export const PRICING_LABEL: Record<PricingModel, string> = {
+  commission: "Comisión",
+  b2b: "B2B",
+};
 /** How often Kemova invoices a partner store. */
 export type BillingPeriod = "monthly" | "weekly" | "per_order";
 
@@ -26,6 +36,8 @@ export interface StoreData {
   cashClosesAt: string;
   cashFloat: string;
   warrantyDays: number;
+  /** Absent from an old answer: «commission». */
+  pricingModel?: PricingModel;
   commissionType: CommissionType | null;
   commissionValue: string | null;
   /** Daniel, 2026-12-10: orders under this price take the low commission. */
@@ -101,6 +113,7 @@ export interface StoreDraft {
   cashClosesAt: string;
   cashFloat: number | null;
   warrantyDays: string;
+  pricingModel: PricingModel;
   commissionType: CommissionType | null;
   commissionValue: number | null;
   /** The low commission on cheap repairs: all three, or none (type null). */
@@ -123,6 +136,7 @@ export const emptyStore = (): StoreDraft => ({
   cashClosesAt: "20:00",
   cashFloat: 0,
   warrantyDays: String(MIN_WARRANTY_DAYS),
+  pricingModel: "commission",
   commissionType: "percent",
   commissionValue: null,
   commissionLowBelow: null,
@@ -144,6 +158,7 @@ export const storeDraftFrom = (s: StoreData): StoreDraft => ({
   cashClosesAt: s.cashClosesAt.slice(0, 5),
   cashFloat: Number(s.cashFloat),
   warrantyDays: String(s.warrantyDays),
+  pricingModel: s.pricingModel ?? "commission",
   commissionType: s.commissionType,
   commissionValue: s.commissionValue === null ? null : Number(s.commissionValue),
   commissionLowBelow: s.commissionLowBelow == null ? null : Number(s.commissionLowBelow),
@@ -173,6 +188,8 @@ export function validateStore(d: StoreDraft, isMain: boolean): StoreErrors {
   const days = Number(d.warrantyDays);
   if (!Number.isInteger(days) || days < MIN_WARRANTY_DAYS)
     e.warrantyDays = `Al menos ${MIN_WARRANTY_DAYS} días: es el mínimo legal.`;
+  if (!isMain && d.pricingModel === "b2b" && !d.commissionType)
+    e.commissionType = "Una tienda B2B necesita una comisión de respaldo para las líneas sin precio B2B.";
   if (!isMain && d.commissionType) {
     if (d.commissionValue === null) e.commissionValue = "Escribe el valor de la comisión.";
     else if (d.commissionType === "percent" && d.commissionValue > 100)
@@ -207,6 +224,7 @@ export function storeBody(d: StoreDraft, original?: StoreDraft, isMain = false):
     warrantyDays: Number(d.warrantyDays),
   };
   if (!isMain) {
+    all.pricingModel = d.pricingModel;
     all.commissionType = d.commissionType;
     all.commissionValue = d.commissionType ? d.commissionValue : null;
     // The low commission needs a normal one to fall back on.
