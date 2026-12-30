@@ -33,8 +33,22 @@ export interface RateB2b {
   storeMarginPct: number;
   /** The store would lose money at the recommended price. */
   negative: boolean;
-  /** What Kemova keeps after the part; null without a part cost. */
-  kemovaMargin: number | null;
+  /** What Kemova keeps after the part; owner only, null without a part cost. */
+  kemovaMargin?: number | null;
+}
+
+/** What a store on the B2B model reads under a rate (Daniel, 2026-12-29). */
+export function storeB2bLines(b: RateB2b, price: number): BreakdownLine[] {
+  return [
+    { label: "Precio recomendado al cliente (con IVA)", amount: formatEur(price), kind: "total" },
+    { label: "Tu precio B2B (sin IVA)", amount: formatEur(b.net), kind: "total" },
+    { label: "Kemova te factura (con IVA)", amount: formatEur(b.gross), kind: "note" },
+    {
+      label: `Tu margen al precio recomendado (${b.storeMarginPct} % del B2B)`,
+      amount: formatEur(b.storeMargin),
+      kind: b.negative ? "minus" : "result",
+    },
+  ];
 }
 
 /** «Tienda B2B»: what the store pays, and what each side keeps (Daniel, 2026-12-29). */

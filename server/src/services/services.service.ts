@@ -28,8 +28,10 @@ import {
   breakdownOf,
   marginOf,
   partCost,
+  storeB2bView,
   type RateB2b,
   type RateBreakdown,
+  type StoreRateB2b,
 } from './pricing';
 import { DEFAULT_SERVICES } from './default-services';
 import { estimatesFor } from './estimated-rates';
@@ -102,9 +104,10 @@ export interface RateRow {
   breakdown: RateBreakdown | null;
   /**
    * Only for SUPER_ADMIN: the B2B price and what it leaves each side; null
-   * when hidden or when the rate has no B2B price yet.
+   * when hidden or when the rate has no B2B price yet. A store on the B2B
+   * model gets the same without Kemova's margin.
    */
-  b2b: RateB2b | null;
+  b2b: RateB2b | StoreRateB2b | null;
 }
 
 /** One service of the catalog (design 3.5). */
@@ -566,7 +569,11 @@ export class ServicesService implements OnApplicationBootstrap {
     return service;
   }
 
-  async searchRates(query: string, withStock: boolean): Promise<RateRow[]> {
+  async searchRates(
+    query: string,
+    withStock: boolean,
+    b2bStore = false,
+  ): Promise<RateRow[]> {
     const words = query
       .split(/\s+/)
       .map((w) => likeTerms(w, 1)?.term)
@@ -576,16 +583,32 @@ export class ServicesService implements OnApplicationBootstrap {
     const haystack = foldSql(
       `concat_ws(' ', s.name, s.category, m.name, b.name)`,
     );
-    return this.rates(withStock, RATES_SHOWN, (qb) =>
-      words.forEach((w, n) =>
-        qb.andWhere(`${haystack} LIKE :w${n}`, { [`w${n}`]: w }),
-      ),
+    return this.rates(
+      withStock,
+      RATES_SHOWN,
+      (qb) =>
+        words.forEach((w, n) =>
+          qb.andWhere(`${haystack} LIKE :w${n}`, { [`w${n}`]: w }),
+        ),
+      b2bStore,
     );
   }
 
   /** Design R3: the whole price list for the model × repair matrix. */
-  allRates(withStock: boolean): Promise<RateRow[]> {
-    return this.rates(withStock, RATES_ALL);
+  allRates(withStock: boolean, b2bStore = false): Promise<RateRow[]> {
+    return this.rates(withStock, RATES_ALL, undefined, b2bStore);
+  }
+
+  /**
+   * Whether the store is paid on the B2B model: only then does it get to
+   * read the B2B price of the rates (Daniel, 2026-12-29).
+   */
+  async storeIsB2b(storeId: string | null | undefined): Promise<boolean> {
+    if (!storeId) return false;
+    const rows = await this.servicesRepository.manager.query<
+      { pricingModel: string }[]
+    >(`SELECT "pricingModel" FROM stores WHERE id = $1`, [storeId]);
+    return rows[0]?.pricingModel === 'b2b';
   }
 
   /** The available rates, by brand, model, repair and quality. */
@@ -593,6 +616,7 @@ export class ServicesService implements OnApplicationBootstrap {
     withStock: boolean,
     limit: number,
     filter?: (qb: SelectQueryBuilder<Service>) => void,
+    b2bStore = false,
   ): Promise<RateRow[]> {
     // Costs, references and the stock link are the owner's: a partner store
     // never even reads them from the database (decision 5, fase 1.5).
@@ -600,6 +624,8 @@ export class ServicesService implements OnApplicationBootstrap {
       .leftJoinAndSelect('s.model', 'm')
       .leftJoinAndSelect('m.brand', 'b')
       .where('s.available = true');
+    // The B2B price is private: only the owner and a B2B store read it.
+    if (b2bStore && !withStock) qb.addSelect('s.b2bPrice');
     if (withStock) {
       qb.leftJoinAndSelect('s.inventory', 'i', 'i.deletedAt IS NULL');
     }
@@ -667,8 +693,12 @@ export class ServicesService implements OnApplicationBootstrap {
           ? breakdownOf(Number(s.price), priced, s.labourMinutes, rule)
           : null,
         b2b:
-          withStock && s.b2bPrice !== null && s.b2bPrice !== undefined
-            ? b2bOf(Number(s.b2bPrice), Number(s.price), cost)
+          (withStock || b2bStore) &&
+          s.b2bPrice !== null &&
+          s.b2bPrice !== undefined
+            ? withStock
+              ? b2bOf(Number(s.b2bPrice), Number(s.price), cost)
+              : storeB2bView(b2bOf(Number(s.b2bPrice), Number(s.price), null))
             : null,
       };
     });

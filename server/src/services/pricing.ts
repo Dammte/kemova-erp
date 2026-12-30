@@ -150,3 +150,19 @@ export function b2bOf(
     kemovaMargin: kemovaCost === null ? null : cents(net - kemovaCost),
   };
 }
+
+/**
+ * What a B2B store itself may read of a rate's B2B price: what it pays and
+ * what it keeps. Kemova's own margin is never part of it.
+ */
+export type StoreRateB2b = Omit<RateB2b, 'kemovaMargin'>;
+
+export function storeB2bView(b2b: RateB2b): StoreRateB2b {
+  return {
+    net: b2b.net,
+    gross: b2b.gross,
+    storeMargin: b2b.storeMargin,
+    storeMarginPct: b2b.storeMarginPct,
+    negative: b2b.negative,
+  };
+}

@@ -97,6 +97,12 @@ export function ServicePicker({
       {r.name}
       {r.quality && <span className={styles.muted}> · {qualityLabel(r.quality).toLowerCase()}</span>}
       <strong>{formatEur(Number(r.price))}</strong>
+      {r.b2b && (
+        <span className={styles.muted} title="Lo que te factura Kemova (con IVA) y tu margen al precio recomendado">
+          {" "}
+          · B2B {formatEur(r.b2b.gross)} · margen {formatEur(r.b2b.storeMargin)}
+        </span>
+      )}
     </button>
   );
 

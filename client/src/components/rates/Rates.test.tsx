@@ -163,6 +163,30 @@ describe("RatesPage", () => {
     expect(screen.queryByRole("group", { name: "Vista de tarifas" })).toBeNull();
   });
 
+  it("shows a store on the B2B model its price and margin, never Kemova's", async () => {
+    role = "STORE_ADMIN";
+    const b2b = { net: 54, gross: 65.34, storeMargin: 27.82, storeMarginPct: 52, negative: false };
+    const withB2b = [row({ id: "b1", name: "Pantalla Galaxy A54", category: "Pantalla", price: "99.00", quality: "original", b2b })];
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify(withB2b)));
+    await show();
+    filter("a54");
+    fireEvent.click(within(matrix()).getByRole("button", { name: /^Pantalla Galaxy A54/ }));
+    const card = screen.getByRole("region", { name: "Tu precio B2B" });
+    expect(card.textContent).toContain("Tu precio B2B (sin IVA)");
+    expect(card.textContent).toMatch(/54,00\s€/);
+    expect(card.textContent).toMatch(/Kemova te factura \(con IVA\)65,34\s€/);
+    expect(card.textContent).toMatch(/Tu margen al precio recomendado \(52 % del B2B\)27,82\s€/);
+    expect(card.textContent).not.toMatch(/Te queda/);
+    // A store on the commission model has none of it.
+    cleanup();
+    const without = [row({ id: "b2", name: "Pantalla Galaxy A54", category: "Pantalla", price: "99.00", quality: "original" })];
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify(without)));
+    await show();
+    filter("a54");
+    fireEvent.click(within(matrix()).getByRole("button", { name: /^Pantalla Galaxy A54/ }));
+    expect(screen.queryByRole("region", { name: "Tu precio B2B" })).toBeNull();
+  });
+
   it("filters the models by name or brand and the repairs by their name, without accents", async () => {
     await show();
     filter("bateria a54");

@@ -177,6 +177,117 @@ describe('Tienda en modo B2B (Daniel, 2026-12-29)', () => {
     });
   });
 
+  it('shows a B2B store the B2B price and its margin, and nobody else', async () => {
+    const rowOf = async (cookie: string) =>
+      (
+        (await get(cookie, '/api/services/rates?q=pantalla%20b2b')).body as {
+          name: string;
+          b2b: Record<string, number> | null;
+        }[]
+      ).find((r) => r.name === 'Pantalla B2B')!;
+    // The rate says 70 now: 70 + VAT = 84.70; 99 / 1.21 - 70 = 11.82.
+    const asStore = await rowOf(b2b);
+    expect(asStore.b2b).toEqual({
+      net: 70,
+      gross: 84.7,
+      storeMargin: 11.82,
+      storeMarginPct: 17,
+      negative: false,
+    });
+    // Kemova's own margin and cost never reach the store.
+    expect(asStore).not.toHaveProperty('breakdown.part');
+    expect(JSON.stringify(asStore)).not.toContain('kemovaMargin');
+    const all = (await get(b2b, '/api/services/rates/all')).body as {
+      name: string;
+      b2b: unknown;
+    }[];
+    expect(all.find((r) => r.name === 'Pantalla B2B')!.b2b).toMatchObject({
+      net: 70,
+    });
+    // A store on the commission model sees none of it, nor does the catalog.
+    const plain = await t.login(t.storeAdmin.email);
+    expect((await rowOf(plain)).b2b).toBeNull();
+    expect(
+      JSON.stringify((await get(plain, '/api/services/rates/all')).body),
+    ).not.toContain('"net":70');
+    // The owner also sees what is left to Kemova.
+    expect((await rowOf(sa)).b2b).toHaveProperty('kemovaMargin');
+  });
+
+  it('lets the owner give a line written by hand its B2B price, only on a B2B order', async () => {
+    const id = await newOrder(b2b, {
+      lines: [{ description: 'Cambio de flex', unitPrice: 100 }],
+    });
+    const lineOf = async () =>
+      (
+        (await get(sa, `/api/service-orders/${id}`)).body as {
+          lines: { id: string; b2bUnitPrice: string | null }[];
+        }
+      ).lines[0];
+    const line = await lineOf();
+    const path = `/api/service-orders/${id}/lines/${line.id}/b2b`;
+    // The store cannot set it.
+    expect((await send('patch', b2b, path, { b2bUnitPrice: 1 })).status).toBe(
+      403,
+    );
+    await finish(id);
+    // No B2B price yet: 15 % fallback, Kemova invoices 85.
+    expect(await read(id)).toMatchObject({ kemovaAmount: '85.00' });
+    // 60 + 21 % VAT = 72.60; the store keeps 27.40.
+    expect((await send('patch', sa, path, { b2bUnitPrice: 60 })).status).toBe(
+      200,
+    );
+    expect(await read(id)).toMatchObject({
+      kemovaAmount: '72.60',
+      commissionAmount: '27.40',
+    });
+    // The store edits the order's lines: the price stays with the line.
+    const edited = await send('patch', b2b, `/api/service-orders/${id}`, {
+      editedLines: [
+        { description: 'Cambio de flex', unitPrice: 110, quantity: 1 },
+      ],
+    });
+    expect(edited.status).toBe(200);
+    expect((await lineOf()).b2bUnitPrice).toBe('60.00');
+    expect(await read(id)).toMatchObject({
+      kemovaAmount: '72.60',
+      commissionAmount: '37.40',
+    });
+    // Taking it away goes back to the fallback.
+    // (Editing the lines wrote them again, so the line has a new id.)
+    const again = `/api/service-orders/${id}/lines/${(await lineOf()).id}/b2b`;
+    expect(
+      (await send('patch', sa, again, { b2bUnitPrice: null })).status,
+    ).toBe(200);
+    expect(await read(id)).toMatchObject({ kemovaAmount: '93.50' });
+    // Bad values are refused.
+    for (const bad of [-1, 1.234]) {
+      expect(
+        (await send('patch', sa, again, { b2bUnitPrice: bad })).status,
+      ).toBe(400);
+    }
+    // An order of the commission model has no B2B lines.
+    const plain = await t.login(t.storeAdmin.email);
+    const other = await newOrder(plain, {
+      lines: [{ description: 'Cambio de flex', unitPrice: 100 }],
+    });
+    const otherLine = (
+      (await get(sa, `/api/service-orders/${other}`)).body as {
+        lines: { id: string }[];
+      }
+    ).lines[0];
+    expect(
+      (
+        await send(
+          'patch',
+          sa,
+          `/api/service-orders/${other}/lines/${otherLine.id}/b2b`,
+          { b2bUnitPrice: 5 },
+        )
+      ).status,
+    ).toBe(400);
+  });
+
   it('changing the store model only affects the orders created afterwards', async () => {
     const before = await newOrder(b2b, {
       serviceIds: [rateId],

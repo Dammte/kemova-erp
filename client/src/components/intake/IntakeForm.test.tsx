@@ -668,6 +668,14 @@ describe("ratesOfModel", () => {
     expect(ratesOfModel(rows, "apple", "IPHONE 13").map((x) => x.id)).toEqual(["a", "c"]);
     expect(ratesOfModel(rows, "", "iPhone 13").map((x) => x.id)).toEqual(["a", "c", "d"]);
   });
+  it("carries a store's B2B price, but not the owner's rows (they have a breakdown)", () => {
+    const b2b = { net: 54, gross: 65.34, storeMargin: 27.82, storeMarginPct: 52, negative: false };
+    const store = { ...r("Cambio de pantalla", "iPhone 13"), b2b };
+    const owner = { ...r("Batería", "iPhone 13"), b2b, breakdown: { price: 99 } as never };
+    const [a, b] = ratesOfModel([store, owner], "apple", "iPhone 13");
+    expect(a.b2b).toEqual(b2b);
+    expect(b.b2b).toBeUndefined();
+  });
   it("offers the screen, then the battery, then the rest in the server's order", () => {
     const rows = ["Conector de carga", "Batería", "Cámara", "Cambio de pantalla"].map((n) => r(n, "iPhone 13"));
     expect(ratesOfModel(rows, "apple", "iPhone 13").map((x) => x.name)).toEqual([

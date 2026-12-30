@@ -70,6 +70,7 @@ import {
   type OrderCommissionView,
 } from './commission';
 import { OrderCommissionDto } from './dto/order-commission.dto';
+import { OrderLineB2bDto } from './dto/order-line-b2b.dto';
 import { b2bAmounts, isB2b } from './b2b';
 import { derivePayment } from './payment-status';
 import {
@@ -447,13 +448,20 @@ export class ServiceOrderService {
       select: { pricingModel: true },
     });
     const kept = new Map<string, string>();
+    // A line written by hand has no rate: the B2B price the owner gave it
+    // stays with the line of the same description.
+    const keptFree = new Map<string, string[]>();
     let fresh = new Map<string, string>();
     if (isB2b(order)) {
       const previous = await repo.find({ where: { orderId } });
       for (const l of previous) {
-        if (l.serviceId && l.b2bUnitPrice !== null) {
-          kept.set(l.serviceId, l.b2bUnitPrice);
-        }
+        if (l.b2bUnitPrice === null) continue;
+        if (l.serviceId) kept.set(l.serviceId, l.b2bUnitPrice);
+        else
+          keptFree.set(l.description, [
+            ...(keptFree.get(l.description) ?? []),
+            l.b2bUnitPrice,
+          ]);
       }
       fresh = await this.b2bPricesOf(
         m,
@@ -475,7 +483,7 @@ export class ServiceOrderService {
           quantity: l.quantity,
           b2bUnitPrice: l.serviceId
             ? (kept.get(l.serviceId) ?? fresh.get(l.serviceId) ?? null)
-            : null,
+            : (keptFree.get(l.description.slice(0, 150))?.shift() ?? null),
         }),
       ),
     );
@@ -1623,6 +1631,50 @@ export class ServiceOrderService {
       );
     });
     return this.commission(id, actor);
+  }
+
+  /**
+   * Gives one line of a B2B order its B2B price, or takes it away (owner
+   * only). A finished order counts again what Kemova invoices, unless the
+   * month's invoice is already closed for Odoo.
+   */
+  async setLineB2b(
+    id: string,
+    lineId: string,
+    dto: OrderLineB2bDto,
+    actor: AuthUser,
+  ): Promise<ServiceOrder> {
+    const order = await this.findOne(id, actor);
+    if (!isB2b(order)) {
+      throw new BadRequestException(
+        'Solo las órdenes B2B llevan precio B2B en sus líneas',
+      );
+    }
+    const line = (order.lines ?? []).find((l) => l.id === lineId);
+    if (!line || line.kind !== OrderLineKind.SERVICE) {
+      throw new NotFoundException('Línea no encontrada');
+    }
+    const locked = await this.commissionLocked(order);
+    if (locked) throw new ConflictException(locked);
+    const price =
+      dto.b2bUnitPrice === null ? null : dto.b2bUnitPrice.toFixed(2);
+    await this.dataSource.transaction(async (m) => {
+      await m.getRepository(OrderLine).update(lineId, { b2bUnitPrice: price });
+      if (order.finishedAt) await this.freezeB2b(m, order);
+      await m.getRepository(ServiceHistory).save(
+        m.getRepository(ServiceHistory).create({
+          serviceOrderId: id,
+          performedBy: { id: actor.id } as User,
+          action: 'comision',
+          description: `Precio B2B de «${line.description}»: ${
+            line.b2bUnitPrice === null
+              ? 'sin precio'
+              : eur(Math.round(Number(line.b2bUnitPrice) * 100))
+          } → ${price === null ? 'sin precio (comisión de respaldo)' : eur(Math.round(Number(price) * 100))} sin IVA`,
+        }),
+      );
+    });
+    return this.findOne(id, actor);
   }
 
   /**

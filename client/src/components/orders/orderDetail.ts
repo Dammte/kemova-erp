@@ -74,6 +74,10 @@ export interface OrderDetail {
   workDoneOnReceipt?: boolean;
   /** Daniel, 2026-12-15: the store's own work; left out of invoice, commission and Finanzas. */
   internalUse?: boolean;
+  /** Daniel, 2026-12-29: the store's model when the order was created (absent: commission). */
+  pricingModel?: "commission" | "b2b";
+  /** B2B orders: what Kemova invoices (VAT included), frozen once finished. */
+  kemovaAmount?: string | null;
   /** Daniel, 2026-12-06: when the client is expected; 00:00 is «todo el día». */
   appointmentAt?: string | null;
   appointmentNote?: string | null;
@@ -117,6 +121,8 @@ export interface OrderDetail {
     description: string;
     unitPrice: string;
     quantity: number;
+    /** B2B orders: what Kemova invoices for one unit, before VAT; null: the fallback commission. */
+    b2bUnitPrice?: string | null;
   }[];
   serviceHistory: {
     id: string;

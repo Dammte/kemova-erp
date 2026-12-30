@@ -99,7 +99,7 @@ export function CommissionBlock({ order, onChanged }: { order: OrderDetail; onCh
   return (
     <section className={styles.commission} aria-label="Comisión de la tienda">
       <div className={styles.blockHead}>
-        <h3 className={styles.commissionTitle}>{b2b ? "Precio B2B de la tienda" : "Comisión de la tienda"}</h3>
+        <h3 className={styles.commissionTitle}>{b2b ? "Facturación B2B" : "Comisión de la tienda"}</h3>
         {!editing && !data.locked && !b2b && (
           <div className={styles.appointmentActions}>
             <Button size="sm" variant="ghost" onClick={startEditing}>
