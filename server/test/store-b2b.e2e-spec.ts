@@ -288,6 +288,28 @@ describe('Tienda en modo B2B (Daniel, 2026-12-29)', () => {
     ).toBe(400);
   });
 
+  it('puts a B2B order on the invoice at what Kemova invoices, marked as B2B', async () => {
+    const id = await newOrder(b2b, { serviceIds: [rateId], totalPrice: 99 });
+    expect((await finish(id)).status).toBe(200);
+    const { code } = (await get(sa, `/api/service-orders/${id}`)).body as {
+      code: string;
+    };
+    const report = (await get(sa, `/api/invoice-reports?month=O-${code}`))
+      .body as {
+      toKenova: string;
+      lines: { orderCode: string; pricingModel: string; toKenova: string }[];
+    }[];
+    expect(report).toHaveLength(1);
+    expect(report[0].lines).toEqual([
+      expect.objectContaining({
+        orderCode: code,
+        pricingModel: 'b2b',
+        toKenova: '84.70',
+      }),
+    ]);
+    expect(report[0].toKenova).toBe('84.70');
+  });
+
   it('changing the store model only affects the orders created afterwards', async () => {
     const before = await newOrder(b2b, {
       serviceIds: [rateId],

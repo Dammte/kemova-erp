@@ -21,6 +21,7 @@ export interface StoreInvoice {
     device: string | null;
     price: string;
     commissionAmount: string;
+    pricingModel?: "commission" | "b2b";
     toKenova: string;
     adjustment: { description: string } | null;
   }[];
@@ -110,7 +111,7 @@ export function StoreInvoices({ storeId }: { storeId: string }) {
                     <tr key={`${l.orderCode}-${l.finishedAt}-${l.toKenova}`}>
                       <td>{l.orderCode}</td>
                       <td>{day(l.finishedAt)}</td>
-                      <td>{l.adjustment ? `Corrección: ${l.adjustment.description}` : (l.device ?? "—")}</td>
+                      <td>{l.adjustment ? `Corrección: ${l.adjustment.description}` : (l.device ?? "—")}{l.pricingModel === "b2b" && !l.adjustment ? " · B2B" : ""}</td>
                       <td className={styles.right}>{l.adjustment ? "" : formatEur(l.price)}</td>
                       <td className={styles.right}>{l.adjustment ? "" : formatEur(l.commissionAmount)}</td>
                       <td className={styles.right}>{formatEur(l.toKenova)}</td>

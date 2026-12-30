@@ -1054,6 +1054,7 @@ function LineRows({
         <td>{day(l.finishedAt)}</td>
         <td>
           <OrderLink line={l} />
+          {l.pricingModel === "b2b" && <> <small title="Facturado a precio B2B">B2B</small></>}
         </td>
         <td className={num.num}>{formatEur(l.price)}</td>
         <td className={num.num}>{formatEur(l.commissionAmount)}</td>
@@ -1070,7 +1071,7 @@ function LineRows({
                 Quitar…
               </button>
             )}{" "}
-            {!asking && !commissioning && (
+            {!asking && !commissioning && l.pricingModel !== "b2b" && (
               <button
                 type="button"
                 className={styles.link}
