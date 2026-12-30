@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Button, MoneyInput, TextField } from "@/components/ui";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import { formatEur } from "@/lib/format";
-import { VAT, marginOf, marginText, partCost, suggestPrice, type PartCosts, type PricingRule } from "./pricing";
+import { VAT, marginOf, marginText, partCost, suggestB2b, suggestPrice, type PartCosts, type PricingRule } from "./pricing";
 import { EMPTY_MARKET, MarketGuide, marketBody, marketFrom, type MarketForm } from "./MarketGuide";
 import styles from "./Rates.module.css";
 
@@ -195,6 +195,7 @@ export function RateEditor({ id, onSaved, onCancel }: { id: string; onSaved: () 
   const suggested = rule && cost !== null ? suggestPrice(cost, form.labourMinutes ?? fallback, rule) : null;
   const margin = rule && cost !== null && price > 0 ? marginOf(price, cost, rule) : null;
   // The store's margin on the B2B model: the recommended price without VAT minus the B2B price.
+  const b2bSuggested = cost !== null ? suggestB2b(cost) : null;
   const storeMargin = b2b !== null && price > 0 ? round2(price / (1 + VAT) - b2b) : null;
 
   const save = async (e: FormEvent) => {
@@ -365,6 +366,14 @@ export function RateEditor({ id, onSaved, onCancel }: { id: string; onSaved: () 
             value={b2b}
             onChange={setB2b}
           />
+          {b2bSuggested !== null && b2b !== b2bSuggested && (
+            <p className={styles.muted}>
+              Sugerido: <strong>{formatEur(b2bSuggested)}</strong> (pieza más 20 € de una hora de trabajo, sin IVA){" "}
+              <button type="button" className={styles.edit} onClick={() => setB2b(b2bSuggested)}>
+                Usar el sugerido
+              </button>
+            </p>
+          )}
           {storeMargin !== null && (
             <p className={storeMargin < 0 ? styles.low : styles.muted} role={storeMargin < 0 ? "alert" : undefined}>
               {storeMargin < 0
