@@ -50,6 +50,13 @@ export class QuoteLineDto {
   })
   quality?: ServiceQuality | null;
 
+  @IsOptional()
+  @ValidateIf(isSet)
+  @Transform(trim)
+  @IsString()
+  @MaxLength(30)
+  qualityNote?: string | null;
+
   @IsNumber(AMOUNT, amountMessage)
   @Min(0, nonNegative)
   @Type(() => Number)

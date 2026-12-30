@@ -58,6 +58,10 @@ export class QuoteLine {
   @Column({ type: 'varchar', length: 20, nullable: true })
   quality: ServiceQuality | null;
 
+  /** The notice the rate had next to its quality when the line was added. */
+  @Column({ type: 'varchar', length: 30, nullable: true })
+  qualityNote: string | null;
+
   @Column({ type: 'decimal', precision: 10, scale: 2 })
   unitPrice: string;
 }

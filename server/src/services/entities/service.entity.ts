@@ -168,6 +168,14 @@ export class Service {
   @Column({ type: 'varchar', length: 20, nullable: true })
   quality: ServiceQuality | null;
 
+  /**
+   * A notice next to the quality that the store reads, e.g. «remanufacturada»
+   * on an «original» rate whose part is refurbished. It survives a change of
+   * quality by the screen consolidation (Daniel, 2026-12-30).
+   */
+  @Column({ type: 'varchar', length: 30, nullable: true })
+  qualityNote: string | null;
+
   /** The inventory part it uses, so the price list can say whether it is in stock. */
   @Column('uuid', { nullable: true, select: false })
   inventoryId: string | null;

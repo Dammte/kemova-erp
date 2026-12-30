@@ -79,7 +79,7 @@ export function ServicePicker({
 
   const total = orderTotal(value);
   // Compatible and original share a name: the line says which one was quoted.
-  const rateText = (r: ModelRate) => (r.quality ? `${r.name.trim()} (${qualityLabel(r.quality).toLowerCase()})` : r.name.trim());
+  const rateText = (r: ModelRate) => (r.quality ? `${r.name.trim()} (${qualityLabel(r.quality, null, r.qualityNote).toLowerCase()})` : r.name.trim());
   const added = (r: ModelRate) => lines.some((l) => l.description === rateText(r));
   const addRate = (r: ModelRate) => {
     if (!added(r)) onChange({ lines: [...lines, newLine(rateText(r), Number(r.price), r.id)], agreedTotal: null });
@@ -95,7 +95,7 @@ export function ServicePicker({
       onClick={() => addRate(r)}
     >
       {r.name}
-      {r.quality && <span className={styles.muted}> · {qualityLabel(r.quality).toLowerCase()}</span>}
+      {r.quality && <span className={styles.muted}> · {qualityLabel(r.quality, null, r.qualityNote).toLowerCase()}</span>}
       <strong>{formatEur(Number(r.price))}</strong>
       {r.b2b && (
         <span className={styles.muted} title="Lo que te factura Kemova (con IVA) y tu margen al precio recomendado">

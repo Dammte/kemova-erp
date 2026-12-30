@@ -214,6 +214,48 @@ describe('Tienda en modo B2B (Daniel, 2026-12-29)', () => {
     expect((await rowOf(sa)).b2b).toHaveProperty('kemovaMargin');
   });
 
+  it('shows the notice next to a quality to the store and keeps it on a quote line', async () => {
+    const id = (
+      await send('post', sa, '/api/services', {
+        name: 'Pantalla con aviso',
+        category: 'Pantalla',
+        description: '',
+        available: true,
+        price: 120,
+        b2bPrice: 90,
+        quality: 'original',
+        qualityNote: 'remanufacturada',
+      })
+    ).body.id as string;
+    const row = (
+      (await get(b2b, '/api/services/rates?q=con aviso')).body as {
+        id: string;
+        qualityNote: string | null;
+      }[]
+    ).find((r) => r.id === id);
+    expect(row?.qualityNote).toBe('remanufacturada');
+    const quote = await send('post', b2b, '/api/quotes', {
+      clientName: 'Aitor Etxeberria',
+      clientPhone: '688 450 117',
+      model: 'iPhone 13',
+      lines: [
+        {
+          serviceId: id,
+          description: 'Pantalla',
+          quality: 'original',
+          qualityNote: 'remanufacturada',
+          unitPrice: 120,
+        },
+      ],
+    });
+    expect(quote.status).toBe(201);
+    const read = await get(b2b, `/api/quotes/${quote.body.id as string}`);
+    expect(
+      (read.body as { lines: { qualityNote: string | null }[] }).lines[0]
+        .qualityNote,
+    ).toBe('remanufacturada');
+  });
+
   it('hides a rate the owner did not enable from a B2B store, in the lists, orders and quotes', async () => {
     const hidden = (
       await send('post', sa, '/api/services', {

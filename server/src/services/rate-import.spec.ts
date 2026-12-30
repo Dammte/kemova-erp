@@ -230,11 +230,11 @@ describe('rate import', () => {
     ]);
     expect(
       csv.startsWith(
-        `\uFEFF${HEADER};orientativo;ref_pieza;coste_pieza;disponible;mercado_min;mercado_max;mercado_mediana;mercado_fiabilidad;mercado_fecha;precio_b2b;visible_b2b\n`,
+        `\uFEFF${HEADER};orientativo;ref_pieza;coste_pieza;disponible;mercado_min;mercado_max;mercado_mediana;mercado_fiabilidad;mercado_fecha;precio_b2b;visible_b2b;aviso_calidad\n`,
       ),
     ).toBe(true);
     expect(csv).toContain(
-      'Apple;iPhone 13;movil;Cámara;oled_flexible;139,00;45;1 h;"PT3108; coste 37,15";sí;PT3108;37,15;sí;;;;;;;sí',
+      'Apple;iPhone 13;movil;Cámara;oled_flexible;139,00;45;1 h;"PT3108; coste 37,15";sí;PT3108;37,15;sí;;;;;;;sí;',
     );
     expect(parseRates(csv).lines[0]).toMatchObject({
       price: 139,

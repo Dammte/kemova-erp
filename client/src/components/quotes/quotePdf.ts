@@ -1,6 +1,7 @@
 import { formatEur } from "@/lib/format";
 import { storeLines, type ReceiptStore } from "@/components/receipt/receiptModel";
-import { QUALITY_LABEL, formatDay, type QuoteDetail } from "./quotes";
+import { qualityLabel } from "@/lib/qualities";
+import { formatDay, type QuoteDetail } from "./quotes";
 
 /**
  * The quote as a PDF file, to send it from the ERP (Daniel, 2026-12-02):
@@ -37,7 +38,7 @@ export function quoteBlocks(quote: QuoteDetail, store: ReceiptStore | null): Pdf
   for (const l of quote.lines)
     out.push({
       kind: "line",
-      text: l.quality ? `${l.description} (${QUALITY_LABEL[l.quality].toLowerCase()})` : l.description,
+      text: l.quality ? `${l.description} (${qualityLabel(l.quality, null, l.qualityNote).toLowerCase()})` : l.description,
       amount: formatEur(l.unitPrice),
     });
   out.push({ kind: "total", text: "Total", amount: formatEur(quote.total) }, { kind: "gap" });

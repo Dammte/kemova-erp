@@ -7,7 +7,7 @@ import { API_URL, apiFetch } from "@/lib/api";
 export const RATES_DELAY_MS = 300;
 
 /** A rate of the typed model, as Nueva orden offers it. */
-export type ModelRate = Pick<RateRow, "id" | "name" | "price" | "quality" | "b2b">;
+export type ModelRate = Pick<RateRow, "id" | "name" | "price" | "quality" | "qualityNote" | "b2b">;
 
 /**
  * The rates of exactly this model (Daniel, 2026-12-01: «sugerir las tarifas del

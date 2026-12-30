@@ -87,6 +87,7 @@ export interface RateRow {
   estimated: boolean;
   estimatedTime: string | null;
   quality: Service['quality'];
+  qualityNote: string | null;
   model: {
     id: string;
     name: string;
@@ -122,6 +123,7 @@ export interface CatalogRow {
   estimatedTime: string | null;
   available: boolean;
   quality: Service['quality'];
+  qualityNote: string | null;
   /** Bench minutes behind the suggested price. */
   labourMinutes: number | null;
   model: {
@@ -349,13 +351,14 @@ export class ServicesService implements OnApplicationBootstrap {
       marketCheckedAt: string | null;
       b2bPrice: string | null;
       b2bVisible: boolean;
+      qualityNote: string | null;
     }[] = await this.servicesRepository.manager.query(
       `SELECT b.name AS brand, m.name AS model, m."deviceType", s.category, s.name,
               s.quality, s.price, s."labourMinutes", s."estimatedTime", s.description,
               s."estimatedPrice", s."partRef", s."partCost", s.available,
               s."marketMin", s."marketMax", s."marketMedian", s."marketEvidence",
               to_char(s."marketCheckedAt", 'YYYY-MM-DD') AS "marketCheckedAt",
-              s."b2bPrice", s."b2bVisible"
+              s."b2bPrice", s."b2bVisible", s."qualityNote"
          FROM services s
          JOIN model m ON m.id = s."modelId"
          LEFT JOIN brand b ON b.id = m."brandId"
@@ -405,7 +408,7 @@ export class ServicesService implements OnApplicationBootstrap {
                 "labourMinutes", "estimatedTime", description, "estimatedPrice", available,
                 "partRef", "partCost", "partCostManual", "marketMin", "marketMax", "marketMedian",
                 "marketEvidence", to_char("marketCheckedAt", 'YYYY-MM-DD') AS "marketCheckedAt",
-                "b2bPrice", "b2bVisible"
+                "b2bPrice", "b2bVisible", "qualityNote"
            FROM services WHERE "modelId" IS NOT NULL`,
       )) as (Omit<ExistingRate, 'partCost' | 'market' | 'b2bPrice'> & {
         price: string;
@@ -506,6 +509,7 @@ export class ServicesService implements OnApplicationBootstrap {
             partCost: l.partCost === null ? null : l.partCost.toFixed(2),
             b2bPrice: l.b2bPrice === null ? null : l.b2bPrice.toFixed(2),
             b2bVisible: l.b2bVisible ?? true,
+            qualityNote: l.qualityNote || null,
             modelId: modelIdOf(l.brand, l.model),
           }),
         ),
@@ -531,6 +535,7 @@ export class ServicesService implements OnApplicationBootstrap {
             l.partCost !== null && { partCost: l.partCost.toFixed(2) }),
           ...(l.b2bPrice !== null && { b2bPrice: l.b2bPrice.toFixed(2) }),
           ...(l.b2bVisible !== null && { b2bVisible: l.b2bVisible }),
+          ...(l.qualityNote !== null && { qualityNote: l.qualityNote || null }),
           ...(l.market !== null && {
             marketMin: l.market.min?.toFixed(2) ?? null,
             marketMax: l.market.max?.toFixed(2) ?? null,
@@ -686,6 +691,7 @@ export class ServicesService implements OnApplicationBootstrap {
         estimated: s.estimatedPrice,
         estimatedTime: s.estimatedTime ?? null,
         quality: s.quality,
+        qualityNote: s.qualityNote,
         model: s.model
           ? {
               id: s.model.id,
@@ -746,6 +752,7 @@ export class ServicesService implements OnApplicationBootstrap {
       estimatedTime: s.estimatedTime ?? null,
       available: s.available,
       quality: s.quality,
+      qualityNote: s.qualityNote,
       // Bench time is the owner's, like the part.
       labourMinutes: withPart ? (s.labourMinutes ?? null) : null,
       model: s.model

@@ -106,6 +106,20 @@ export class CreateServiceDto {
   @ApiProperty({ enum: SERVICE_QUALITIES, required: false, nullable: true })
   quality?: ServiceQuality | null;
 
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null && v !== undefined)
+  @IsString()
+  @MaxLength(30, {
+    message: 'El aviso de calidad no puede exceder los 30 caracteres',
+  })
+  @ApiProperty({
+    description:
+      'Aviso junto a la calidad que lee la tienda (p. ej. remanufacturada)',
+    required: false,
+    nullable: true,
+  })
+  qualityNote?: string | null;
+
   @ValidateIf((_, v) => v !== null && v !== undefined)
   @IsUUID('4', { message: 'La pieza de inventario no es válida' })
   @ApiProperty({

@@ -11,6 +11,8 @@ export interface RateRow {
   estimated?: boolean;
   estimatedTime: string | null;
   quality: PartQuality | null;
+  /** A notice next to the quality, e.g. «remanufacturada» on an «original» rate. */
+  qualityNote?: string | null;
   model: { id: string; name: string; brand: string | null; screenType?: ScreenType } | null;
   /** Only for partners; null when hidden or no part is linked. */
   stock: { units: number; low: boolean } | null;
@@ -180,7 +182,7 @@ export function whatsappText(g: RateGroup, choice: Choice, validDays = 30): stri
   const intro = g.model ? `Hola, te paso el precio para tu ${g.model.name}` : "Hola, te paso el precio";
   let price: string;
   let quoted: (RateRow | null)[];
-  const withPart = (r: RateRow) => `${money(r)}${r.quality ? ` con pieza ${qualityLabel(r.quality, r.model?.screenType).toLowerCase()}` : ""}`;
+  const withPart = (r: RateRow) => `${money(r)}${r.quality ? ` con pieza ${qualityLabel(r.quality, r.model?.screenType, r.qualityNote).toLowerCase()}` : ""}`;
   if (choice === "all" && g.options.length > 1) {
     price = orList(g.options.map(withPart));
     quoted = g.options;

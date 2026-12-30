@@ -172,6 +172,7 @@ describe('Costs and margins are owner-only', () => {
         'available',
         'modelId',
         'quality',
+        'qualityNote',
         'estimatedPrice',
         'createdAt',
         'updatedAt',

@@ -149,16 +149,16 @@ describe('Rate import and export («Importar tarifas»)', () => {
     expect(res.headers['content-type']).toContain('text/csv');
     const csv = res.text;
     expect(csv.split('\n')[0]).toBe(
-      `\uFEFF${HEADER};orientativo;ref_pieza;coste_pieza;disponible;mercado_min;mercado_max;mercado_mediana;mercado_fiabilidad;mercado_fecha;precio_b2b;visible_b2b`,
+      `\uFEFF${HEADER};orientativo;ref_pieza;coste_pieza;disponible;mercado_min;mercado_max;mercado_mediana;mercado_fiabilidad;mercado_fecha;precio_b2b;visible_b2b;aviso_calidad`,
     );
     expect(csv).toContain(
-      'Apple;iPhone 13;movil;Pantalla;original;139,00;45;1 h;PT3108;;;;sí;;;;;;;sí\n',
+      'Apple;iPhone 13;movil;Pantalla;original;139,00;45;1 h;PT3108;;;;sí;;;;;;;sí;\n',
     );
     const again = (await upload(sa, csv)).body as Result;
     expect(again.problems).toEqual([]);
     // Estimated rates go out marked «sí» and come back still estimated.
     expect(csv).toMatch(
-      /;Conector de carga;;\d+,00;\d+;[^;\n]*;[^;\n]*;sí;;;(sí|no);;;;;;;sí\n/,
+      /;Conector de carga;;\d+,00;\d+;[^;\n]*;[^;\n]*;sí;;;(sí|no);;;;;;;sí;\n/,
     );
     expect(again).toMatchObject({ created: 0, updated: 0, hidden: 0 });
     expect(again.unchanged).toBe(again.rows);
@@ -177,7 +177,7 @@ describe('Rate import and export («Importar tarifas»)', () => {
     expect(off.status).toBe(200);
 
     const csv = (await get(sa, '/api/services/export')).text;
-    expect(csv).toContain(';original;139,00;45;1 h;PT3108;;;;no;;;;;;;sí\n');
+    expect(csv).toContain(';original;139,00;45;1 h;PT3108;;;;no;;;;;;;sí;\n');
     // The export loads back unchanged, and without the column nothing turns on.
     const again = (await upload(sa, csv, true)).body as Result;
     expect(again).toMatchObject({ updated: 0, unchanged: again.rows });
@@ -213,11 +213,11 @@ describe('Rate import and export («Importar tarifas»)', () => {
   });
 
   it('loads the B2B price and the visibility for B2B stores, and shows them in the preview as changes', async () => {
-    const head = `${HEADER};orientativo;ref_pieza;coste_pieza;disponible;mercado_min;mercado_max;mercado_mediana;mercado_fiabilidad;mercado_fecha;precio_b2b;visible_b2b`;
-    const file = (b2b: string, visible: string) =>
+    const head = `${HEADER};orientativo;ref_pieza;coste_pieza;disponible;mercado_min;mercado_max;mercado_mediana;mercado_fiabilidad;mercado_fecha;precio_b2b;visible_b2b;aviso_calidad`;
+    const file = (b2b: string, visible: string, note = '') =>
       [
         head,
-        `Apple;iPhone 13;movil;Pantalla;Original;139;45;1 h;PT3108;;;;;;;;;;${b2b};${visible}`,
+        `Apple;iPhone 13;movil;Pantalla;Original;139;45;1 h;PT3108;;;;;;;;;;${b2b};${visible};${note}`,
       ].join('\n');
     const bad = (await upload(sa, file('-3', ''))).body as Result;
     expect(bad.problems[0].message).toMatch(/Precio B2B no válido/);
@@ -253,8 +253,28 @@ describe('Rate import and export («Importar tarifas»)', () => {
     // The export writes them, so the file loads back unchanged.
     const csv = (await get(sa, '/api/services/export')).text;
     expect(csv).toContain(
-      ';original;139,00;45;1 h;PT3108;;;;sí;;;;;;88,50;no\n',
+      ';original;139,00;45;1 h;PT3108;;;;sí;;;;;;88,50;no;\n',
     );
+    // The notice next to the quality: set, left alone when empty, cleared with «-».
+    const noteOf = async () =>
+      (
+        await t.db.query(
+          `SELECT "qualityNote" FROM services s JOIN model m ON m.id = s."modelId"
+            WHERE m.name = 'iPhone 13' AND s.quality = 'original' AND s.category = 'Pantalla'`,
+        )
+      )[0].qualityNote as string | null;
+    expect(
+      (await upload(sa, file('', '', 'x'.repeat(31)))).body.problems[0].message,
+    ).toMatch(/demasiado largo/);
+    await upload(sa, file('', '', 'remanufacturada'), true);
+    expect(await noteOf()).toBe('remanufacturada');
+    await upload(sa, file('', '', ''), true);
+    expect(await noteOf()).toBe('remanufacturada');
+    expect((await get(sa, '/api/services/export')).text).toContain(
+      ';88,50;no;remanufacturada\n',
+    );
+    await upload(sa, file('', '', '-'), true);
+    expect(await noteOf()).toBeNull();
     // A store cannot load a price list.
     expect((await upload(store, file('50', ''), true)).status).toBe(403);
   });
