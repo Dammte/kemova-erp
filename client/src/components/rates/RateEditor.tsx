@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { Button, MoneyInput, TextField } from "@/components/ui";
+import { Button, MoneyInput, Switch, TextField } from "@/components/ui";
 import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import { formatEur } from "@/lib/format";
 import { VAT, marginOf, marginText, partCost, suggestB2b, suggestPrice, type PartCosts, type PricingRule } from "./pricing";
@@ -36,6 +36,8 @@ interface ServiceDetail {
   partCostManual?: boolean;
   /** Owner only: what Kemova invoices a B2B store, before VAT. */
   b2bPrice?: string | null;
+  /** Whether the stores on the B2B model see this rate. */
+  b2bVisible?: boolean;
 }
 interface Option {
   id: string;
@@ -127,6 +129,8 @@ export function RateEditor({ id, onSaved, onCancel }: { id: string; onSaved: () 
   const [partRef, setPartRef] = useState("");
   // The B2B price, before VAT (null: none set).
   const [b2b, setB2b] = useState<number | null>(null);
+  // Whether a store on the B2B model sees this rate (the owner always does).
+  const [b2bVisible, setB2bVisible] = useState(true);
 
   useEffect(() => {
     let live = true;
@@ -150,6 +154,7 @@ export function RateEditor({ id, onSaved, onCancel }: { id: string; onSaved: () 
         setHandCost(service.partCostManual && stored !== null ? round2(stored * (1 + VAT)) : null);
         setPartRef(service.partRef ?? "");
         setB2b(service.b2bPrice != null ? Number(service.b2bPrice) : null);
+        setB2bVisible(service.b2bVisible !== false);
         setModels(modelOptions(m, b, service.modelId));
         setRule(r);
         setGeneral(catalog);
@@ -219,6 +224,7 @@ export function RateEditor({ id, onSaved, onCancel }: { id: string; onSaved: () 
           ...(marketTouched ? marketBody(market) : {}),
           partRef: partRef.trim() || null,
           b2bPrice: b2b,
+          b2bVisible,
           ...(handNet !== null
             ? { partCost: handNet, partCostManual: true }
             : form.partCostManual
@@ -382,6 +388,12 @@ export function RateEditor({ id, onSaved, onCancel }: { id: string; onSaved: () 
             </p>
           )}
         </div>
+        <Switch
+          label="Visible para tiendas B2B"
+          help="Apagado: las tiendas en modo B2B no ven esta tarifa ni pueden usarla. Tú la ves siempre, y las tiendas de comisión también."
+          checked={b2bVisible}
+          onChange={setB2bVisible}
+        />
         <MarketGuide
           price={price}
           suggested={suggested}

@@ -234,4 +234,13 @@ export class CreateServiceDto {
     nullable: true,
   })
   b2bPrice?: number | null;
+
+  @IsOptional()
+  @IsBoolean({ message: 'b2bVisible debe ser verdadero o falso' })
+  @ApiProperty({
+    description:
+      'Si las tiendas en modo B2B ven y pueden usar esta tarifa (solo el propietario la cambia)',
+    required: false,
+  })
+  b2bVisible?: boolean;
 }

@@ -225,6 +225,14 @@ export class Service {
   b2bPrice: string | null;
 
   /**
+   * Whether a store on the B2B model sees and may use this rate (Daniel,
+   * 2026-12-30). Not a secret: the owner switches it per rate so the stores are
+   * not offered too many qualities. The owner and commission stores see all.
+   */
+  @Column({ type: 'boolean', default: true })
+  b2bVisible: boolean;
+
+  /**
    * Public market prices for this rate, with VAT, as a guide so Kemova does not
    * charge much more than the competition (Daniel, 2026-12-28). Public
    * information only; nobody is contacted. Owner only.
