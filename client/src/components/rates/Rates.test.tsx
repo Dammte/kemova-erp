@@ -391,6 +391,30 @@ describe("RatesPage", () => {
     expect(within(form).queryByRole("button", { name: "Usar el sugerido" })).toBeNull();
   });
 
+  it("lets the owner hide a rate from the stores on the B2B model", async () => {
+    const detail = { id: "r3", name: "Conector de carga Galaxy A54", category: "Conector de carga", price: "99.00", estimatedTime: "1 h", modelId: null, quality: null, inventoryId: null, labourMinutes: null, partRef: null, partCost: "35.00", partCostManual: true, b2bPrice: null, b2bVisible: true };
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (init?.method === "PATCH") return new Response(JSON.stringify(detail));
+      if (url.endsWith("/services/r3")) return new Response(JSON.stringify(detail));
+      if (url.endsWith("/services/pricing")) return new Response(JSON.stringify({ labourPerHour: 30, partMarkupPct: 30, minMarginPct: 25, fixedCostPerRepair: 0 }));
+      if (url.endsWith("/models") || url.endsWith("/brands") || url.endsWith("/inventory")) return new Response("[]");
+      return new Response(JSON.stringify([{ ...CONNECTOR, model: null }]));
+    });
+    await show();
+    fireEvent.click(within(matrix()).getByRole("button", { name: /^Conector de carga general/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Editar Conector de carga Galaxy A54" }));
+    await act(async () => {});
+    const form = screen.getByRole("form", { name: "Editar Conector de carga Galaxy A54" });
+    const visible = within(form).getByRole("switch", { name: "Visible para tiendas B2B" });
+    expect(visible.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(visible);
+    await act(async () => {
+      fireEvent.click(within(form).getByRole("button", { name: "Guardar" }));
+    });
+    const patch = fetchMock.mock.calls.find((c) => (c[1] as RequestInit | undefined)?.method === "PATCH");
+    expect(JSON.parse(String((patch?.[1] as RequestInit).body))).toMatchObject({ b2bVisible: false });
+  });
+
   it("shows the market price next to the price, and says when there is none", async () => {
     const base = { id: "r3", name: "Conector de carga Galaxy A54", category: "Conector de carga", price: "89.00", estimatedTime: "1 h", modelId: null, quality: null, inventoryId: null, labourMinutes: null };
     const answer = (detail: object) =>

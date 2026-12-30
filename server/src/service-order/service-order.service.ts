@@ -54,6 +54,7 @@ import {
 } from '../stores/entities/store.entity';
 import { OrderLine, OrderLineKind } from './entities/order-line.entity';
 import type { AuthUser } from '../auth/auth.types';
+import { assertB2bRatesVisible } from '../services/b2b-visibility';
 import {
   assertOrderWritable,
   orderScope,
@@ -880,6 +881,7 @@ export class ServiceOrderService {
           `Servicios no disponibles: ${unavailableServices.map((s) => s.name).join(', ')}`,
         );
       }
+      await assertB2bRatesVisible(m, at.actor, serviceIds);
     }
 
     if (orderData.warrantyOfId) {
@@ -1166,6 +1168,13 @@ export class ServiceOrderService {
             `Servicios no disponibles: ${unavailable.map((s) => s.name).join(', ')}`,
           );
         }
+        // Rates already on the order stay, even if hidden afterwards.
+        await assertB2bRatesVisible(
+          this.dataSource.manager,
+          actor,
+          serviceIds,
+          (serviceOrder.services ?? []).map((x) => x.id),
+        );
         serviceOrder.services = services;
       }
     }

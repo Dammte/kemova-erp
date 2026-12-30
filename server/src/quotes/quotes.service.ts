@@ -20,6 +20,7 @@ import {
 } from '../service-order/entities/service-order.entity';
 import { toCents } from '../service-order/payment-status';
 import { ServiceOrderService } from '../service-order/service-order.service';
+import { assertB2bRatesVisible } from '../services/b2b-visibility';
 import { Service } from '../services/entities/service.entity';
 import { Store } from '../stores/entities/store.entity';
 import type { CreateQuoteDto, UpdateQuoteDto } from './dto/create-quote.dto';
@@ -238,7 +239,12 @@ export class QuotesService {
           'Solo se puede cambiar un borrador. Renuévalo para hacer uno nuevo.',
         );
       }
-      await this.assertLinks(m, dto, actor);
+      const kept = (
+        await m
+          .getRepository(QuoteLine)
+          .find({ where: { quoteId: id }, select: { serviceId: true } })
+      ).flatMap((l) => (l.serviceId ? [l.serviceId] : []));
+      await this.assertLinks(m, dto, actor, kept);
       const { lines, diagnosticFee, ...fields } = dto;
       // A quote made for an order is for the order's client.
       if (quote.orderId) delete fields.clientId;
@@ -507,6 +513,7 @@ export class QuotesService {
     m: EntityManager,
     dto: UpdateQuoteDto,
     actor: AuthUser,
+    keep: string[] = [],
   ): Promise<void> {
     if (dto.clientId) await assertClientVisible(m, dto.clientId, actor);
     if (dto.deviceId) await assertDeviceVisible(m, dto.deviceId, actor);
@@ -520,6 +527,9 @@ export class QuotesService {
       if (found !== ids.length) {
         throw new BadRequestException('Alguna tarifa ya no existe');
       }
+      // A B2B store only uses the rates enabled for it; those already on the
+      // quote stay.
+      await assertB2bRatesVisible(m, actor, ids, keep);
     }
   }
 

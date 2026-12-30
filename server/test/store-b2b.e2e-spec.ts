@@ -214,6 +214,63 @@ describe('Tienda en modo B2B (Daniel, 2026-12-29)', () => {
     expect((await rowOf(sa)).b2b).toHaveProperty('kemovaMargin');
   });
 
+  it('hides a rate the owner did not enable from a B2B store, in the lists, orders and quotes', async () => {
+    const hidden = (
+      await send('post', sa, '/api/services', {
+        name: 'Batería oculta B2B',
+        category: 'Batería',
+        description: '',
+        available: true,
+        price: 40,
+        b2bPrice: 20,
+        b2bVisible: false,
+      })
+    ).body.id as string;
+    const names = async (cookie: string) =>
+      (
+        (await get(cookie, '/api/services/rates/all')).body as {
+          name: string;
+        }[]
+      ).map((r) => r.name);
+    expect(await names(b2b)).not.toContain('Batería oculta B2B');
+    expect(
+      ((await get(b2b, '/api/services/rates?q=oculta')).body as unknown[])
+        .length,
+    ).toBe(0);
+    // The owner, and a store on the commission model, still see it.
+    expect(await names(sa)).toContain('Batería oculta B2B');
+    const plain = await t.login(t.storeAdmin.email);
+    expect(await names(plain)).toContain('Batería oculta B2B');
+    // Sending its id by hand does not get around it.
+    const order = await send('post', b2b, '/api/service-orders', {
+      clientId: await newClient(b2b),
+      serviceIds: [hidden],
+      totalPrice: 40,
+    });
+    expect(order.status).toBe(400);
+    expect(order.body.message).toContain('no disponible para tu tienda');
+    const quote = await send('post', b2b, '/api/quotes', {
+      clientId: await newClient(b2b),
+      lines: [{ serviceId: hidden, description: 'Batería', unitPrice: 40 }],
+    });
+    expect(quote.status).toBe(400);
+    // The owner may enable it again.
+    expect(
+      (await send('patch', sa, `/api/services/${hidden}`, { b2bVisible: true }))
+        .status,
+    ).toBe(200);
+    expect(await names(b2b)).toContain('Batería oculta B2B');
+    expect(
+      (
+        await send('post', b2b, '/api/service-orders', {
+          clientId: await newClient(b2b),
+          serviceIds: [hidden],
+          totalPrice: 40,
+        })
+      ).status,
+    ).toBe(201);
+  });
+
   it('lets the owner give a line written by hand its B2B price, only on a B2B order', async () => {
     const id = await newOrder(b2b, {
       lines: [{ description: 'Cambio de flex', unitPrice: 100 }],

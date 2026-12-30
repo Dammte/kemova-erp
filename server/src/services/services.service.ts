@@ -626,6 +626,8 @@ export class ServicesService implements OnApplicationBootstrap {
       .where('s.available = true');
     // The B2B price is private: only the owner and a B2B store read it.
     if (b2bStore && !withStock) qb.addSelect('s.b2bPrice');
+    // A B2B store only sees the rates the owner enabled for it.
+    if (b2bStore) qb.andWhere('s.b2bVisible = true');
     if (withStock) {
       qb.leftJoinAndSelect('s.inventory', 'i', 'i.deletedAt IS NULL');
     }
