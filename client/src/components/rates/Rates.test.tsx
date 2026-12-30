@@ -368,6 +368,29 @@ describe("RatesPage", () => {
     expect(JSON.parse(String((patch?.[1] as RequestInit).body))).toMatchObject({ b2bPrice: 90 });
   });
 
+  it("suggests the B2B price (part + 20 €) without filling it in by itself", async () => {
+    const detail = { id: "r3", name: "Conector de carga Galaxy A54", category: "Conector de carga", price: "99.00", estimatedTime: "1 h", modelId: null, quality: null, inventoryId: null, labourMinutes: null, partRef: null, partCost: "35.00", partCostManual: true, b2bPrice: null };
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (init?.method === "PATCH") return new Response(JSON.stringify(detail));
+      if (url.endsWith("/services/r3")) return new Response(JSON.stringify(detail));
+      if (url.endsWith("/services/pricing")) return new Response(JSON.stringify({ labourPerHour: 30, partMarkupPct: 30, minMarginPct: 25, fixedCostPerRepair: 0 }));
+      if (url.endsWith("/models") || url.endsWith("/brands") || url.endsWith("/inventory")) return new Response("[]");
+      return new Response(JSON.stringify([{ ...CONNECTOR, model: null }]));
+    });
+    await show();
+    fireEvent.click(within(matrix()).getByRole("button", { name: /^Conector de carga general/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Editar Conector de carga Galaxy A54" }));
+    await act(async () => {});
+    const form = screen.getByRole("form", { name: "Editar Conector de carga Galaxy A54" });
+    const field = within(form).getByRole("textbox", { name: /^Precio B2B/ });
+    // Nothing is filled in by itself.
+    expect(field).toHaveProperty("value", "");
+    expect(form.textContent).toContain("Sugerido: 55,00\u00a0€");
+    fireEvent.click(within(form).getByRole("button", { name: "Usar el sugerido" }));
+    expect(field).toHaveProperty("value", "55,00");
+    expect(within(form).queryByRole("button", { name: "Usar el sugerido" })).toBeNull();
+  });
+
   it("shows the market price next to the price, and says when there is none", async () => {
     const base = { id: "r3", name: "Conector de carga Galaxy A54", category: "Conector de carga", price: "89.00", estimatedTime: "1 h", modelId: null, quality: null, inventoryId: null, labourMinutes: null };
     const answer = (detail: object) =>

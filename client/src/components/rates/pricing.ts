@@ -8,6 +8,16 @@ import { formatEur } from "@/lib/format";
 /** VAT on repairs to consumers in Spain; rate prices include it. */
 export const VAT = 0.21;
 
+/**
+ * The B2B price Kemova suggests (Daniel, 2026-12-30): the part before VAT plus
+ * one standard hour at 20 € before VAT. Fixed costs never enter it. It is only
+ * a suggestion: the owner types the real B2B price and may adjust it to the
+ * market.
+ */
+export const B2B_HOURLY = 20;
+export const suggestB2b = (partNet: number) =>
+  Math.round((partNet + B2B_HOURLY) * 100) / 100;
+
 /** GET /api/services/pricing. */
 export interface PricingRule {
   labourPerHour: number;
