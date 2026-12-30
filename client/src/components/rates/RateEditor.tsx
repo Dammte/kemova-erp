@@ -34,6 +34,8 @@ interface ServiceDetail {
   partCost?: string | null;
   /** The owner typed the cost: it wins over the stock part's. */
   partCostManual?: boolean;
+  /** Owner only: what Kemova invoices a B2B store, before VAT. */
+  b2bPrice?: string | null;
 }
 interface Option {
   id: string;
@@ -123,6 +125,8 @@ export function RateEditor({ id, onSaved, onCancel }: { id: string; onSaved: () 
   // The part's cost as the owner reads it on RPHONE, VAT included (null: not typed by hand).
   const [handCost, setHandCost] = useState<number | null>(null);
   const [partRef, setPartRef] = useState("");
+  // The B2B price, before VAT (null: none set).
+  const [b2b, setB2b] = useState<number | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -145,6 +149,7 @@ export function RateEditor({ id, onSaved, onCancel }: { id: string; onSaved: () 
         const stored = service.partCost != null ? Number(service.partCost) : null;
         setHandCost(service.partCostManual && stored !== null ? round2(stored * (1 + VAT)) : null);
         setPartRef(service.partRef ?? "");
+        setB2b(service.b2bPrice != null ? Number(service.b2bPrice) : null);
         setModels(modelOptions(m, b, service.modelId));
         setRule(r);
         setGeneral(catalog);
@@ -189,6 +194,8 @@ export function RateEditor({ id, onSaved, onCancel }: { id: string; onSaved: () 
   const fallback = form.labourMinutes === null ? generalMinutes(general, form) : null;
   const suggested = rule && cost !== null ? suggestPrice(cost, form.labourMinutes ?? fallback, rule) : null;
   const margin = rule && cost !== null && price > 0 ? marginOf(price, cost, rule) : null;
+  // The store's margin on the B2B model: the recommended price without VAT minus the B2B price.
+  const storeMargin = b2b !== null && price > 0 ? round2(price / (1 + VAT) - b2b) : null;
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
@@ -210,6 +217,7 @@ export function RateEditor({ id, onSaved, onCancel }: { id: string; onSaved: () 
           labourMinutes: form.labourMinutes,
           ...(marketTouched ? marketBody(market) : {}),
           partRef: partRef.trim() || null,
+          b2bPrice: b2b,
           ...(handNet !== null
             ? { partCost: handNet, partCostManual: true }
             : form.partCostManual
@@ -344,6 +352,27 @@ export function RateEditor({ id, onSaved, onCancel }: { id: string; onSaved: () 
             )}
           </p>
         )}
+        <div>
+          <MoneyInput
+            label="Precio B2B (sin IVA)"
+            hint={
+              b2b === null
+                ? "Lo que facturas a una tienda en modo B2B. Vacío: la tarifa no tiene precio B2B."
+                : `Factura con IVA: ${formatEur(round2(b2b * (1 + VAT)))}.${
+                    cost !== null ? ` Te queda tras la pieza ${formatEur(round2(b2b - cost))}.` : ""
+                  }`
+            }
+            value={b2b}
+            onChange={setB2b}
+          />
+          {storeMargin !== null && (
+            <p className={storeMargin < 0 ? styles.low : styles.muted} role={storeMargin < 0 ? "alert" : undefined}>
+              {storeMargin < 0
+                ? `Con este B2B la tienda perdería ${formatEur(-storeMargin)} al precio recomendado.`
+                : `Margen de la tienda al precio recomendado: ${formatEur(storeMargin)}.`}
+            </p>
+          )}
+        </div>
         <MarketGuide
           price={price}
           suggested={suggested}

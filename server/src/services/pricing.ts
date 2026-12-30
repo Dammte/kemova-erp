@@ -113,3 +113,40 @@ export function breakdownOf(
     low: pct < rule.minMarginPct,
   };
 }
+
+/**
+ * What a partner store on the B2B model pays and keeps for a rate (Daniel,
+ * 2026-12-29). Kemova invoices the B2B price plus VAT; the store keeps what
+ * is left of the recommended price once VAT and that are paid.
+ */
+export interface RateB2b {
+  /** What Kemova invoices, before VAT. */
+  net: number;
+  /** The same with VAT, as it shows on the invoice. */
+  gross: number;
+  /** The recommended price without VAT minus the B2B price: the store's margin. */
+  storeMargin: number;
+  /** Store margin over the B2B price, in percent. */
+  storeMarginPct: number;
+  /** The store would lose money at the recommended price. */
+  negative: boolean;
+  /** What Kemova keeps after the part and the bench time; null without a cost. */
+  kemovaMargin: number | null;
+}
+
+export function b2bOf(
+  b2bNet: number,
+  price: number,
+  kemovaCost: number | null,
+): RateB2b {
+  const net = cents(b2bNet);
+  const storeMargin = cents(price / (1 + VAT) - net);
+  return {
+    net,
+    gross: cents(net * (1 + VAT)),
+    storeMargin,
+    storeMarginPct: net > 0 ? Math.round((storeMargin / net) * 100) : 0,
+    negative: storeMargin < 0,
+    kemovaMargin: kemovaCost === null ? null : cents(net - kemovaCost),
+  };
+}

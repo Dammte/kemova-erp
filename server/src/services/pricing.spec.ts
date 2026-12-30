@@ -1,4 +1,5 @@
 import {
+  b2bOf,
   breakdownOf,
   endIn9,
   marginOf,
@@ -99,5 +100,27 @@ describe('the breakdown of a rate (Daniel, 2026-12-05)', () => {
       profit: 16.53,
       pct: 100,
     });
+  });
+});
+
+describe('B2B price', () => {
+  it('shows the invoice with VAT and what each side keeps', () => {
+    // A 99 € recommended price is 81.82 without VAT.
+    const b2b = b2bOf(54, 99, 35);
+    expect(b2b).toMatchObject({
+      net: 54,
+      gross: 65.34,
+      storeMargin: 27.82,
+      storeMarginPct: 52,
+      negative: false,
+      kemovaMargin: 19,
+    });
+  });
+
+  it('flags a B2B price above the recommended one and works without a cost', () => {
+    const b2b = b2bOf(90, 99, null);
+    expect(b2b.storeMargin).toBe(-8.18);
+    expect(b2b.negative).toBe(true);
+    expect(b2b.kemovaMargin).toBeNull();
   });
 });

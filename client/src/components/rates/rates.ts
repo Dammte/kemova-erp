@@ -18,6 +18,38 @@ export interface RateRow {
   margin?: { amount: number; pct: number; low: boolean } | null;
   /** Only for the owner: how the price splits into VAT, part, bench time, fixed costs and profit. */
   breakdown?: RateBreakdown | null;
+  /** Only for the owner: the B2B price and what it leaves each side; null without one. */
+  b2b?: RateB2b | null;
+}
+
+/** What a store on the B2B model pays and keeps for a rate (euros). */
+export interface RateB2b {
+  /** What Kemova invoices, before VAT. */
+  net: number;
+  /** The same with VAT. */
+  gross: number;
+  /** Recommended price without VAT minus the B2B price. */
+  storeMargin: number;
+  storeMarginPct: number;
+  /** The store would lose money at the recommended price. */
+  negative: boolean;
+  /** What Kemova keeps after the part; null without a part cost. */
+  kemovaMargin: number | null;
+}
+
+/** «Tienda B2B»: what the store pays, and what each side keeps (Daniel, 2026-12-29). */
+export function b2bLines(b: RateB2b): BreakdownLine[] {
+  const lines: BreakdownLine[] = [
+    { label: "Precio B2B (sin IVA)", amount: formatEur(b.net), kind: "total" },
+    { label: "Factura a la tienda (con IVA)", amount: formatEur(b.gross), kind: "note" },
+    {
+      label: `Margen de la tienda (${b.storeMarginPct} % del B2B)`,
+      amount: formatEur(b.storeMargin),
+      kind: b.negative ? "minus" : "note",
+    },
+  ];
+  if (b.kemovaMargin !== null) lines.push({ label: "Te queda tras la pieza (sin mano de obra)", amount: formatEur(b.kemovaMargin), kind: "result" });
+  return lines;
 }
 
 /** GET /api/services/rates: the owner's view of one price, every amount in euros. */

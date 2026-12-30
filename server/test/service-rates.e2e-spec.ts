@@ -7,6 +7,13 @@ interface Rate {
   model: { name: string; brand: string | null } | null;
   stock: { units: number; low: boolean } | null;
   margin: { amount: number; pct: number; low: boolean } | null;
+  b2b: {
+    net: number;
+    gross: number;
+    storeMargin: number;
+    negative: boolean;
+    kemovaMargin: number | null;
+  } | null;
   breakdown: {
     net: number;
     part: { cost: number; ref: string | null; from: string } | null;
@@ -436,6 +443,53 @@ describe('Price list (tarifas)', () => {
     // Clearing the cost gives the stock part back.
     await send('patch', sa, `/api/services/${id}`, { partCost: null });
     expect(await costOf()).toMatchObject({ cost: 20, from: 'inventario' });
+  });
+
+  it('keeps the B2B price of a rate private and works out what it leaves each side', async () => {
+    const list = (await t.http().get('/api/services').set('Cookie', sa))
+      .body as { id: string; name: string; quality: string | null }[];
+    const id = list.find(
+      (s) => s.name === 'Batería Galaxy A54' && s.quality === 'compatible',
+    )!.id;
+    const row = async (cookie = sa) =>
+      (await rates('bateria a54', cookie)).find(
+        (r) => r.quality === 'compatible',
+      )!;
+    expect((await row()).b2b).toBeNull();
+    expect(
+      (await send('patch', sa, `/api/services/${id}`, { b2bPrice: 40 })).status,
+    ).toBe(200);
+    const price = Number((await row()).price);
+    const b2b = (await row()).b2b!;
+    expect(b2b.net).toBe(40);
+    expect(b2b.gross).toBe(48.4);
+    expect(b2b.storeMargin).toBe(Math.round((price / 1.21 - 40) * 100) / 100);
+    expect(b2b.kemovaMargin).toBe(20); // 40 - the stock part's 20
+    expect(
+      (await t.http().get(`/api/services/${id}`).set('Cookie', sa)).body,
+    ).toMatchObject({ b2bPrice: '40.00' });
+    // Priced above the recommended price, the store would lose money.
+    await send('patch', sa, `/api/services/${id}`, { b2bPrice: 5000 });
+    expect((await row()).b2b!.negative).toBe(true);
+    // A store neither writes nor reads it, here or in the price list.
+    expect(
+      (await send('patch', store, `/api/services/${id}`, { b2bPrice: 1 }))
+        .status,
+    ).toBe(403);
+    expect(
+      (await t.http().get(`/api/services/${id}`).set('Cookie', store)).body,
+    ).not.toHaveProperty('b2bPrice');
+    expect(await row(store)).not.toHaveProperty('b2bPrice');
+    expect((await row(store)).b2b).toBeNull();
+    // Bad values are refused; clearing it takes the rate out of the B2B list.
+    for (const bad of [-1, 1.234]) {
+      expect(
+        (await send('patch', sa, `/api/services/${id}`, { b2bPrice: bad }))
+          .status,
+      ).toBe(400);
+    }
+    await send('patch', sa, `/api/services/${id}`, { b2bPrice: null });
+    expect((await row()).b2b).toBeNull();
   });
 
   it('keeps the bench time of a rate', async () => {

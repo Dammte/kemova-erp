@@ -301,7 +301,7 @@ describe("RatesPage", () => {
     expect(pricing.textContent).toContain("Pieza 50,00\u00a0€ sin IVA · 60,50\u00a0€ con IVA (escrito a mano)");
     expect(pricing.textContent).toContain("Recomendado 79,00\u00a0€");
     // The price stays free: only «Usar» takes the recommendation.
-    expect(within(form).getByRole("textbox", { name: /^Precio/ })).toHaveProperty("value", "45,00");
+    expect(within(form).getByRole("textbox", { name: /^Precio(?! B2B)/ })).toHaveProperty("value", "45,00");
     fireEvent.change(within(form).getByRole("textbox", { name: /^Referencia de la pieza/ }), { target: { value: "PT9" } });
     await act(async () => {
       fireEvent.click(within(form).getByRole("button", { name: "Guardar" }));
@@ -315,6 +315,34 @@ describe("RatesPage", () => {
     });
   });
 
+
+  it("lets the owner set the B2B price (before VAT) and warns when the store would lose money", async () => {
+    const detail = { id: "r3", name: "Conector de carga Galaxy A54", category: "Conector de carga", price: "99.00", estimatedTime: "1 h", modelId: null, quality: null, inventoryId: null, labourMinutes: null, partRef: null, partCost: "35.00", partCostManual: true, b2bPrice: "54.00" };
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (init?.method === "PATCH") return new Response(JSON.stringify(detail));
+      if (url.endsWith("/services/r3")) return new Response(JSON.stringify(detail));
+      if (url.endsWith("/services/pricing")) return new Response(JSON.stringify({ labourPerHour: 30, partMarkupPct: 30, minMarginPct: 25, fixedCostPerRepair: 0 }));
+      if (url.endsWith("/models") || url.endsWith("/brands") || url.endsWith("/inventory")) return new Response("[]");
+      return new Response(JSON.stringify([{ ...CONNECTOR, model: null }]));
+    });
+    await show();
+    fireEvent.click(within(matrix()).getByRole("button", { name: /^Conector de carga general/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Editar Conector de carga Galaxy A54" }));
+    await act(async () => {});
+    const form = screen.getByRole("form", { name: "Editar Conector de carga Galaxy A54" });
+    const field = within(form).getByRole("textbox", { name: /^Precio B2B/ });
+    expect(field).toHaveProperty("value", "54,00");
+    // 99 / 1.21 = 81.82; minus 54 = 27.82. The invoice is 54 × 1.21 = 65.34.
+    expect(form.textContent).toContain("Factura con IVA: 65,34\u00a0€");
+    expect(form.textContent).toContain("Margen de la tienda al precio recomendado: 27,82\u00a0€");
+    fireEvent.change(field, { target: { value: "90" } });
+    expect(within(form).getByRole("alert").textContent).toContain("la tienda perdería 8,18\u00a0€");
+    await act(async () => {
+      fireEvent.click(within(form).getByRole("button", { name: "Guardar" }));
+    });
+    const patch = fetchMock.mock.calls.find((c) => (c[1] as RequestInit | undefined)?.method === "PATCH");
+    expect(JSON.parse(String((patch?.[1] as RequestInit).body))).toMatchObject({ b2bPrice: 90 });
+  });
 
   it("shows the market price next to the price, and says when there is none", async () => {
     const base = { id: "r3", name: "Conector de carga Galaxy A54", category: "Conector de carga", price: "89.00", estimatedTime: "1 h", modelId: null, quality: null, inventoryId: null, labourMinutes: null };
