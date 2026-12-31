@@ -29,3 +29,12 @@ describe("screen qualities", () => {
     expect(battery).not.toContain("oled");
   });
 });
+
+describe("qualityLabel notice", () => {
+  it("reads «Original (remanufacturada)» only on an original rate with a notice", () => {
+    expect(qualityLabel("original", null, "remanufacturada")).toBe("Original (remanufacturada)");
+    expect(qualityLabel("original", null, "  ")).toBe("Original");
+    expect(qualityLabel("original")).toBe("Original");
+    expect(qualityLabel("oled", null, "remanufacturada")).toBe("Oled");
+  });
+});

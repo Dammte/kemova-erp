@@ -47,10 +47,18 @@ export type ScreenType = "oled" | "lcd";
 
 /**
  * «Compatible», or the raw value if an older client meets a new one. A screen
- * of the first quality is «LCD» on a model that is LCD from the factory.
+ * of the first quality is «LCD» on a model that is LCD from the factory. An
+ * «original» rate with a notice reads «Original (remanufacturada)» (Daniel,
+ * 2026-12-30): the quality stays «original», the store is told what it really is.
  */
-export const qualityLabel = (q: string | null | undefined, screenType?: ScreenType | null): string =>
-  q === "oled" && screenType === "lcd" ? "LCD" : q ? (QUALITY_LABEL[q as PartQuality] ?? q) : "";
+export const qualityLabel = (q: string | null | undefined, screenType?: ScreenType | null, note?: string | null): string =>
+  q === "oled" && screenType === "lcd"
+    ? "LCD"
+    : q === "original" && note?.trim()
+      ? `Original (${note.trim()})`
+      : q
+        ? (QUALITY_LABEL[q as PartQuality] ?? q)
+        : "";
 
 /** Screens are offered in these two qualities only (Daniel, 2026-12-28). */
 export const SCREEN_QUALITIES: PartQuality[] = ["oled", "original"];

@@ -34,6 +34,7 @@ export const RATE_COLUMNS = [
   'mercado_fecha',
   'precio_b2b',
   'visible_b2b',
+  'aviso_calidad',
 ] as const;
 
 export const MAX_IMPORT_ROWS = 20_000;
@@ -78,6 +79,8 @@ export interface RateLine {
   b2bPrice: number | null;
   /** «sí» or «no»: whether the stores on the B2B model see it; null: untouched. */
   b2bVisible: boolean | null;
+  /** The notice next to the quality; «» clears it («-» in the file); null: untouched. */
+  qualityNote: string | null;
 }
 
 /** What the public market charges for this rate, with VAT (Daniel, 2026-12-28). */
@@ -313,6 +316,11 @@ export function parseRates(text: string): {
       bad(`Precio B2B no válido: «${b2bText}»`);
       continue;
     }
+    const noteText = get('aviso_calidad').trim();
+    if (noteText.length > 30) {
+      bad(`Aviso de calidad demasiado largo (máximo 30): «${noteText}»`);
+      continue;
+    }
     const visibleText = keyOf(get('visible_b2b'));
     if (visibleText && !YES_NO.has(visibleText)) {
       bad(`Visible B2B no válido: «${get('visible_b2b')}» (sí o no)`);
@@ -353,6 +361,7 @@ export function parseRates(text: string): {
       market,
       b2bPrice,
       b2bVisible: visibleText ? YES_NO.get(visibleText)! : null,
+      qualityNote: noteText === '-' ? '' : noteText || null,
     });
   }
   return { lines, problems };
@@ -375,6 +384,7 @@ export interface ExistingRate {
   market?: MarketGuide | null;
   b2bPrice?: number | null;
   b2bVisible?: boolean;
+  qualityNote?: string | null;
   /** The owner typed the cost by hand: an import never overwrites it. */
   partCostManual?: boolean;
 }
@@ -509,7 +519,8 @@ export function planImport(
           (l.partCost === null || same(found.partCost ?? null, l.partCost)))) &&
       (l.market === null || sameMarket(found.market ?? null, l.market)) &&
       (l.b2bPrice === null || same(found.b2bPrice ?? null, l.b2bPrice)) &&
-      (l.b2bVisible === null || (found.b2bVisible ?? true) === l.b2bVisible);
+      (l.b2bVisible === null || (found.b2bVisible ?? true) === l.b2bVisible) &&
+      (l.qualityNote === null || (found.qualityNote ?? '') === l.qualityNote);
     if (unchanged) plan.unchanged++;
     else {
       plan.update.push({ id: found.id, line: l });
@@ -553,6 +564,7 @@ export function ratesCsv(
     market?: MarketGuide | null;
     b2bPrice?: number | null;
     b2bVisible?: boolean;
+    qualityNote?: string | null;
   }[],
 ): string {
   const cell = (v: string | number | null) => {
@@ -582,6 +594,7 @@ export function ratesCsv(
       r.market?.checkedAt ?? null,
       r.b2bPrice != null ? money(r.b2bPrice) : null,
       r.b2bVisible === false ? 'no' : 'sí',
+      r.qualityNote ?? null,
     ]
       .map(cell)
       .join(';'),

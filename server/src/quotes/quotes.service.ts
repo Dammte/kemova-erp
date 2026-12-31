@@ -549,6 +549,7 @@ export class QuotesService {
           serviceId: l.serviceId ?? null,
           description: l.description,
           quality: l.quality ?? null,
+          qualityNote: l.qualityNote?.trim() || null,
           unitPrice: l.unitPrice.toFixed(2),
         }),
       ),

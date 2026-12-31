@@ -21,6 +21,8 @@ interface ServiceDetail {
   estimatedTime: string | null;
   modelId: string | null;
   quality: Quality;
+  /** A notice next to the quality that the store reads, e.g. «remanufacturada». */
+  qualityNote?: string | null;
   inventoryId: string | null;
   labourMinutes: number | null;
   /** Owner only: public market prices, decimals as strings. */
@@ -219,6 +221,7 @@ export function RateEditor({ id, onSaved, onCancel }: { id: string; onSaved: () 
           estimatedTime: form.estimatedTime?.trim() || undefined,
           modelId: form.modelId,
           quality: form.quality,
+          qualityNote: form.quality === "original" ? form.qualityNote?.trim() || null : null,
           inventoryId: form.inventoryId,
           labourMinutes: form.labourMinutes,
           ...(marketTouched ? marketBody(market) : {}),
@@ -416,6 +419,15 @@ export function RateEditor({ id, onSaved, onCancel }: { id: string; onSaved: () 
           ))}
         </div>
       </fieldset>
+      {form.quality === "original" && (
+        <TextField
+          label="Aviso junto a «Original»"
+          hint="Lo lee la tienda: «remanufacturada» muestra «Original (remanufacturada)». Déjalo vacío si la pieza es original sin más."
+          value={form.qualityNote ?? ""}
+          maxLength={30}
+          onChange={(e) => set({ qualityNote: e.target.value })}
+        />
+      )}
       {problem && (
         <p className={styles.error} role="alert">
           {problem}

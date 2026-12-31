@@ -15,6 +15,7 @@ export const STORE_SERVICE_FIELDS = [
   'available',
   'modelId',
   'quality',
+  'qualityNote',
   'estimatedPrice',
   'createdAt',
   'updatedAt',

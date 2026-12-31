@@ -210,8 +210,8 @@ describe("QuotesPage", () => {
       fault: null,
       diagnosticFee: null,
       lines: [
-        { serviceId: "s9", description: "Batería Galaxy A54", quality: "compatible", unitPrice: 55 },
-        { serviceId: null, description: "Protector", quality: "original", unitPrice: 9.9 },
+        { serviceId: "s9", description: "Batería Galaxy A54", quality: "compatible", qualityNote: null, unitPrice: 55 },
+        { serviceId: null, description: "Protector", quality: "original", qualityNote: null, unitPrice: 9.9 },
       ],
     });
     expect(replace).toHaveBeenCalledWith("/presupuestos?presupuesto=q7", { scroll: false });

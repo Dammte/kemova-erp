@@ -31,6 +31,7 @@ export interface QuoteLine {
   serviceId: string | null;
   description: string;
   quality: Quality | null;
+  qualityNote?: string | null;
   unitPrice: string;
 }
 

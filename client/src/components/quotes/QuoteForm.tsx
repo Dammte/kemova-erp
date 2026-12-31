@@ -7,7 +7,7 @@ import { API_URL, apiFetch, errorMessage } from "@/lib/api";
 import { formatEur } from "@/lib/format";
 import { FAULT_LABEL } from "@/components/orders/orderListModel";
 import type { OrderDetail } from "@/components/orders/orderDetail";
-import { QUALITIES } from "@/lib/qualities";
+import { QUALITIES, qualityLabel } from "@/lib/qualities";
 import { linesTotal, QUALITY_LABEL, type Quality, type QuoteDetail } from "./quotes";
 import { QuoteClient, type QuoteClientValue } from "./QuoteClient";
 import styles from "./Quotes.module.css";
@@ -19,6 +19,7 @@ interface DraftLine {
   serviceId: string | null;
   description: string;
   quality: Quality | null;
+  qualityNote?: string | null;
   unitPrice: number | null;
 }
 
@@ -28,6 +29,7 @@ export interface Rate {
   name: string;
   price: string;
   quality: Quality | null;
+  qualityNote?: string | null;
   model: { name: string; brand: string | null } | null;
 }
 
@@ -82,7 +84,7 @@ export function RateSearch({ onPick }: { onPick: (rate: Rate) => void }) {
               >
                 <span>
                   {r.name}
-                  {r.quality && <span className={styles.muted}> · {QUALITY_LABEL[r.quality]}</span>}
+                  {r.quality && <span className={styles.muted}> · {qualityLabel(r.quality, null, r.qualityNote)}</span>}
                 </span>
                 <strong>{formatEur(r.price)}</strong>
               </button>
@@ -165,7 +167,7 @@ export function QuoteForm({
         setLines((ls) =>
           ls.some((l) => l.serviceId === r.id)
             ? ls
-            : [...ls, line({ serviceId: r.id, description: r.name, quality: r.quality ?? null, unitPrice: Number(r.price) })],
+            : [...ls, line({ serviceId: r.id, description: r.name, quality: r.quality ?? null, qualityNote: r.qualityNote ?? null, unitPrice: Number(r.price) })],
         );
       })
       .catch(() => {
@@ -203,10 +205,11 @@ export function QuoteForm({
           model,
           fault: fault || null,
           diagnosticFee: fee,
-          lines: lines.map(({ serviceId, description, quality, unitPrice }) => ({
+          lines: lines.map(({ serviceId, description, quality, qualityNote, unitPrice }) => ({
             serviceId,
             description,
             quality,
+            qualityNote: quality === "original" ? (qualityNote ?? null) : null,
             unitPrice,
           })),
         }),
@@ -256,7 +259,7 @@ export function QuoteForm({
           onPick={(r) =>
             setLines((ls) => [
               ...ls,
-              line({ serviceId: r.id, description: r.name, quality: r.quality, unitPrice: Number(r.price) }),
+              line({ serviceId: r.id, description: r.name, quality: r.quality, qualityNote: r.qualityNote ?? null, unitPrice: Number(r.price) }),
             ])
           }
         />

@@ -185,7 +185,7 @@ function Breakdown({ rows }: { rows: RateRow[] }) {
   const [chosen, setChosen] = useState(priced[0]?.id ?? "");
   const row = priced.find((r) => r.id === chosen) ?? priced[0];
   if (!row?.breakdown) return null;
-  const quality = row.quality ? ` · ${qualityLabel(row.quality, row.model?.screenType)}` : "";
+  const quality = row.quality ? ` · ${qualityLabel(row.quality, row.model?.screenType, row.qualityNote)}` : "";
   return (
     <section className={styles.breakdown} aria-labelledby={`desglose-${row.id}`}>
       <h3 id={`desglose-${row.id}`} className={styles.breakdownTitle}>
@@ -195,7 +195,7 @@ function Breakdown({ rows }: { rows: RateRow[] }) {
       {priced.length > 1 && (
         <SegmentedControl
           label="Calidad del desglose"
-          options={priced.map((r) => ({ value: r.id, label: r.quality ? qualityLabel(r.quality, r.model?.screenType) : "Precio" }))}
+          options={priced.map((r) => ({ value: r.id, label: r.quality ? qualityLabel(r.quality, r.model?.screenType, r.qualityNote) : "Precio" }))}
           value={row.id}
           onChange={setChosen}
         />
@@ -242,7 +242,7 @@ function StoreB2b({ rows }: { rows: RateRow[] }) {
     <section className={styles.breakdown} aria-label="Tu precio B2B">
       <h3 className={styles.breakdownTitle}>Tu precio B2B</h3>
       {priced.map((r) => {
-        const quality = r.quality ? qualityLabel(r.quality, r.model?.screenType) : null;
+        const quality = r.quality ? qualityLabel(r.quality, r.model?.screenType, r.qualityNote) : null;
         return (
           <dl key={r.id} aria-label={`Tu precio B2B${quality ? ` · ${quality}` : ""}`}>
             {quality && (
@@ -301,7 +301,7 @@ function RateCard({
         ) : (
           g.options.map((r) => (
             <div key={r.id}>
-              <dt>{r.quality ? qualityLabel(r.quality, r.model?.screenType) : "Precio"}</dt>
+              <dt>{r.quality ? qualityLabel(r.quality, r.model?.screenType, r.qualityNote) : "Precio"}</dt>
               <dd>
                 <Price row={r} onEdit={onEdit} />
               </dd>
@@ -521,7 +521,7 @@ export function RatesPage() {
                                 {stock.units > 0 ? `stock ${stock.units}` : "sin stock"}
                               </span>
                             ) : fallback && rate?.quality ? (
-                              <span className={styles.muted}>solo {qualityLabel(rate.quality, rate.model?.screenType).toLowerCase()}</span>
+                              <span className={styles.muted}>solo {qualityLabel(rate.quality, rate.model?.screenType, rate.qualityNote).toLowerCase()}</span>
                             ) : quality === "desde" && g.options.length > 1 ? (
                               <span className={styles.muted}>{g.options.length} calidades</span>
                             ) : null}

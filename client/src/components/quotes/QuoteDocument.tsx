@@ -1,7 +1,8 @@
 import { formatEur } from "@/lib/format";
 import { storeLines, type ReceiptStore } from "@/components/receipt/receiptModel";
 import styles from "@/components/receipt/Receipt.module.css";
-import { QUALITY_LABEL, formatDay, type QuoteDetail } from "./quotes";
+import { qualityLabel } from "@/lib/qualities";
+import { formatDay, type QuoteDetail } from "./quotes";
 
 /**
  * Design 2.4 "Documento": the quote on A4, to print or save as PDF and attach
@@ -51,7 +52,7 @@ export function QuoteDocument({ quote, store }: { quote: QuoteDetail; store: Rec
             <li key={l.id ?? i}>
               <span>
                 {l.description}
-                {l.quality && ` (${QUALITY_LABEL[l.quality].toLowerCase()})`}
+                {l.quality && ` (${qualityLabel(l.quality, null, l.qualityNote).toLowerCase()})`}
               </span>
               <span>{formatEur(l.unitPrice)}</span>
             </li>

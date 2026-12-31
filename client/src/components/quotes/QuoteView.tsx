@@ -6,7 +6,8 @@ import { Button } from "@/components/ui";
 import { formatEur } from "@/lib/format";
 import { QuoteActions } from "./QuoteActions";
 import { QuotePdfButton } from "./QuotePdfButton";
-import { QUALITY_LABEL, QUOTE_STATUS_LABEL, formatDay, orderText, validityText, type QuoteDetail } from "./quotes";
+import { qualityLabel } from "@/lib/qualities";
+import { QUOTE_STATUS_LABEL, formatDay, orderText, validityText, type QuoteDetail } from "./quotes";
 import styles from "./Quotes.module.css";
 
 /** Design 2.4: one quote as the client got it, with its validity and who made it. */
@@ -97,7 +98,7 @@ export function QuoteView({
           {quote.lines.map((l, i) => (
             <tr key={l.id ?? i}>
               <td>{l.description}</td>
-              <td>{l.quality ? QUALITY_LABEL[l.quality] : "—"}</td>
+              <td>{l.quality ? qualityLabel(l.quality, null, l.qualityNote) : "—"}</td>
               <td className={styles.num}>{formatEur(l.unitPrice)}</td>
             </tr>
           ))}
