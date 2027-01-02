@@ -37,6 +37,11 @@ class ExpenseFields {
   @IsOptional()
   @IsIn([0, 4, 10, 21], { message: 'IVA no válido' })
   vatPct?: number;
+
+  /** IRPF withholding on the amount before VAT (0 = none). */
+  @IsOptional()
+  @IsIn([0, 7, 15, 19, 21], { message: 'Retención no válida' })
+  irpfPct?: number;
 }
 
 export class CreateRecurringExpenseDto extends ExpenseFields {

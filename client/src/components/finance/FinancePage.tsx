@@ -25,6 +25,8 @@ import {
   quietMonths,
   shortMonth,
   withVat,
+  withheld,
+  toSupplier,
   type B2bOverview,
   type Expense,
   type ExpenseCategory,
@@ -191,6 +193,8 @@ export function FinancePage() {
             . {breakEvenText(t)}
             {Number(t.pending) > 0 &&
               ` Gastos pendientes de pago: ${formatEur(t.pending)} con IVA.`}
+            {Number(t.withheld) > 0 &&
+              ` Retenciones de IRPF por ingresar a Hacienda (modelo 115): ${formatEur(t.withheld ?? "0")}.`}
           </p>
 
           {byStore.length > 0 && (
@@ -240,8 +244,7 @@ export function FinancePage() {
                         {s.orders} {s.orders === 1 ? "orden" : "órdenes"} ·
                         cobran {formatEur(s.charged)} · tú facturas{" "}
                         {formatEur(s.kemova)}
-                        {s.below > 0 &&
-                          ` · ${s.below} por debajo del B2B`}
+                        {s.below > 0 && ` · ${s.below} por debajo del B2B`}
                         {s.fallback > 0 &&
                           ` · ${s.fallback} con líneas sin precio B2B`}
                       </span>
@@ -273,19 +276,23 @@ export function FinancePage() {
                   >
                     {b2b.underpriced.map((r) => (
                       <li key={r.id}>
-                        <span>{[r.model, r.name].filter(Boolean).join(" · ")}</span>
+                        <span>
+                          {[r.model, r.name].filter(Boolean).join(" · ")}
+                        </span>
                         <span className={styles.muted}>
                           precio {formatEur(r.price)} · B2B con IVA{" "}
                           {formatEur(r.b2bGross)}
                         </span>
-                        <span className={num.num}>-{formatEur(r.storeLoss)}</span>
+                        <span className={num.num}>
+                          -{formatEur(r.storeLoss)}
+                        </span>
                       </li>
                     ))}
                   </ul>
                   <p className={styles.hint}>
                     El precio recomendado no cubre el B2B más IVA: la tienda
-                    perdería dinero vendiendo al precio de la tarifa. Corrige
-                    el precio o el B2B en Tarifas.
+                    perdería dinero vendiendo al precio de la tarifa. Corrige el
+                    precio o el B2B en Tarifas.
                   </p>
                 </>
               )}
@@ -518,9 +525,12 @@ function Expenses({
                     {CATEGORY_LABEL[e.category]}
                     {e.recurringId ? " · fijo" : ""} · {shortDay(e.date)} ·{" "}
                     {formatEur(e.amount)} + IVA {e.vatPct} %
+                    {e.irpfPct
+                      ? ` − retención IRPF ${e.irpfPct} % (${formatEur(withheld(e))} a Hacienda)`
+                      : ""}
                   </span>
                 </span>
-                <span className={styles.num}>{formatEur(withVat(e))}</span>
+                <span className={styles.num}>{formatEur(toSupplier(e))}</span>
                 <label className={styles.paid}>
                   <input
                     type="checkbox"
@@ -640,6 +650,7 @@ function Recurring({ onChange }: { onChange: () => void }) {
                 </span>
                 <span className={styles.num}>
                   {formatEur(r.amount)} + IVA {r.vatPct} %
+                  {r.irpfPct ? ` − IRPF ${r.irpfPct} %` : ""}
                 </span>
                 <Button
                   size="sm"
@@ -709,6 +720,7 @@ function ExpenseForm({
     editing ? Number(editing.amount) : null,
   );
   const [vatPct, setVatPct] = useState(editing?.vatPct ?? 21);
+  const [irpfPct, setIrpfPct] = useState(editing?.irpfPct ?? 0);
   const [date, setDate] = useState(
     one?.date ?? (month === currentMonth() ? today() : `${month}-01`),
   );
@@ -735,6 +747,7 @@ function ExpenseForm({
           category,
           amount,
           vatPct,
+          irpfPct,
           startMonth,
           dayOfMonth: Math.min(28, Math.max(1, Number(day) || 1)),
         }
@@ -743,6 +756,7 @@ function ExpenseForm({
           category,
           amount,
           vatPct,
+          irpfPct,
           date,
           status: paid ? "paid" : "pending",
         };
@@ -811,6 +825,19 @@ function ExpenseForm({
           <option value={10}>10 %</option>
           <option value={4}>4 %</option>
           <option value={0}>Sin IVA</option>
+        </select>
+      </label>
+      <label className={styles.select}>
+        Retención de IRPF
+        <select
+          value={irpfPct}
+          onChange={(e) => setIrpfPct(Number(e.target.value))}
+        >
+          <option value={0}>Sin retención</option>
+          <option value={19}>19 % (alquiler de local)</option>
+          <option value={15}>15 % (profesionales)</option>
+          <option value={7}>7 % (profesionales nuevos)</option>
+          <option value={21}>21 %</option>
         </select>
       </label>
       {recurring ? (

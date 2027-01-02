@@ -27,6 +27,24 @@ const thisMonth = () =>
 const cents = (v: string | number | null | undefined) =>
   Math.round(Number(v ?? 0) * 100);
 const euros = (c: number) => (c / 100).toFixed(2);
+/** IRPF kept from a cost (cents): % of the amount before VAT. */
+const withheldCents = (e: { amount: string; irpfPct: number }) =>
+  Math.round((cents(e.amount) * (e.irpfPct ?? 0)) / 100);
+
+/**
+ * What a cost splits into, in cents: VAT, the IRPF kept for Hacienda (modelo
+ * 115) and what is really paid to the supplier (base + VAT - withholding).
+ */
+export function expenseBreakdown(e: {
+  amount: string;
+  vatPct: number;
+  irpfPct: number;
+}) {
+  const base = cents(e.amount);
+  const vat = Math.round((base * e.vatPct) / 100);
+  const withheld = withheldCents(e);
+  return { base, vat, withheld, toSupplier: base + vat - withheld };
+}
 
 /** The months from `from` to `to`, both included. */
 export function monthsBetween(from: string, to: string): string[] {
@@ -88,8 +106,16 @@ export interface FinanceMonth {
   irpf: string;
   /** Orders delivered (the workshop's and the partner stores'). */
   repairs: number;
-  /** Costs still unpaid. */
+  /**
+   * Costs still unpaid: what is left to pay the supplier, VAT included and the
+   * IRPF withholding taken off.
+   */
   pending: string;
+  /**
+   * IRPF withheld on the month's costs (modelo 115): owed to Hacienda, not
+   * to the supplier. Changes neither the profit nor the VAT.
+   */
+  withheld: string;
 }
 
 /**
@@ -126,6 +152,7 @@ export class FinanceService {
         category: dto.category,
         amount: dto.amount.toFixed(2),
         vatPct: dto.vatPct ?? 21,
+        irpfPct: dto.irpfPct ?? 0,
         dayOfMonth: dto.dayOfMonth ?? 1,
         startMonth: dto.startMonth,
         endMonth: dto.endMonth ?? null,
@@ -197,6 +224,7 @@ export class FinanceService {
             month: m,
             amount: r.amount,
             vatPct: r.vatPct,
+            irpfPct: r.irpfPct,
             recurringId: r.id,
           })),
         )
@@ -226,6 +254,7 @@ export class FinanceService {
         month: dto.date.slice(0, 7),
         amount: dto.amount.toFixed(2),
         vatPct: dto.vatPct ?? 21,
+        irpfPct: dto.irpfPct ?? 0,
         status,
         paidOn: status === ExpenseStatus.PAID ? (dto.paidOn ?? dto.date) : null,
         note: dto.note?.trim() || null,
@@ -240,6 +269,7 @@ export class FinanceService {
     if (dto.category !== undefined) e.category = dto.category;
     if (dto.amount !== undefined) e.amount = dto.amount.toFixed(2);
     if (dto.vatPct !== undefined) e.vatPct = dto.vatPct;
+    if (dto.irpfPct !== undefined) e.irpfPct = dto.irpfPct;
     if (dto.note !== undefined) e.note = dto.note?.trim() || null;
     if (dto.date !== undefined) {
       // A month of a fixed cost stays in its month: that is how it is told
@@ -563,14 +593,9 @@ export class FinanceService {
         pending: euros(
           mine
             .filter((e) => e.status === ExpenseStatus.PENDING)
-            .reduce(
-              (n, e) =>
-                n +
-                cents(e.amount) +
-                Math.round((cents(e.amount) * e.vatPct) / 100),
-              0,
-            ),
+            .reduce((n, e) => n + expenseBreakdown(e).toSupplier, 0),
         ),
+        withheld: euros(mine.reduce((n, e) => n + withheldCents(e), 0)),
       };
     });
 
@@ -608,6 +633,7 @@ export class FinanceService {
           orders: Number(r.orders),
         })),
         pending: euros(sum('pending')),
+        withheld: euros(sum('withheld')),
         marginPerRepair:
           perRepair === null ? null : euros(Math.round(perRepair)),
         breakEvenRepairs:
