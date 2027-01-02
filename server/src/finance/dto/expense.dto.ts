@@ -40,7 +40,7 @@ class ExpenseFields {
 
   /** IRPF withholding on the amount before VAT (0 = none). */
   @IsOptional()
-  @IsIn([0, 7, 15, 19, 21], { message: 'Retención no válida' })
+  @IsIn([0, 19], { message: 'Retención no válida' })
   irpfPct?: number;
 }
 

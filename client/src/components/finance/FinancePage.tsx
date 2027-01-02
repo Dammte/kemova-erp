@@ -821,7 +821,6 @@ function ExpenseForm({
           value={vatPct}
           onChange={(e) => setVatPct(Number(e.target.value))}
         >
-          <option value={21}>21 %</option>
           <option value={10}>10 %</option>
           <option value={4}>4 %</option>
           <option value={0}>Sin IVA</option>
@@ -835,9 +834,6 @@ function ExpenseForm({
         >
           <option value={0}>Sin retención</option>
           <option value={19}>19 % (alquiler de local)</option>
-          <option value={15}>15 % (profesionales)</option>
-          <option value={7}>7 % (profesionales nuevos)</option>
-          <option value={21}>21 %</option>
         </select>
       </label>
       {recurring ? (

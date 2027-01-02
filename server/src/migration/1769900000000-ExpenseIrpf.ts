@@ -13,7 +13,7 @@ export class ExpenseIrpf1769900000000 implements MigrationInterface {
         `ALTER TABLE "${t}" ADD "irpfPct" smallint NOT NULL DEFAULT 0`,
       );
       await q.query(
-        `ALTER TABLE "${t}" ADD CONSTRAINT "CHK_${t}_irpf" CHECK ("irpfPct" IN (0, 7, 15, 19, 21))`,
+        `ALTER TABLE "${t}" ADD CONSTRAINT "CHK_${t}_irpf" CHECK ("irpfPct" IN (0, 19))`,
       );
     }
   }

@@ -33,7 +33,7 @@ const categories = EXPENSE_CATEGORIES.map((c) => `'${c}'`).join(', ');
 @Check('CHK_recurring_expenses_category', `"category" IN (${categories})`)
 @Check('CHK_recurring_expenses_amount', `"amount" > 0`)
 @Check('CHK_recurring_expenses_vat', `"vatPct" IN (0, 4, 10, 21)`)
-@Check('CHK_recurring_expenses_irpf', `"irpfPct" IN (0, 7, 15, 19, 21)`)
+@Check('CHK_recurring_expenses_irpf', `"irpfPct" IN (0, 19)`)
 @Check('CHK_recurring_expenses_day', `"dayOfMonth" BETWEEN 1 AND 28`)
 export class RecurringExpense {
   @PrimaryGeneratedColumn('uuid')
@@ -88,7 +88,7 @@ export enum ExpenseStatus {
 @Check('CHK_expenses_category', `"category" IN (${categories})`)
 @Check('CHK_expenses_amount', `"amount" > 0`)
 @Check('CHK_expenses_vat', `"vatPct" IN (0, 4, 10, 21)`)
-@Check('CHK_expenses_irpf', `"irpfPct" IN (0, 7, 15, 19, 21)`)
+@Check('CHK_expenses_irpf', `"irpfPct" IN (0, 19)`)
 @Check('CHK_expenses_status', `"status" IN ('pending', 'paid')`)
 @Index('UQ_expenses_recurring_month', ['recurringId', 'month'], {
   unique: true,
