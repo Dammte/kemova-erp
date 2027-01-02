@@ -27,6 +27,8 @@ export interface Expense {
   month: string;
   amount: string;
   vatPct: number;
+  /** IRPF withholding % on the amount before VAT (modelo 115); 0 or absent = none. */
+  irpfPct?: number;
   status: "pending" | "paid";
   paidOn: string | null;
   recurringId: string | null;
@@ -40,6 +42,7 @@ export interface RecurringExpense {
   category: ExpenseCategory;
   amount: string;
   vatPct: number;
+  irpfPct?: number;
   dayOfMonth: number;
   startMonth: string;
   endMonth: string | null;
@@ -64,6 +67,8 @@ export interface FinanceMonth {
   irpf: string;
   repairs: number;
   pending: string;
+  /** IRPF withheld on the costs (modelo 115): owed to Hacienda. */
+  withheld?: string;
   /** With VAT: what the partner stores kept; already out of the income. */
   commissions?: string;
 }
@@ -94,6 +99,7 @@ export interface FinanceSummary {
     irpf: string;
     repairs: number;
     pending: string;
+    withheld?: string;
     commissions?: string;
     commissionsByStore?: StoreCommission[];
     marginPerRepair: string | null;
@@ -104,6 +110,14 @@ export interface FinanceSummary {
 /** With VAT: what a cost before VAT really takes out of the account. */
 export const withVat = (e: Pick<Expense, "amount" | "vatPct">) =>
   Math.round(Number(e.amount) * (100 + e.vatPct)) / 100;
+
+/** IRPF kept from a cost and paid to Hacienda (modelo 115). */
+export const withheld = (e: Pick<Expense, "amount" | "irpfPct">) =>
+  Math.round(Number(e.amount) * (e.irpfPct ?? 0)) / 100;
+
+/** What is paid to the supplier: base + VAT - withholding. */
+export const toSupplier = (e: Pick<Expense, "amount" | "vatPct" | "irpfPct">) =>
+  Math.round((withVat(e) - withheld(e)) * 100) / 100;
 
 const SHORT = [
   "ene",

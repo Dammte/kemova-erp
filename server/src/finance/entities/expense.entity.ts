@@ -33,6 +33,7 @@ const categories = EXPENSE_CATEGORIES.map((c) => `'${c}'`).join(', ');
 @Check('CHK_recurring_expenses_category', `"category" IN (${categories})`)
 @Check('CHK_recurring_expenses_amount', `"amount" > 0`)
 @Check('CHK_recurring_expenses_vat', `"vatPct" IN (0, 4, 10, 21)`)
+@Check('CHK_recurring_expenses_irpf', `"irpfPct" IN (0, 19)`)
 @Check('CHK_recurring_expenses_day', `"dayOfMonth" BETWEEN 1 AND 28`)
 export class RecurringExpense {
   @PrimaryGeneratedColumn('uuid')
@@ -50,6 +51,14 @@ export class RecurringExpense {
 
   @Column({ type: 'smallint', default: 21 })
   vatPct: number;
+
+  /**
+   * IRPF withholding (modelo 115) on the amount before VAT, 0 when none. It
+   * is kept from what is paid to the supplier and paid to Hacienda instead;
+   * it changes neither the cost nor the VAT.
+   */
+  @Column({ type: 'smallint', default: 0 })
+  irpfPct: number;
 
   @Column({ type: 'smallint', default: 1 })
   dayOfMonth: number;
@@ -79,6 +88,7 @@ export enum ExpenseStatus {
 @Check('CHK_expenses_category', `"category" IN (${categories})`)
 @Check('CHK_expenses_amount', `"amount" > 0`)
 @Check('CHK_expenses_vat', `"vatPct" IN (0, 4, 10, 21)`)
+@Check('CHK_expenses_irpf', `"irpfPct" IN (0, 19)`)
 @Check('CHK_expenses_status', `"status" IN ('pending', 'paid')`)
 @Index('UQ_expenses_recurring_month', ['recurringId', 'month'], {
   unique: true,
@@ -109,6 +119,14 @@ export class Expense {
 
   @Column({ type: 'smallint', default: 21 })
   vatPct: number;
+
+  /**
+   * IRPF withholding (modelo 115) on the amount before VAT, 0 when none. It
+   * is kept from what is paid to the supplier and paid to Hacienda instead;
+   * it changes neither the cost nor the VAT.
+   */
+  @Column({ type: 'smallint', default: 0 })
+  irpfPct: number;
 
   @Column({ type: 'varchar', length: 10, default: ExpenseStatus.PENDING })
   status: ExpenseStatus;

@@ -12,6 +12,8 @@ import {
   breakEvenText,
   shortMonth,
   withVat,
+  withheld,
+  toSupplier,
   type FinanceSummary,
 } from "./finance";
 
@@ -41,6 +43,17 @@ describe("finance helpers", () => {
     expect(withVat({ amount: "400.00", vatPct: 21 })).toBe(484);
     expect(withVat({ amount: "90.00", vatPct: 0 })).toBe(90);
     expect(shortMonth("2026-11")).toBe("nov 2026");
+  });
+
+  it("splits a cost with IRPF withholding into supplier and Hacienda", () => {
+    const rent = { amount: "400.00", vatPct: 21, irpfPct: 19 };
+    expect(withheld(rent)).toBe(76);
+    expect(toSupplier(rent)).toBe(408);
+    const invoice = { amount: "392.16", vatPct: 21, irpfPct: 19 };
+    expect(withheld(invoice)).toBe(74.51);
+    expect(toSupplier(invoice)).toBe(400);
+    // Without the field (old costs) nothing changes.
+    expect(toSupplier({ amount: "400.00", vatPct: 21 })).toBe(484);
   });
 
   it("says how many repairs cover the fixed costs", () => {
@@ -154,7 +167,12 @@ describe("FinancePage", () => {
       const url = String(input);
       if (url.includes("/summary"))
         return new Response(
-          JSON.stringify({ from: "2026-11", to: "2026-11", months: [], totals: TOTALS }),
+          JSON.stringify({
+            from: "2026-11",
+            to: "2026-11",
+            months: [],
+            totals: TOTALS,
+          }),
         );
       if (url.includes("/b2b"))
         return new Response(
@@ -191,7 +209,9 @@ describe("FinancePage", () => {
     });
     render(<FinancePage />);
     await act(async () => {});
-    const stores = screen.getByRole("list", { name: "Tiendas B2B del periodo" });
+    const stores = screen.getByRole("list", {
+      name: "Tiendas B2B del periodo",
+    });
     expect(stores.textContent).toContain("Medina");
     expect(stores.textContent).toContain("1 por debajo del B2B");
     expect(stores.textContent).toContain("103,98");
@@ -270,7 +290,12 @@ describe("FinancePage", () => {
                 ...TOTALS,
                 commissions: "40.00",
                 commissionsByStore: [
-                  { storeId: "s1", store: "Villarcayo Móvil", amount: "40.00", orders: 2 },
+                  {
+                    storeId: "s1",
+                    store: "Villarcayo Móvil",
+                    amount: "40.00",
+                    orders: 2,
+                  },
                 ],
               },
             }),
@@ -281,11 +306,17 @@ describe("FinancePage", () => {
     await act(async () => {});
     const tiles = screen.getByRole("region", { name: "Resultado del periodo" });
     expect(within(tiles).getByText("Comisiones a tiendas")).toBeTruthy();
-    expect(within(tiles).getByText(/Ya está descontado de Ingresos/)).toBeTruthy();
-    const stores = screen.getByRole("list", { name: "Comisiones de cada tienda aliada" });
+    expect(
+      within(tiles).getByText(/Ya está descontado de Ingresos/),
+    ).toBeTruthy();
+    const stores = screen.getByRole("list", {
+      name: "Comisiones de cada tienda aliada",
+    });
     expect(stores.textContent).toMatch(/Villarcayo Móvil2 órdenes40,00\s€/);
     const table = screen.getByRole("table", { name: "Resultado por mes" });
-    expect(within(table).getByRole("columnheader", { name: "Comisiones" })).toBeTruthy();
+    expect(
+      within(table).getByRole("columnheader", { name: "Comisiones" }),
+    ).toBeTruthy();
   });
 
   it("groups the months without activity and closes with the total", async () => {
@@ -307,12 +338,26 @@ describe("FinancePage", () => {
       { ...empty, month: "2026-01" },
       { ...empty, month: "2026-02" },
       { ...empty, month: "2026-03" },
-      { ...empty, month: "2026-04", income: "2000.00", parts: "500.00", profit: "1500.00", repairs: 30 },
+      {
+        ...empty,
+        month: "2026-04",
+        income: "2000.00",
+        parts: "500.00",
+        profit: "1500.00",
+        repairs: 30,
+      },
       { ...empty, month: "2026-05", expenses: "590.00", profit: "-590.00" },
     ];
     fetchMock.mockImplementation(async (url: string) =>
       url.includes("/summary")
-        ? new Response(JSON.stringify({ from: "2026-01", to: "2026-05", months, totals: TOTALS }))
+        ? new Response(
+            JSON.stringify({
+              from: "2026-01",
+              to: "2026-05",
+              months,
+              totals: TOTALS,
+            }),
+          )
         : new Response("[]"),
     );
     render(<FinancePage />);
@@ -327,7 +372,9 @@ describe("FinancePage", () => {
     expect(cost.className).not.toMatch(/loss/);
     expect(loss.textContent?.replace(/\s/g, " ")).toBe("−590,00 €");
     expect(loss.className).toMatch(/loss/);
-    expect(within(rows[4]).getByRole("rowheader", { name: "Total" })).toBeTruthy();
+    expect(
+      within(rows[4]).getByRole("rowheader", { name: "Total" }),
+    ).toBeTruthy();
     expect(rows[4].textContent).toContain("2.000,00");
   });
 
@@ -349,24 +396,43 @@ describe("FinancePage", () => {
       if (init?.method === "PATCH") return new Response("{}");
       if (url.includes("/summary"))
         return new Response(
-          JSON.stringify({ from: "2026-01", to: "2026-12", months: [], totals: TOTALS }),
+          JSON.stringify({
+            from: "2026-01",
+            to: "2026-12",
+            months: [],
+            totals: TOTALS,
+          }),
         );
-      if (url.includes("/expenses")) return new Response(JSON.stringify([rent]));
+      if (url.includes("/expenses"))
+        return new Response(JSON.stringify([rent]));
       return new Response("[]");
     });
     render(<FinancePage />);
     await act(async () => {});
     fireEvent.click(screen.getByRole("button", { name: "Cambiar Alquiler" }));
     const form = screen.getByRole("form", { name: "Cambiar el gasto" });
-    expect((within(form).getByRole("textbox", { name: "Concepto" }) as HTMLInputElement).value).toBe("Alquiler");
-    fireEvent.change(within(form).getByRole("textbox", { name: /^Importe sin IVA/ }), {
-      target: { value: "420" },
+    expect(
+      (
+        within(form).getByRole("textbox", {
+          name: "Concepto",
+        }) as HTMLInputElement
+      ).value,
+    ).toBe("Alquiler");
+    fireEvent.change(
+      within(form).getByRole("textbox", { name: /^Importe sin IVA/ }),
+      {
+        target: { value: "420" },
+      },
+    );
+    fireEvent.change(within(form).getByLabelText("Fecha"), {
+      target: { value: "2026-12-05" },
     });
-    fireEvent.change(within(form).getByLabelText("Fecha"), { target: { value: "2026-12-05" } });
     await act(async () => {
       fireEvent.click(within(form).getByRole("button", { name: "Guardar" }));
     });
-    const patch = fetchMock.mock.calls.find((c) => (c[1] as RequestInit | undefined)?.method === "PATCH");
+    const patch = fetchMock.mock.calls.find(
+      (c) => (c[1] as RequestInit | undefined)?.method === "PATCH",
+    );
     expect(String(patch?.[0])).toMatch(/\/finance\/expenses\/e1$/);
     expect(JSON.parse(String((patch?.[1] as RequestInit).body))).toMatchObject({
       amount: 420,
@@ -390,23 +456,37 @@ describe("FinancePage", () => {
       if (init?.method === "PATCH") return new Response("{}");
       if (url.includes("/summary"))
         return new Response(
-          JSON.stringify({ from: "2026-01", to: "2026-12", months: [], totals: TOTALS }),
+          JSON.stringify({
+            from: "2026-01",
+            to: "2026-12",
+            months: [],
+            totals: TOTALS,
+          }),
         );
-      if (url.includes("/recurring")) return new Response(JSON.stringify([fixed]));
+      if (url.includes("/recurring"))
+        return new Response(JSON.stringify([fixed]));
       return new Response("[]");
     });
     render(<FinancePage />);
     await act(async () => {});
     fireEvent.click(screen.getByRole("button", { name: "Cambiar Gestoría" }));
     const form = screen.getByRole("form", { name: "Cambiar el gasto fijo" });
-    fireEvent.change(within(form).getByRole("textbox", { name: /^Importe sin IVA/ }), {
-      target: { value: "60" },
-    });
-    fireEvent.change(within(form).getByRole("textbox", { name: "Día del mes" }), { target: { value: "5" } });
+    fireEvent.change(
+      within(form).getByRole("textbox", { name: /^Importe sin IVA/ }),
+      {
+        target: { value: "60" },
+      },
+    );
+    fireEvent.change(
+      within(form).getByRole("textbox", { name: "Día del mes" }),
+      { target: { value: "5" } },
+    );
     await act(async () => {
       fireEvent.click(within(form).getByRole("button", { name: "Guardar" }));
     });
-    const patch = fetchMock.mock.calls.find((c) => (c[1] as RequestInit | undefined)?.method === "PATCH");
+    const patch = fetchMock.mock.calls.find(
+      (c) => (c[1] as RequestInit | undefined)?.method === "PATCH",
+    );
     expect(String(patch?.[0])).toMatch(/\/finance\/recurring\/r1$/);
     expect(JSON.parse(String((patch?.[1] as RequestInit).body))).toMatchObject({
       concept: "Gestoría",
